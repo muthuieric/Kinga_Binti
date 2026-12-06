@@ -1,5 +1,5 @@
 """
-English -> Maasai translation endpoints backed by NLLB-200 + LoRA adapter.
+English -> Maa translation endpoints backed by NLLB-200 + LoRA adapter.
 
 The model is heavy (~3.5 GB on first download) and CPU inference is synchronous,
 so translation runs in a thread pool and the model is loaded lazily on first use.
@@ -13,7 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ..nlp.translator import check_availability, get_translator
 
-router = APIRouter(prefix="/translate", tags=["English to Maasai Translation"])
+router = APIRouter(prefix="/translate", tags=["English to Maa Translation"])
 
 
 class TranslationRequest(BaseModel):
@@ -48,7 +48,7 @@ class BatchTranslationRequest(BaseModel):
 @router.get("/status")
 async def translation_status() -> Dict[str, Any]:
     """
-    Reports whether the English->Maasai translator is usable in this deployment,
+    Reports whether the English->Maa translator is usable in this deployment,
     including missing dependencies or a pending weights download.
 
     Useful for the frontend to show a "translation unavailable" notice instead of
@@ -61,7 +61,7 @@ async def translation_status() -> Dict[str, Any]:
 @router.post("/", include_in_schema=False)
 async def translate_text(request: TranslationRequest) -> Dict[str, Any]:
     """
-    Translates English text into Maasai using the community-trained LoRA adapter.
+    Translates English text into Maa using the community-trained LoRA adapter.
 
     The first call downloads the base model and adapter (~3.5 GB) and can take
     several minutes; subsequent calls take a few seconds on CPU.
@@ -97,7 +97,7 @@ async def translate_text(request: TranslationRequest) -> Dict[str, Any]:
             detail=f"Translation failed: {exc}",
         )
 
-    if result.get("target_language") == "Maasai":
+    if result.get("target_language") == "Maa":
         result["license"] = "cc-by-nc-4.0 (non-commercial use only)"
         result["review_recommended"] = True
     else:

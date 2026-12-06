@@ -1,5 +1,5 @@
 """
-English -> Maasai translation via NLLB-200 plus a community-trained LoRA adapter.
+English -> Maa translation via NLLB-200 plus a community-trained LoRA adapter.
 
 Model: facebook/nllb-200-distilled-600M base, with the PEFT LoRA adapter
 KnoxDevelopers/English-to-Maasai-language-translation-LoRA (r=16, alpha=32).
@@ -31,11 +31,11 @@ logger = logging.getLogger("nlp_translator")
 
 # Lock guards lazy initialisation so concurrent requests do not load the model twice.
 _load_lock = threading.Lock()
-_translator_instance: Optional["MaasaiTranslator"] = None
+_translator_instance: Optional["MaaTranslator"] = None
 
 
-class MaasaiTranslator:
-    """Wraps an NLLB seq2seq model with the English->Maasai LoRA adapter applied."""
+class MaaTranslator:
+    """Wraps an NLLB seq2seq model with the English->Maa LoRA adapter applied."""
 
     def __init__(
         self,
@@ -79,7 +79,7 @@ class MaasaiTranslator:
         }
         return mapping.get(self.dtype.lower(), torch.float32)
 
-    def load(self) -> "MaasaiTranslator":
+    def load(self) -> "MaaTranslator":
         """Downloads (if needed) and loads base model + LoRA adapter.
 
         Raises ImportError when transformers/peft are not installed, so callers
@@ -94,7 +94,7 @@ class MaasaiTranslator:
             from peft import PeftModel
         except ImportError as exc:  # pragma: no cover - depends on host env
             raise ImportError(
-                "English->Maasai translation requires 'transformers', 'peft' and "
+                "English->Maa translation requires 'transformers', 'peft' and "
                 "'torch'. Install them with:  pip install -r backend/requirements.txt"
             ) from exc
 
@@ -194,7 +194,7 @@ class MaasaiTranslator:
         source_lang: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Translates a string across supported language pairs:
-        - English -> Maasai (via NLLB-200 + KnoxDevelopers LoRA adapter)
+        - English -> Maa (via NLLB-200 + KnoxDevelopers LoRA adapter)
         - English -> Swahili (via NLLB-200 native)
         - Swahili -> English (via NLLB-200 native)
 
@@ -223,7 +223,7 @@ class MaasaiTranslator:
             src_code = "eng_Latn"
             source_name = "English"
 
-        # Resolve target language and whether to use the Maasai LoRA adapter
+        # Resolve target language and whether to use the Maa LoRA adapter
         raw_tgt = (target_lang or self.tgt_lang or "mas_Latn").strip().lower()
         if raw_tgt in ("english", "eng_latn", "en"):
             tgt_code = "eng_Latn"
@@ -235,7 +235,7 @@ class MaasaiTranslator:
             use_lora = False
         else:
             tgt_code = "mas_Latn"
-            target_name = "Maasai"
+            target_name = "Maa"
             # Only English -> Maa uses the LoRA adapter
             use_lora = (src_code == "eng_Latn")
 
@@ -365,7 +365,7 @@ def check_availability() -> Dict[str, Any]:
     return report
 
 
-def get_translator() -> MaasaiTranslator:
+def get_translator() -> MaaTranslator:
     """Returns the process-wide translator, loading it on first use."""
     global _translator_instance
 
@@ -374,7 +374,7 @@ def get_translator() -> MaasaiTranslator:
 
     with _load_lock:
         if _translator_instance is None:
-            _translator_instance = MaasaiTranslator()
+            _translator_instance = MaaTranslator()
         if not _translator_instance._loaded:
             _translator_instance.load()
         return _translator_instance

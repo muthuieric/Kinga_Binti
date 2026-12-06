@@ -12,4 +12,7 @@ torch>=2.2.0
 peft>=0.19.0
 safetensors>=0.4.0
 sentencepiece>=0.1.99
+# Speech-to-text (faster-whisper CTranslate2 INT8)
+faster-whisper>=1.0.0
+numpy>=1.26.0
 

@@ -83,7 +83,7 @@ class Settings(BaseModel):
     # Ethical Consent Requirement
     ENFORCE_STRICT_CONSENT: bool = True
 
-    # English -> Maasai Translation (NLLB + LoRA adapter)
+    # English -> Maa Translation (NLLB + LoRA adapter)
     # The adapter is a PEFT LoRA on facebook/nllb-200-distilled-600M.
     # Nothing is downloaded or loaded at startup; see nlp/translator.py.
     TRANSLATOR_ENABLED: bool = _env_bool("TRANSLATOR_ENABLED", True)

@@ -1,9 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useCallback } from "react";
 import { api } from "@/lib/api";
 import { PageHead } from "@/components/AppShell";
-import { Languages, Loader2, Copy, Check, Sparkles, ArrowRight } from "lucide-react";
+import {
+  Languages,
+  Loader2,
+  Copy,
+  Check,
+  Sparkles,
+  ArrowRight,
+  Mic,
+  MicOff,
+  Square,
+  AudioLines,
+} from "lucide-react";
 
 const GLOSS: [string, string][] = [
   ["female genital mutilation", "emuratare oo ntoyie"],
@@ -78,8 +89,84 @@ export default function TranslateClient() {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  // ── Recording state ──────────────────────────────────────────────────────
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [recError, setRecError] = useState<string | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const streamRef = useRef<MediaStream | null>(null);
+
   const sourceLang = mode === "swh_to_en" ? "swahili" : "english";
   const targetLang = mode === "en_to_maa" ? "maa" : mode === "en_to_swh" ? "swahili" : "english";
+
+  // Language to send to Whisper for the current mode
+  const whisperLang = mode === "swh_to_en" ? "swahili" : "english";
+
+  const startRecording = useCallback(async () => {
+    setRecError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : MediaRecorder.isTypeSupported("audio/webm")
+        ? "audio/webm"
+        : MediaRecorder.isTypeSupported("audio/ogg")
+        ? "audio/ogg"
+        : "";
+
+      const mr = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      mediaRecorderRef.current = mr;
+      chunksRef.current = [];
+
+      mr.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+
+      mr.onstop = async () => {
+        // Stop microphone tracks
+        streamRef.current?.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+
+        if (chunksRef.current.length === 0) return;
+        const blob = new Blob(chunksRef.current, {
+          type: mimeType || "audio/webm",
+        });
+        chunksRef.current = [];
+
+        // Send to Whisper backend
+        setTranscribing(true);
+        try {
+          const r = await api.transcribeAudio(blob, whisperLang);
+          if (r.transcript) {
+            setText((prev) => (prev ? prev + " " + r.transcript : r.transcript));
+          }
+        } catch (e) {
+          setRecError(
+            e instanceof Error ? e.message : "Transcription failed — is the backend running?",
+          );
+        } finally {
+          setTranscribing(false);
+        }
+      };
+
+      mr.start(1000); // collect in 1 s chunks
+      setRecording(true);
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "NotAllowedError") {
+        setRecError("Microphone access denied. Please allow mic access in your browser.");
+      } else {
+        setRecError(e instanceof Error ? e.message : "Could not start recording.");
+      }
+    }
+  }, [whisperLang]);
+
+  const stopRecording = useCallback(() => {
+    mediaRecorderRef.current?.stop();
+    setRecording(false);
+  }, []);
 
   const modeTitle =
     mode === "en_to_maa"
@@ -90,7 +177,7 @@ export default function TranslateClient() {
 
   const targetLabel =
     mode === "en_to_maa"
-      ? "Maa (Maasai)"
+      ? "Maa"
       : mode === "en_to_swh"
         ? "Swahili"
         : "English";
@@ -174,7 +261,57 @@ export default function TranslateClient() {
             }
             className="w-full flex-1 rounded-xl border bg-card px-4 py-3 text-base outline-none focus:ring-2 focus:ring-ring transition"
           />
-          <div className="mt-3 flex flex-wrap gap-2 items-center">
+
+          {/* ── Live recording bar ───────────────────────────────────────── */}
+          <div className="mt-3 flex items-center gap-3">
+            {!recording ? (
+              <button
+                type="button"
+                onClick={startRecording}
+                disabled={transcribing}
+                title={`Record ${sourceLang === "swahili" ? "Swahili" : "English"} speech (Whisper STT)`}
+                className="inline-flex items-center gap-2 rounded-full border bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-red-50 hover:border-red-300 hover:text-red-600 dark:hover:bg-red-950 dark:hover:text-red-400 active:scale-95 transition disabled:opacity-50 disabled:cursor-not-allowed shadow-xs cursor-pointer"
+              >
+                {transcribing ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin text-amber-500" />
+                    <span className="text-amber-600 dark:text-amber-400">Transcribing…</span>
+                  </>
+                ) : (
+                  <>
+                    <Mic className="h-4 w-4 text-muted-foreground" />
+                    <span>Record voice</span>
+                  </>
+                )}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={stopRecording}
+                className="inline-flex items-center gap-2 rounded-full border border-red-400 bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-600 active:scale-95 transition shadow-sm cursor-pointer animate-pulse"
+              >
+                <Square className="h-3.5 w-3.5 fill-white" />
+                <span>Stop recording</span>
+                <AudioLines className="h-4 w-4 opacity-80" />
+              </button>
+            )}
+
+            {recording && (
+              <span className="text-xs text-red-500 font-medium flex items-center gap-1.5">
+                <span className="inline-block h-2 w-2 rounded-full bg-red-500 animate-pulse" />
+                Live · Whisper-small
+              </span>
+            )}
+
+            {recError && (
+              <span className="text-xs text-destructive flex items-center gap-1.5">
+                <MicOff className="h-3.5 w-3.5" />
+                {recError}
+              </span>
+            )}
+          </div>
+
+          <div className="mt-2 flex flex-wrap gap-2 items-center">
             <span className="text-xs font-medium text-muted-foreground mr-1">Quick examples:</span>
             {activeExamples.map((e) => (
               <button
@@ -212,7 +349,7 @@ export default function TranslateClient() {
                   </span>
                 </div>
                 <span className="mt-1 text-[11px] text-muted-foreground">
-                  English to Maasai
+                  English to Maa
                 </span>
               </button>
 

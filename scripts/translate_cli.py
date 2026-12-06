@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Standalone English -> Maasai translator for the command line.
+Standalone English -> Maa translator for the command line.
 
 Loads the NLLB-200 base model plus the community LoRA adapter and prints the
 translation. Use this to sanity-check model quality without starting the API.
@@ -29,7 +29,7 @@ from app.nlp.translator import check_availability, get_translator  # noqa: E402
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Translate English text into Maasai (Maa).")
+    parser = argparse.ArgumentParser(description="Translate English text into(Maa).")
     parser.add_argument("text", nargs="*", help="English text to translate")
     parser.add_argument("--stdin", action="store_true", help="Read input from stdin (one line per item)")
     parser.add_argument("--status", action="store_true", help="Report translator availability and exit")

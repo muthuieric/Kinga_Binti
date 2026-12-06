@@ -1,5 +1,5 @@
 """
-Tests for the English -> Maasai translation endpoints.
+Tests for the English -> Maa translation endpoints.
 
 These tests deliberately do NOT download or load the ~3.5 GB model. They verify:
   1. The routes are registered and reachable.
@@ -36,7 +36,7 @@ def _model_stack_installed() -> bool:
 
 
 class _FakeTranslator:
-    """Stand-in that mimics MaasaiTranslator without loading any weights."""
+    """Stand-in that mimics MaaTranslator without loading any weights."""
 
     _loaded = True
 
@@ -55,7 +55,7 @@ class _FakeTranslator:
             tgt_code = "swh_Latn"
             adapter = None
         else:
-            tgt_name = "Maasai"
+            tgt_name = "Maa"
             tgt_code = "mas_Latn"
             adapter = "KnoxDevelopers/English-to-Maasai-language-translation-LoRA"
 
@@ -82,7 +82,7 @@ def test_translation_status_endpoint():
     assert "available" in data
     assert "base_model" in data
     assert "adapter_model" in data
-    # The adapter is English -> Maasai on the NLLB base model.
+    # The adapter is English -> Maa on the NLLB base model.
     assert data["base_model"] == "facebook/nllb-200-distilled-600M"
     assert data["adapter_model"].startswith("KnoxDevelopers/")
 
@@ -130,9 +130,9 @@ def test_translate_endpoint_contract_with_fake_model():
         )
         assert response.status_code == 200
         data = response.json()
-        assert data["translated_text"] == "[fake maasai output]"
+        assert data["translated_text"] == "[fake maa output]"
         assert data["source_language"] == "English"
-        assert data["target_language"] == "Maasai"
+        assert data["target_language"] == "Maa"
         # Non-commercial licence and human-review caveats must be surfaced.
         assert "cc-by-nc-4.0" in data["license"]
         assert data["review_recommended"] is True

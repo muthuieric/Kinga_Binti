@@ -135,6 +135,12 @@ export interface TranslateResponse {
   review_recommended?: boolean;
 }
 
+export interface TranscribeResponse {
+  transcript: string;
+  language: string;
+  model: string;
+}
+
 export const api = {
   health: () => apiFetch<HealthResponse>("/api/health"),
   submit: (body: Record<string, unknown>) =>
@@ -173,4 +179,23 @@ export const api = {
       body: JSON.stringify({ text, target_language, source_language }),
     }),
   translateStatus: () => apiFetch<TranslateStatusResponse>("/api/translate/status"),
+  transcribeAudio: async (blob: Blob, language: string = "english"): Promise<TranscribeResponse> => {
+    const form = new FormData();
+    form.append("audio", blob, "recording.webm");
+    form.append("language", language);
+    const res = await fetch(`${API_BASE}/api/transcribe`, {
+      method: "POST",
+      body: form,
+      // Note: do NOT set Content-Type — browser sets multipart boundary automatically
+    });
+    if (!res.ok) {
+      let detail = `HTTP ${res.status}`;
+      try {
+        const body = await res.json();
+        if (typeof body?.detail === "string") detail = body.detail;
+      } catch { /* ignore */ }
+      throw new Error(detail);
+    }
+    return res.json();
+  },
 };

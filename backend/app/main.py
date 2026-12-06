@@ -47,7 +47,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-from .routers import narratives, export, stats, ethics, lexicon_router, translate
+from .routers import narratives, export, stats, ethics, lexicon_router, translate, transcribe
 
 # Include API v1 Routers
 app.include_router(narratives.router, prefix=settings.API_V1_STR)
@@ -56,6 +56,7 @@ app.include_router(stats.router, prefix=settings.API_V1_STR)
 app.include_router(ethics.router, prefix=settings.API_V1_STR)
 app.include_router(lexicon_router.router, prefix=settings.API_V1_STR)
 app.include_router(translate.router, prefix=settings.API_V1_STR)
+app.include_router(transcribe.router, prefix=settings.API_V1_STR)
 
 from .schemas import NarrativeSubmission, SubmitResponse
 from fastapi import Query

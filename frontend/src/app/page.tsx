@@ -56,7 +56,7 @@ export default function Home() {
       <section className="relative -mt-2 mb-14 overflow-hidden rounded-3xl">
         <img
           src="/hero-savanna.jpg"
-          alt="Maasai people walking across the savanna at sunset near Narok"
+          alt="Maa people walking across the savanna at sunset near Narok"
           width={1920}
           height={1088}
           className="absolute inset-0 h-full w-full object-cover"
