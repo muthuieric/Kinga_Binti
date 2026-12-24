@@ -142,18 +142,34 @@ class Worker:
         self._stop = threading.Event()
         self._current: Optional[Dict[str, Any]] = None
 
-    def stop(self, *_: Any) -> None:
+    def stop(self) -> None:
         if not self._stop.is_set():
             logger.info("Stopping%s.", " after the current job" if self._current else "")
             self._stop.set()
             return
         logger.warning("Stopping at once.")
         if self._current:
-            # In a thread of its own: this one may be holding the database connection.
+            # In a thread of its own, to give up after 5 seconds if the database does not answer.
             release = threading.Thread(target=jobs.release, args=(self._current,), daemon=True)
             release.start()
             release.join(5)
         os._exit(1)
+
+    def stop_on_signals(self) -> None:
+        """
+        Waits for the signals in a thread of its own. A signal handler would interrupt the main
+        thread anywhere, e.g. while it writes to the log, and the request to stop could get lost.
+        Call this before any other thread starts, because threads inherit what is blocked.
+        """
+        signals = {signal.SIGTERM, signal.SIGINT}
+        signal.pthread_sigmask(signal.SIG_BLOCK, signals)
+
+        def wait() -> None:
+            while True:
+                signal.sigwait(signals)
+                self.stop()
+
+        threading.Thread(target=wait, name="signals", daemon=True).start()
 
     def run_once(self) -> bool:
         """Runs one job. False if none is due."""
@@ -190,8 +206,7 @@ def main() -> None:
         level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
     )
     worker = Worker()
-    signal.signal(signal.SIGTERM, worker.stop)
-    signal.signal(signal.SIGINT, worker.stop)
+    worker.stop_on_signals()
     open_pool()
     logger.info("Waiting for jobs.")
     worker.run()
