@@ -464,6 +464,12 @@ GitHub runs these tests on every push and pull request, along with the type chec
 tests and build of the web app, and the type check and Android bundle of the phone app. See
 `.github/workflows/ci.yml`. It uses a temporary database, no secrets, and downloads no models.
 
+**Known `npm audit` findings (25 December 2026).** The web app has none in the packages it ships. Two
+high ones are left in the test tools: `parse5`, through `jsdom` 20. A crafted page could freeze the
+tests, which only read this repository's own pages. The fix is `jsdom` 31, eleven major versions
+later, so do not run `npm audit fix --force`; upgrade it separately and check all web tests. For the
+phone app, see [its README](mobile/README.md).
+
 ### Translation tests
 
 ```bash
