@@ -43,3 +43,11 @@ npx expo start -c    # scan QR with Expo Go (SDK 58)
 - Offline: `src/outboxStore.ts` (encrypted files), `src/outbox.ts` (when to send). Uses `expo-crypto`, `expo-file-system` and `expo-network`, so rebuild custom development builds after updating; Expo Go has them.
 - Shared with the web app: `../frontend/src/shared` (API endpoints and types, categories, translation modes), imported as `@shared/*`. It is wired up in `tsconfig.json` and `metro.config.js`, so this folder must stay next to `frontend/`.
 - Reusable UI and common styles: `src/components/ui.tsx`. Load/refresh logic: `src/hooks/useFocusLoader.ts`.
+
+## Known `npm audit` findings (25 December 2026)
+`cross-spawn` (critical), `node-forge` and `terser` were updated within their major versions. The remaining 9 findings need changes that can break the app, so do not run `npm audit fix --force`: it would install Expo 52, six versions back.
+
+| Finding | Severity | Fix | Risk until then |
+|---|---|---|---|
+| `decode-uri-component`, through `query-string` and `@react-navigation/*` 6 | High (6 entries) | Move to React Navigation 7 and test all tabs and the login on a phone | A crafted link could freeze the app. The app sets up no deep links (no `linking` in `App.tsx`), so links are not parsed |
+| `minimatch`, through `@expo/fingerprint` and `expo` | Moderate (3 entries) | Update Expo when a version with the fix is out | Used by the build tools on the developer's computer, not in the app |
