@@ -1,7 +1,7 @@
 # Secrets are read from the repo-root .env file (gitignored).
-# First-time setup:  cp .env.example .env, then set both passwords in it.
+# First-time setup:  cp .env.example .env, then fill it in.
 #
-# PostgreSQL is reachable only from the other containers. For local development, add
+# Only Caddy (ports 80 and 443) is reachable from outside. For local development, add
 # docker-compose.dev.yml (see README).
 services:
   db-postgres:
@@ -51,11 +51,14 @@ services:
       POSTGRES_APP_USER: ${POSTGRES_APP_USER:-kingabinti_app}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is not set - see .env.example}
+      APP_ENV: ${APP_ENV:-production}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://${DOMAIN:-localhost}}
+      # Take visitors' addresses from Caddy, for the login limit and the audit log. Caddy replaces
+      # whatever a visitor claims, and nothing else can reach this container.
+      FORWARDED_ALLOW_IPS: "*"
       TRANSLATION_CACHE_DIR: /models
       HF_HOME: /models/huggingface  # speech-to-text model
-    ports:
-      # Loopback only: plain HTTP, so it must not be reachable from the network.
-      - "127.0.0.1:8000:8000"
     depends_on:
       db-postgres:
         condition: service_healthy
@@ -77,13 +80,30 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     container_name: kingabinti_web
-    ports:
-      - "3000:3000"
-    environment:
-      NEXT_PUBLIC_API_URL: http://localhost:8000
     depends_on:
       backend:
         condition: service_healthy
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: kingabinti_caddy
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"  # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data  # certificates: keep this volume, Let's Encrypt limits new ones
+      - caddy_config:/config
+    depends_on:
+      - backend
+      - frontend
+    restart: unless-stopped
 
 volumes:
   pgdata:
+  caddy_data:
+  caddy_config:

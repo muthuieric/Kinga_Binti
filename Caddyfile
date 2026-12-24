@@ -1,0 +1,32 @@
+# Public entry point: HTTPS for the web app and the API on one address.
+# Caddy gets and renews the Let's Encrypt certificate for DOMAIN and redirects HTTP to HTTPS.
+# With DOMAIN=localhost it uses a certificate of its own, which browsers warn about.
+
+{$DOMAIN} {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+		-X-Powered-By
+		defer
+	}
+
+	# The same limits as backend/app/body_limit.py: 25 MB of audio plus the form around it.
+	@audio path /api/transcribe /api/transcribe/*
+	request_body @audio {
+		max_size 26MiB
+	}
+	@other not path /api/transcribe /api/transcribe/*
+	request_body @other {
+		max_size 10MiB
+	}
+
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

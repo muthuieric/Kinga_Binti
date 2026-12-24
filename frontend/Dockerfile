@@ -14,6 +14,9 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
+# Address of the API as seen by browsers. Empty: the same address as the pages (behind Caddy).
+# Next.js puts it into the pages, so it has to be known when the image is built.
+ARG NEXT_PUBLIC_API_URL=""
 RUN npm run build
 
 # Production image, copy all the files and run next

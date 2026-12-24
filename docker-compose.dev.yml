@@ -6,6 +6,19 @@ services:
       # Loopback only. Port 5433, because a PostgreSQL installed on this computer uses 5432.
       - "127.0.0.1:5433:5432"
 
+  # Plain HTTP, so on this computer only.
   backend:
+    environment:
+      APP_ENV: development
+      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+    ports:
+      - "127.0.0.1:8000:8000"
     volumes:
       - ./backend:/app
+
+  frontend:
+    build:
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "127.0.0.1:3000:3000"
