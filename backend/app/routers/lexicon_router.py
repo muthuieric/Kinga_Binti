@@ -71,7 +71,7 @@ def add_lexicon_term(new_term: NewLexiconTerm, user: CurrentUser):
                 "message": f"Term '{new_term.term}' is already catalogued."
             }
 
-    log_action(user, "lexicon_term_added")
+    log_action(user, "lexicon_term_added", "lexicon")
     target_lexicon[cat_key].append({
         "term": new_term.term,
         "meaning": new_term.meaning,

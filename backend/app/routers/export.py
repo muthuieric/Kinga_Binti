@@ -20,7 +20,7 @@ def export_data(
     """
     records = get_records(user, SHOWN + SYNTHETIC if include_synthetic else SHOWN)
 
-    log_action(user, "narratives_exported")
+    log_action(user, "narratives_exported", "narrative")
 
     if format == "csv":
         # Flatten detected markers into a readable comma-separated string for CSV export

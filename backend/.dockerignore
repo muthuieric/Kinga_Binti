@@ -1,9 +1,10 @@
-# Allowlist: the image needs only the app code and its requirements. Everything else in
+# Allowlist: the image needs only the app code, its command-line scripts and requirements. Everything else in
 # this folder stays out by default, including narratives, databases, .env files, model
 # weights, virtual environments, tests and .git, plus any data file added later.
 *
 !requirements.txt
 !app/
+!scripts/
 
 # Never copy these, even from inside app/
 **/.git

@@ -68,9 +68,12 @@ class Settings(BaseModel):
     JWT_SECRET_KEY: str = _env_str("JWT_SECRET_KEY", "")
     ACCESS_TOKEN_MINUTES: int = _env_int("ACCESS_TOKEN_MINUTES", 15)
     REFRESH_TOKEN_DAYS: int = _env_int("REFRESH_TOKEN_DAYS", 14)
-    # Anything but "development" counts as production: cookies only over HTTPS (or localhost),
-    # and no public API docs.
-    COOKIE_SECURE: bool = _env_str("APP_ENV", "production") != "development"
+    # Anything but "development" counts as production: no public API docs, no generated samples,
+    # and cookies only over HTTPS (browsers also accept http://localhost).
+    IS_PRODUCTION: bool = _env_str("APP_ENV", "production") != "development"
+    COOKIE_SECURE: bool = _env_bool(
+        "AUTH_COOKIE_SECURE", _env_str("APP_ENV", "production") != "development"
+    )
     # Web pages that may call the API. Never a wildcard, because cookies are allowed.
     CORS_ORIGINS: list[str] = [
         origin.strip()

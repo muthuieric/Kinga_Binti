@@ -12,13 +12,16 @@ import uuid
 import psycopg
 import pytest
 
+os.environ["APP_ENV"] = "production"
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from app import accounts, database, security  # noqa: E402
 from app.config import settings  # noqa: E402
+from app.main import app  # noqa: E402, F401 (loaded with production settings)
 from app.setup_database import connect_as_owner, setup_database  # noqa: E402
 
 TEST_DATABASE = "kingabinti_test"
+settings.IS_PRODUCTION = False  # lets tests generate samples; test_auth.py covers production
 settings.JWT_SECRET_KEY = "only-for-tests-" * 3
 PASSWORD = "correct horse battery"
 _PASSWORD_HASH = security.hash_password(PASSWORD)

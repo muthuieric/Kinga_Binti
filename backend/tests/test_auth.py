@@ -98,7 +98,7 @@ def test_web_login_uses_protected_cookies(make_user, actions):
     assert res.status_code == 200
     assert res.json()["user"]["role"] == "reviewer" and "password_hash" not in res.text
     cookies = res.headers.get_list("set-cookie")
-    assert len(cookies) == 2
+    assert len(cookies) == 3
     for cookie in cookies:
         assert all(flag in cookie for flag in ("HttpOnly", "Secure", "SameSite=lax")), cookie
     me = client.get("/api/auth/me").json()
@@ -294,10 +294,11 @@ def test_new_users_must_replace_their_password(make_user, actions):
     assert client.get("/api/narratives").status_code == 200
     assert me(first) == 401
     assert login(web(), NEW_USER, NEW_USER["password"]).status_code == 401
-    assert [a for a in actions() if "log" not in a] == ["user_created", "password_changed"]
+    changes = [a for a in actions() if "log" not in a and "read" not in a]
+    assert changes == ["user_created", "password_changed"]
 
 
-def test_changes_to_a_user_take_effect_at_once(make_user):
+def test_changes_to_a_user_take_effect_at_once(make_user, actions):
     admin, worker = as_user(make_user()), make_user("field_worker")
     url = f"/api/auth/users/{worker['id']}"
     assert as_user(worker).get("/api/export").status_code == 403
@@ -309,6 +310,9 @@ def test_changes_to_a_user_take_effect_at_once(make_user):
     admin.patch(url, json={"is_active": True, "password": "temporary password"})
     assert as_user(worker).get("/api/stats").status_code == 401  # old sessions stay ended
     assert login(web(), worker, "temporary password").json()["user"]["must_change_password"]
+    assert [a for a in actions() if a.startswith("user_")] == [
+        "user_role_changed_to_coordinator", "user_deactivated", "user_activated", "user_password_changed",
+    ]
     for bad in ({"role": "owner"}, {"role": None}, {"email": "x@example.org"}, {"org_id": "x"}):
         assert admin.patch(url, json=bad).status_code == 422, bad
 
@@ -366,6 +370,53 @@ def test_users_only_reach_their_own_organization(make_user, other_org):
     assert boss.post(f"/api/ethics/withdraw-consent/{nid}").status_code == 200
 
 
+def test_field_workers_withdraw_only_their_own(make_user, row_counts):
+    worker, colleague = as_user(make_user("field_worker")), as_user(make_user("field_worker"))
+    nid = worker.post("/api/narratives/submit", json=SUBMISSION).json()["narrative_id"]
+    url = f"/api/ethics/withdraw-consent/{nid}"
+    assert colleague.post(url).status_code == 404
+    assert as_user(make_user("reviewer")).post(url).status_code == 403
+    assert row_counts() == (1, 1, 1, 0)
+    assert worker.post(url).json()["status"] == "revoked"
+    assert row_counts() == (0, 0, 1, 1)
+
+
+@pytest.mark.parametrize(
+    "role, expected", [("field_worker", 403), ("reviewer", 403), ("coordinator", 200), ("admin", 200)]
+)
+def test_who_may_read_the_consent_ledger(make_user, role, expected):
+    assert as_user(make_user(role)).get("/api/ethics/audit-ledger").status_code == expected
+
+
+def test_samples_cannot_be_generated_in_production(make_user, monkeypatch, row_counts):
+    admin = as_user(make_user())
+    monkeypatch.setattr(settings, "IS_PRODUCTION", True)
+    assert admin.post("/api/narratives/seed-corpus?count=5").status_code == 403
+    assert row_counts() == (0, 0, 0, 0)
+    monkeypatch.setattr(settings, "IS_PRODUCTION", False)
+    assert admin.post("/api/narratives/seed-corpus?count=5").status_code == 200
+
+
+def test_only_listed_sites_may_read_replies():
+    def cors(origin):
+        ask = {"Origin": origin, "Access-Control-Request-Method": "PATCH"}
+        res = web().options("/api/auth/users/x", headers=ask)
+        return res.headers.get("access-control-allow-origin"), res.headers.get("access-control-allow-credentials")
+
+    assert cors(ORIGIN["Origin"]) == (ORIGIN["Origin"], "true")
+    assert cors("https://evil.example")[0] is None
+
+
+@pytest.mark.parametrize(
+    "name, value", [("CORS_ORIGINS", ["*"]), ("CORS_ORIGINS", ["https://*.example.org"]), ("COOKIE_SECURE", False)]
+)
+def test_the_api_does_not_start_with_unsafe_settings(monkeypatch, name, value):
+    monkeypatch.setattr(settings, "IS_PRODUCTION", True)
+    monkeypatch.setattr(settings, name, value)
+    with pytest.raises(RuntimeError, match=name):
+        security.check_settings()
+
+
 def test_real_narratives_need_an_organization(owner):
     with pytest.raises(psycopg.errors.CheckViolation):
         owner.execute(
@@ -381,14 +432,18 @@ def test_actions_are_logged_with_ids_only(make_user, owner):
     user = make_user()
     client = as_user(user)
     nid = client.post("/api/narratives/submit", json=SUBMISSION).json()["narrative_id"]
+    client.get("/api/narratives")
     client.get("/api/export")
+    client.get("/api/ethics/audit-ledger")
     client.post(f"/api/ethics/withdraw-consent/{nid}")
     rows = owner.execute(
         "SELECT action, actor_user_id::text, org_id::text, resource_id FROM audit_logs ORDER BY id"
     ).fetchall()
     who = (user["id"], user["org_id"])
     assert rows == [
-        ("narrative_created", *who, nid), ("narratives_exported", *who, None), ("consent_withdrawn", *who, nid),
+        ("narrative_created", *who, nid), ("narratives_read", *who, None),
+        ("narratives_exported", *who, None), ("consent_ledger_read", *who, None),
+        ("consent_withdrawn", *who, nid),
     ]
     assert SUBMISSION["narrative"] not in str(owner.execute("SELECT * FROM audit_logs").fetchall())
 
@@ -399,7 +454,8 @@ def test_nothing_happens_if_it_cannot_be_logged(make_user, break_step, row_count
     break_step("INSERT", "audit_logs")
     assert client.post("/api/narratives/submit", json=SUBMISSION).status_code == 503
     assert client.post(f"/api/ethics/withdraw-consent/{nid}").status_code == 503
-    assert client.get("/api/export").status_code == 503
+    for path in ("/api/export", "/api/narratives", "/api/ethics/audit-ledger"):
+        assert client.get(path).status_code == 503, path
     assert row_counts() == (1, 1, 1, 0)
 
 

@@ -30,7 +30,7 @@ app = FastAPI(
     # Refuses every route that is not listed in security.py.
     dependencies=[Depends(check_access)],
     # The docs pages bypass that check, so they exist in development only.
-    **({"openapi_url": None} if settings.COOKIE_SECURE else {}),
+    **({"openapi_url": None} if settings.IS_PRODUCTION else {}),
 )
 
 
@@ -47,8 +47,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 from .routers import auth, narratives, export, stats, ethics, lexicon_router, translate, transcribe

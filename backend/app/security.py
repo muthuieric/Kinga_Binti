@@ -23,6 +23,8 @@ from .config import settings
 from .database import User, find_session_user
 
 ACCESS_COOKIE = "kb_access"
+# Holds no secret: tells the web app's server that there is a session, see frontend/src/proxy.ts.
+SESSION_COOKIE = "kb_session"
 REFRESH_COOKIE = "kb_refresh"
 MIN_SECRET_LENGTH = 32
 
@@ -57,11 +59,12 @@ ACCESS = {
     ("GET", "/api/narratives/validation-report"): REVIEWERS,
     ("GET", "/api/narratives/kfold-benchmark"): REVIEWERS,
     ("POST", "/api/narratives/batch-import"): COORDINATORS,
-    ("POST", "/api/narratives/seed-corpus"): {ADMIN},
+    ("POST", "/api/narratives/seed-corpus"): {ADMIN},  # and never in production
     ("GET", "/api/export"): COORDINATORS,
     ("GET", "/export"): COORDINATORS,
-    ("GET", "/api/ethics/audit-ledger"): REVIEWERS,
-    ("POST", "/api/ethics/withdraw-consent/{narrative_id}"): COORDINATORS,
+    ("GET", "/api/ethics/audit-ledger"): COORDINATORS,
+    # Field workers: only for narratives they recorded (see database.py).
+    ("POST", "/api/ethics/withdraw-consent/{narrative_id}"): {FIELD_WORKER, COORDINATOR, ADMIN},
     ("GET", "/api/lexicon"): EVERYONE,
     ("POST", "/api/lexicon/term"): {ADMIN},  # shared by all organizations
     ("GET", "/api/translate/status"): EVERYONE,
@@ -73,13 +76,17 @@ ACCESS = {
 
 
 def check_settings() -> None:
-    """Stops the API from starting without a real signing secret."""
+    """Stops the API from starting with unsafe settings."""
     secret = settings.JWT_SECRET_KEY
     if len(secret) < MIN_SECRET_LENGTH or secret.startswith("change-me"):
         raise RuntimeError(
             f"JWT_SECRET_KEY must be set to at least {MIN_SECRET_LENGTH} random characters"
             " (see .env.example)."
         )
+    if any("*" in origin for origin in settings.CORS_ORIGINS):
+        raise RuntimeError("CORS_ORIGINS must list exact addresses, not '*'.")
+    if settings.IS_PRODUCTION and not settings.COOKIE_SECURE:
+        raise RuntimeError("AUTH_COOKIE_SECURE can only be false with APP_ENV=development.")
 
 
 # --- Passwords ---------------------------------------------------------------------------------

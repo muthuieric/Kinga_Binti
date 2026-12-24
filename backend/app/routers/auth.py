@@ -13,6 +13,7 @@ from ..schemas import no_null_characters
 from ..security import (
     ACCESS_COOKIE,
     REFRESH_COOKIE,
+    SESSION_COOKIE,
     CurrentUser,
     client_ip,
     create_access_token,
@@ -106,6 +107,9 @@ def _reply(
         REFRESH_COOKIE, refresh_token, max_age=settings.REFRESH_TOKEN_DAYS * 86400,
         path="/api/auth", **cookie,
     )
+    response.set_cookie(
+        SESSION_COOKIE, "1", max_age=settings.REFRESH_TOKEN_DAYS * 86400, path="/", **cookie
+    )
     response.headers["Cache-Control"] = "no-store"
     return TokenResponse(
         access_token=access_token,
@@ -159,6 +163,7 @@ def logout(request: Request, response: Response, body: Optional[RefreshRequest] 
         accounts.end_session(token, client_ip(request))
     cookie = {"httponly": True, "secure": settings.COOKIE_SECURE, "samesite": "lax"}
     response.delete_cookie(ACCESS_COOKIE, path="/", **cookie)
+    response.delete_cookie(SESSION_COOKIE, path="/", **cookie)
     response.delete_cookie(REFRESH_COOKIE, path="/api/auth", **cookie)
 
 

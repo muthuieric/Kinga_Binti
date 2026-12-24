@@ -143,9 +143,9 @@ def audit(
     )
 
 
-def log_action(user: User, action: str) -> None:
+def log_action(user: User, action: str, resource_type: Optional[str] = None) -> None:
     with transaction() as conn:
-        audit(conn, action, user)
+        audit(conn, action, user, resource_type)
 
 
 def find_session_user(user_id: str, session_id: str, ip: Optional[str]) -> Optional[User]:
@@ -255,7 +255,7 @@ def save_narrative_record(
 def delete_narrative_record(narrative_id: str, user: User) -> bool:
     """
     Withdraws consent: deletes the narrative with its text and logs the withdrawal, all or nothing.
-    Returns False if the user's organization has no such narrative.
+    Returns False if there is no such narrative that the user may withdraw.
     """
     try:
         narrative_id = str(uuid.UUID(narrative_id))
@@ -264,7 +264,11 @@ def delete_narrative_record(narrative_id: str, user: User) -> bool:
     with transaction() as conn:
         # A second request for the same ID waits here for the first, then finds no row.
         if not conn.execute(
-            "DELETE FROM narratives WHERE id = %s AND org_id = %s", (narrative_id, user.org_id)
+            """
+            DELETE FROM narratives WHERE id = %s AND org_id = %s
+              AND (%s <> 'field_worker' OR created_by_user_id = %s)
+            """,
+            (narrative_id, user.org_id, user.role, user.id),
         ).rowcount:
             return False
         conn.execute(

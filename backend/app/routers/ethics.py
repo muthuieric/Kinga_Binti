@@ -1,7 +1,7 @@
 import hashlib
 import logging
 from fastapi import APIRouter, HTTPException, status
-from ..database import StorageError, delete_narrative_record, get_consents
+from ..database import StorageError, delete_narrative_record, get_consents, log_action
 from ..security import CurrentUser
 
 logger = logging.getLogger("ethics")
@@ -20,6 +20,7 @@ def get_consent_audit_ledger(user: CurrentUser):
     Demonstrates Objective 3 compliance (Ubuntu Data Sovereignty, ACM FAccT 2025).
     """
     ledger = []
+    log_action(user, "consent_ledger_read", "consent")
 
     for r in get_consents(user):
         nid = r["narrative_id"]

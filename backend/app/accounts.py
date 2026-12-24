@@ -97,8 +97,14 @@ def update_user(actor: User, user_id: str, changes: Dict[str, Any]) -> bool:
             )
         if password or values.get("is_active") is False:
             _revoke(conn, user_id)
-        for name in changes:
-            audit(conn, f"user_{name}_changed", actor, "user", user_id)
+        for name, value in changes.items():
+            if name == "role":
+                action = f"user_role_changed_to_{value}"
+            elif name == "is_active":
+                action = "user_activated" if value else "user_deactivated"
+            else:
+                action = f"user_{name}_changed"
+            audit(conn, action, actor, "user", user_id)
     return True
 
 

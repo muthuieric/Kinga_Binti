@@ -8,6 +8,7 @@ from ..schemas import (
     BatchImportRequest,
     BatchImportResponse
 )
+from ..config import settings
 from ..nlp.classifier import classifier_engine
 from ..database import (
     EVALUATED,
@@ -15,6 +16,7 @@ from ..database import (
     SHOWN,
     SYNTHETIC,
     get_records,
+    log_action,
     save_narrative_record,
     save_narrative_records_bulk,
 )
@@ -153,6 +155,12 @@ def seed_benchmark_corpus(user: CurrentUser, count: int = Query(50, ge=5, le=800
     Seeds the repository with realistic Swahili and Maa field narratives from Narok & Kajiado Counties.
     Supports thesis benchmarking (Objective 1 & Objective 2).
     """
+    if settings.IS_PRODUCTION:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Sample data cannot be generated in production."
+        )
+
     from ..nlp.corpus_generator import generate_benchmark_corpus
     samples = generate_benchmark_corpus(count)
     to_save = []
@@ -332,6 +340,8 @@ def list_narratives(
     include_synthetic: bool = Query(False, description="Also return generated samples and test records")
 ):
     """Lists stored narratives with optional filters for field validation (Objective 2)."""
+    # This is the only way to read narrative texts besides the export, so it covers every read.
+    log_action(user, "narratives_read", "narrative")
     records = get_records(user, SHOWN + SYNTHETIC if include_synthetic else SHOWN)
     if language:
         records = [r for r in records if r["language"].lower() == language.lower()]
