@@ -2,6 +2,7 @@ import React from 'react';
 import { NavigationContainer, DefaultTheme, RouteProp } from '@react-navigation/native';
 import { BottomTabNavigationOptions, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
 import HomeScreen from '../screens/HomeScreen';
 import BrandHeader from '../components/BrandHeader';
 import { colors } from '../theme';
@@ -39,22 +40,26 @@ function TabIcon({ glyph, focused }: { glyph: string; focused: boolean }) {
   );
 }
 
-function screenOptions({ route }: { route: RouteProp<TabParamList> }): BottomTabNavigationOptions {
-  return {
-    header: () => <BrandHeader subtitle={route.name === 'Home' ? 'Narok & Kajiado, Kenya' : undefined} />,
-    headerStyle: styles.header,
+// Android draws the app behind the status and navigation bars, so both ends keep clear of them.
+const screenOptions = ({ top, bottom }: EdgeInsets) =>
+  ({ route }: { route: RouteProp<TabParamList> }): BottomTabNavigationOptions => ({
+    header: () => (
+      <View style={{ paddingTop: top, backgroundColor: colors.card }}>
+        <BrandHeader subtitle={route.name === 'Home' ? 'Narok & Kajiado, Kenya' : undefined} />
+      </View>
+    ),
     tabBarActiveTintColor: colors.primary,
     tabBarInactiveTintColor: colors.mutedForeground,
-    tabBarStyle: styles.tabBar,
+    tabBarStyle: [styles.tabBar, { height: 62 + bottom, paddingBottom: 8 + bottom }],
     tabBarLabelStyle: styles.tabLabel,
     tabBarIcon: ({ focused }) => <TabIcon glyph={ICONS[route.name]} focused={focused} />,
-  };
-}
+  });
 
 export default function AppNavigator() {
+  const insets = useSafeAreaInsets();
   return (
     <NavigationContainer theme={theme}>
-      <Tab.Navigator screenOptions={screenOptions}>
+      <Tab.Navigator screenOptions={screenOptions(insets)}>
         <Tab.Screen name="Home" component={HomeScreen} />
         <Tab.Screen name="Capture" getComponent={getCapture} />
         <Tab.Screen name="Translate" getComponent={getTranslate} />
@@ -66,8 +71,7 @@ export default function AppNavigator() {
 }
 
 const styles = StyleSheet.create({
-  header: { backgroundColor: colors.card },
-  tabBar: { backgroundColor: colors.card, borderTopColor: colors.border, height: 62, paddingBottom: 8, paddingTop: 6 },
+  tabBar: { backgroundColor: colors.card, borderTopColor: colors.border, paddingTop: 6 },
   tabLabel: { fontSize: 11, fontWeight: '600' },
   icon: { minWidth: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   iconFocused: { backgroundColor: colors.primary },
