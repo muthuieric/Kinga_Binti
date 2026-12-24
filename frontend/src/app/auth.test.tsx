@@ -165,8 +165,9 @@ it.each<[Role, boolean, boolean]>([
 ])("explorer offers a %s export: %s, withdrawal: %s", async (role, exports, withdraws) => {
   stubFetch(() => jsonResponse([narrative()]));
   renderWithQuery(<ExplorerClient />, { role });
-  fireEvent.click(await screen.findByRole("button", { name: "Inspect" }));
+  const inspect = await screen.findByRole("button", { name: "Inspect" });
   expect(!!screen.queryByRole("button", { name: "Export CSV" })).toBe(exports);
+  fireEvent.click(inspect);
   expect(!!screen.queryByRole("button", { name: "Withdraw consent" })).toBe(withdraws);
 });
 

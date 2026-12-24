@@ -20,6 +20,21 @@ it("explorer debounces search and opens record details", async () => {
   expect(fetch.mock.calls[1]![0]).toContain("search=mah");
 });
 
+it("record details are a real dialog", async () => {
+  stubFetch(() => jsonResponse([narrative()]));
+  renderWithQuery(<ExplorerClient />);
+  const inspect = await screen.findByRole("button", { name: "Inspect" });
+  inspect.focus();
+  fireEvent.click(inspect);
+  const dialog = screen.getByRole("dialog", { name: "Record details" });
+  expect(dialog).toHaveAttribute("aria-modal", "true");
+  await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  await waitFor(() => expect(inspect).toHaveFocus());
+});
+
 it("explorer loads further pages, then stops", async () => {
   const all = Array.from({ length: 51 }, (_, i) => narrative({ narrative_id: `id-${i}` }));
   const fetch = stubFetch((url) => {

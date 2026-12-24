@@ -1,3 +1,4 @@
+import * as Dialog from "@radix-ui/react-dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { FormError } from "@/components/form-fields";
@@ -74,6 +75,8 @@ export function RecordDialog({
   onWithdrawn: () => void;
 }) {
   const mayWithdraw = useCan("withdrawConsent");
+  // The button that opened the dialog gets the focus back.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const details: [string, string][] = [
     ["Language", r.language],
     ["Sub-county", r.sub_county],
@@ -88,53 +91,61 @@ export function RecordDialog({
     ["Consent", r.consent_given ? "Given & audited" : "Not given"],
   ];
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onClick={onClose}>
-      <div
-        className="max-h-[85vh] w-full max-w-2xl overflow-auto rounded-2xl bg-card p-6"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <p className="font-display text-xl">Record details</p>
-          <button onClick={onClose} className="rounded-full border px-3 py-1 text-sm">
-            Close
-          </button>
-        </div>
-        <div className="space-y-3 text-sm">
-          <div className="grid grid-cols-2 gap-3">
-            <Section label="Record">
-              <p className="font-mono">{r.narrative_id}</p>
-            </Section>
-            <Section label="Pseudonym">
-              <p className="font-mono">{pseudonym(r.narrative_id)}</p>
-            </Section>
-            {details.map(([label, value]) => (
-              <Section key={label} label={label}>
-                <p>{value}</p>
-              </Section>
-            ))}
-          </div>
-          <Section label="Narrative">
-            <p className="mt-1 rounded-xl bg-muted p-3">{r.narrative}</p>
-          </Section>
-          {r.detected_markers?.length > 0 && (
-            <Section label="Detected markers">
-              <div className="mt-1 flex flex-wrap gap-2">
-                {r.detected_markers.map((m, i) => (
-                  <span key={i} className="rounded-full border px-3 py-1 text-xs">
-                    <b>{m.term}</b> · {m.meaning} · w {m.weight}
-                  </span>
+    // Radix keeps the focus inside, and closes on Escape or a click outside.
+    <Dialog.Root open onOpenChange={onClose}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4">
+          <Dialog.Content
+            aria-modal="true"
+            aria-describedby={undefined}
+            onCloseAutoFocus={(e) => {
+              e.preventDefault();
+              opener?.focus();
+            }}
+            className="max-h-[85vh] w-full max-w-2xl overflow-auto rounded-2xl bg-card p-6"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <Dialog.Title className="font-display text-xl">Record details</Dialog.Title>
+              <Dialog.Close className="rounded-full border px-3 py-1 text-sm">Close</Dialog.Close>
+            </div>
+            <div className="space-y-3 text-sm">
+              <div className="grid grid-cols-2 gap-3">
+                <Section label="Record">
+                  <p className="font-mono">{r.narrative_id}</p>
+                </Section>
+                <Section label="Pseudonym">
+                  <p className="font-mono">{pseudonym(r.narrative_id)}</p>
+                </Section>
+                {details.map(([label, value]) => (
+                  <Section key={label} label={label}>
+                    <p>{value}</p>
+                  </Section>
                 ))}
               </div>
-            </Section>
-          )}
-          {r.cultural_context_notes && (
-            <Section label="Cultural context notes">
-              <p className="mt-1 rounded-xl bg-muted p-3 text-sm">{r.cultural_context_notes}</p>
-            </Section>
-          )}
-          {mayWithdraw && <Withdraw id={r.narrative_id} onWithdrawn={onWithdrawn} />}
-        </div>
-      </div>
-    </div>
+              <Section label="Narrative">
+                <p className="mt-1 rounded-xl bg-muted p-3">{r.narrative}</p>
+              </Section>
+              {r.detected_markers?.length > 0 && (
+                <Section label="Detected markers">
+                  <div className="mt-1 flex flex-wrap gap-2">
+                    {r.detected_markers.map((m, i) => (
+                      <span key={i} className="rounded-full border px-3 py-1 text-xs">
+                        <b>{m.term}</b> · {m.meaning} · w {m.weight}
+                      </span>
+                    ))}
+                  </div>
+                </Section>
+              )}
+              {r.cultural_context_notes && (
+                <Section label="Cultural context notes">
+                  <p className="mt-1 rounded-xl bg-muted p-3 text-sm">{r.cultural_context_notes}</p>
+                </Section>
+              )}
+              {mayWithdraw && <Withdraw id={r.narrative_id} onWithdrawn={onWithdrawn} />}
+            </div>
+          </Dialog.Content>
+        </Dialog.Overlay>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
