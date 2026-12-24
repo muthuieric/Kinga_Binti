@@ -59,7 +59,7 @@ function Stats() {
             sub={
               evaluated
                 ? `target ≥ ${MACRO_F1_TARGET} · ${evaluated} annotated`
-                : "No annotated narratives yet"
+                : "No verified field narratives yet"
             }
           />
         )}

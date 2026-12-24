@@ -1,6 +1,13 @@
 import { pseudonym, toPercent } from "@/shared/domain";
 import type { NarrativeRecord } from "@/shared/types";
 
+const ORIGIN_LABEL: Record<NarrativeRecord["origin"], string> = {
+  field: "Collected in the field",
+  unverified: "Older record, not verified",
+  generated_sample: "Generated sample",
+  automated_test: "Automated test",
+};
+
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
@@ -24,6 +31,7 @@ export function RecordDialog({
     ["Gender", r.gender],
     ["Source org", r.source_org],
     ["Date collected", r.date_collected],
+    ["Origin", ORIGIN_LABEL[r.origin]],
     ["Ground truth", r.label],
     ["NLP prediction", `${r.prediction_label} (${toPercent(r.prediction_score)}%)`],
     ["Discourse stance", r.discourse_stance],

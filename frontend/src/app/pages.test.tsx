@@ -195,7 +195,7 @@ it("dashboard shows the backend's figures", async () => {
 it("dashboard, validation and map have empty states", async () => {
   stubFetch(backend(EMPTY_STATS, EMPTY_REPORT, []));
   renderWithQuery(<Overview />);
-  expect(await screen.findByText("No annotated narratives yet")).toBeInTheDocument();
+  expect(await screen.findByText("No verified field narratives yet")).toBeInTheDocument();
   expect(await screen.findByText("No signals recorded yet.")).toBeInTheDocument();
   renderWithQuery(<Report />);
   expect(await screen.findByText(/nothing to evaluate/)).toBeInTheDocument();

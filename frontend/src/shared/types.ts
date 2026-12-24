@@ -50,6 +50,8 @@ export interface NarrativeRecord {
   discourse_stance: string;
   detected_markers: DetectedMarker[];
   cultural_context_notes: string;
+  origin: "field" | "unverified" | "generated_sample" | "automated_test";
+  is_synthetic: boolean;
 }
 
 export interface NarrativeFilters {

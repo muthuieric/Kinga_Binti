@@ -28,6 +28,8 @@ export const narrative = (over: Partial<NarrativeRecord> = {}): NarrativeRecord 
   discourse_stance: "Descriptive",
   detected_markers: [],
   cultural_context_notes: "",
+  origin: "field",
+  is_synthetic: false,
   ...over,
 });
 

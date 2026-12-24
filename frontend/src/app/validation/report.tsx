@@ -45,9 +45,8 @@ function Figures({ report }: { report: ValidationReport }) {
   return (
     <>
       <p className="mb-6 text-sm text-muted-foreground">
-        Calculated from every annotated record on this server, including any sample records that
-        were generated for testing. Those match the keyword list by design and make the scores look
-        better than they would be in the field.
+        Calculated from narratives collected in the field. Generated samples, test records and older
+        records that nobody has verified are left out.
       </p>
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
         {summary.map((s) => (
@@ -157,7 +156,7 @@ export function Report() {
           <Figures report={query.data} />
         ) : (
           <p className="card-soft p-6 text-sm text-muted-foreground">
-            No annotated narratives yet, so there is nothing to evaluate.
+            No verified field narratives yet, so there is nothing to evaluate.
           </p>
         ))}
     </>
