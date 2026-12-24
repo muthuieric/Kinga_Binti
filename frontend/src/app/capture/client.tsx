@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Mic, Square } from "lucide-react";
 import { Field, SelectField, fieldClass } from "@/components/form-fields";
 import { microphoneErrorMessage, useMediaRecorder } from "@/hooks/use-media-recorder";
 import { toAnalysis } from "@/lib/analysis";
 import { api } from "@/lib/api";
-import { startSpeechRecognition } from "@/lib/speech-recognition";
 import {
   AGE_BANDS,
   DEFAULT_SOURCE_ORG,
@@ -21,11 +20,10 @@ import {
 import { errorMessage } from "@/shared/http";
 import { ResultPanel, type CaptureResult } from "./result-panel";
 
-const LANGUAGES: { label: string; value: NarrativeLanguage; speechLocale: string }[] = [
-  { label: "English", value: "English", speechLocale: "en-KE" },
-  { label: "Kiswahili", value: "Swahili", speechLocale: "sw-KE" },
-  // The Web Speech API has no Maa support; Swahili is the closest available.
-  { label: "Maa", value: "Maa", speechLocale: "sw-KE" },
+const LANGUAGES: { label: string; value: NarrativeLanguage }[] = [
+  { label: "English", value: "English" },
+  { label: "Kiswahili", value: "Swahili" },
+  { label: "Maa", value: "Maa" },
 ];
 
 export default function CaptureClient() {
@@ -41,13 +39,12 @@ export default function CaptureClient() {
   const [result, setResult] = useState<CaptureResult | null>(null);
   const [rec, setRec] = useState<"idle" | "rec" | "done">("idle");
   const [recError, setRecError] = useState("");
-  const [transcribed, setTranscribed] = useState(false);
+  const [recording, setRecording] = useState<Blob>();
+  const [transcript, setTranscript] = useState<"none" | "busy" | "done" | "empty">("none");
   const [audioUrl, setAudioUrl] = useState<string>();
   const [busy, setBusy] = useState(false);
   const recorder = useMediaRecorder();
-  const stopSpeech = useRef<() => void>(undefined);
 
-  useEffect(() => () => stopSpeech.current?.(), []);
   useEffect(
     () => () => {
       if (audioUrl) URL.revokeObjectURL(audioUrl);
@@ -55,35 +52,45 @@ export default function CaptureClient() {
     [audioUrl],
   );
 
+  /**
+   * Only our own server gets the recording. The browser's built-in speech recognition must not be
+   * used here: it sends the narrator's voice to the browser's maker.
+   */
+  async function transcribe(audio: Blob) {
+    setRecError("");
+    setTranscript("busy");
+    try {
+      const { transcript: spoken } = await api.transcribeAudio(audio, language.toLowerCase());
+      if (spoken) setText((prev) => (prev ? `${prev} ${spoken}` : spoken));
+      setTranscript(spoken ? "done" : "empty");
+    } catch (err) {
+      setTranscript("none");
+      setRecError(`Not transcribed. ${errorMessage(err, "")} You can also type the narrative.`);
+    }
+  }
+
   async function toggleRec() {
     if (rec === "rec") {
       recorder.stop();
-      stopSpeech.current?.();
       return;
     }
     setRecError("");
-    setTranscribed(false);
+    setTranscript("none");
+    setRecording(undefined);
     try {
       const started = await recorder.start({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         // Short slices so chunks are never empty on short recordings
         timesliceMs: 250,
-        onStop: (recording) => {
-          setAudioUrl(URL.createObjectURL(recording));
+        onStop: (audio) => {
+          setAudioUrl(URL.createObjectURL(audio));
+          setRecording(audio);
           setRec("done");
+          void transcribe(audio);
         },
       });
       if (!started) return;
       setRec("rec");
-      const locale = LANGUAGES.find((l) => l.value === language)?.speechLocale ?? "sw-KE";
-      stopSpeech.current = startSpeechRecognition(
-        locale,
-        (spoken) => {
-          setText((prev) => (prev ? `${prev} ${spoken}` : spoken));
-          setTranscribed(true);
-        },
-        setRecError,
-      );
     } catch (err) {
       // Never fill in text here: anything in the box can be submitted as a real narrative.
       setRec("idle");
@@ -162,23 +169,38 @@ export default function CaptureClient() {
             <button
               type="button"
               onClick={toggleRec}
-              className="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm"
+              disabled={transcript === "busy"}
+              className="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm disabled:opacity-50"
             >
               {rec === "rec" ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
               {rec === "rec" ? "Stop recording" : "Oral capture"}
             </button>
             {audioUrl && <audio controls src={audioUrl} className="h-9" />}
             {rec === "done" && (
-              <span className="text-xs text-muted-foreground">
-                {transcribed ? "Transcribed ✓" : "Recorded, but no speech was transcribed"}
+              <span role="status" className="text-xs text-muted-foreground">
+                {transcript === "busy" && "Transcribing on your server…"}
+                {transcript === "done" && "Transcribed ✓ Check the text before you submit it."}
+                {transcript === "empty" && "Recorded, but no speech was recognised"}
               </span>
             )}
           </div>
           {recError && (
-            <p role="alert" className="text-sm text-destructive">
-              {recError}
-            </p>
+            <div className="flex flex-wrap items-center gap-3 text-sm text-destructive">
+              <p role="alert">{recError}</p>
+              {recording && (
+                <button
+                  type="button"
+                  onClick={() => transcribe(recording)}
+                  className="rounded-full border border-destructive/40 px-4 py-1.5"
+                >
+                  Transcribe again
+                </button>
+              )}
+            </div>
           )}
+          <p className="text-xs text-muted-foreground">
+            Recordings are transcribed on the Kinga Binti server only, and are not kept there.
+          </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <SelectField
               label="Age band"
@@ -230,7 +252,8 @@ export default function CaptureClient() {
           )}
           <button
             type="submit"
-            disabled={busy}
+            // A transcript still on its way belongs to this narrative.
+            disabled={busy || transcript === "busy"}
             className="w-full rounded-full bg-primary py-3 font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-50"
           >
             {busy ? "Analysing…" : "Analyse narrative"}

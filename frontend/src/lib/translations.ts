@@ -7,7 +7,6 @@ export interface Translations {
   navMap: string;
   navAnalytics: string;
   navValidation: string;
-  navBenchmark: string;
   navArchive: string;
   navEthics: string;
   navExport: string;
@@ -68,7 +67,6 @@ export const translations: Record<LanguageCode, Translations> = {
     navMap: "Spatial GIS Risk Map",
     navAnalytics: "Discourse Analytics",
     navValidation: "CBO Validation & Kappa",
-    navBenchmark: "Model Benchmarks (K-Fold)",
     navArchive: "Narrative Archive",
     navEthics: "Ubuntu Ethics & Consent",
     navExport: "CBO Data Export",
@@ -131,7 +129,6 @@ export const translations: Record<LanguageCode, Translations> = {
     navMap: "Ramani ya Hatari za Kijiografia",
     navAnalytics: "Uchambuzi wa Simulizi",
     navValidation: "Uthibitishaji & Kappa ya CBO",
-    navBenchmark: "Vipimo vya Modeli (K-Fold)",
     navArchive: "Kumbukumbu ya Simulizi",
     navEthics: "Maadili ya Ubuntu & Ridhaa",
     navExport: "Pakua Data ya CBO",
@@ -194,7 +191,6 @@ export const translations: Record<LanguageCode, Translations> = {
     navMap: "Ramani e Narok & Kajiado",
     navAnalytics: "Ing'orat e Ng'ejukisho",
     navValidation: "Enkiteshero e CBO & Kappa",
-    navBenchmark: "Vipimo e Modeli (K-Fold)",
     navArchive: "Enkishomi e Ng'ejukisho",
     navEthics: "Maadili e Ubuntu & Consent",
     navExport: "Awol Data e CBO",
