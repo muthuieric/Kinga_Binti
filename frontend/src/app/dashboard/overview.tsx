@@ -6,6 +6,7 @@ import { CatBadge } from "@/components/CatBadge";
 import { PageHead } from "@/components/PageHead";
 import { QueryNotice } from "@/components/QueryNotice";
 import { useNarratives, useStats, useValidationReport } from "@/hooks/use-queries";
+import { useCan } from "@/lib/auth";
 import { buildCountyData } from "@/lib/risk-map";
 import {
   BACKEND_LABEL,
@@ -28,7 +29,8 @@ function StatCard({ label, value, sub }: { label: string; value: string | number
 
 function Stats() {
   const stats = useStats();
-  const report = useValidationReport();
+  const mayReadReports = useCan("readReports");
+  const report = useValidationReport(mayReadReports);
   const total = stats.data?.total_narratives ?? 0;
   const signal = (label: string) => {
     const count = stats.data?.by_category[label] ?? 0;
@@ -39,7 +41,7 @@ function Stats() {
   return (
     <div className="mb-10 space-y-4">
       <QueryNotice query={stats} what="statistics" />
-      <QueryNotice query={report} what="accuracy figures" />
+      {mayReadReports && <QueryNotice query={report} what="accuracy figures" />}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.data && (
           <>

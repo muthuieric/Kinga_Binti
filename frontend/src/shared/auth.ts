@@ -1,0 +1,26 @@
+import type { Role } from "./types";
+
+export const ROLE_LABEL: Record<Role, string> = {
+  field_worker: "Field worker",
+  reviewer: "Reviewer",
+  coordinator: "Coordinator",
+  admin: "Admin",
+};
+export const ROLES = Object.keys(ROLE_LABEL) as Role[];
+
+export const PASSWORD_MIN_CHARS = 12;
+
+// What the apps offer to each role. The server decides on its own: see ACCESS in
+// backend/app/security.py and change both together.
+const ALLOWED = {
+  readReports: ["reviewer", "coordinator", "admin"],
+  exportNarratives: ["coordinator", "admin"],
+  readConsentLedger: ["coordinator", "admin"],
+  /** Field workers only for the narratives they recorded, which are the only ones they see. */
+  withdrawConsent: ["field_worker", "coordinator", "admin"],
+  manageUsers: ["admin"],
+} satisfies Record<string, Role[]>;
+export type Action = keyof typeof ALLOWED;
+
+export const can = (role: Role | undefined, action: Action): boolean =>
+  role !== undefined && (ALLOWED[action] as Role[]).includes(role);

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
+import { useAuth } from "@/lib/auth";
+import { canOpen } from "@/lib/pages";
 import { useT, type Key, type UiLang } from "@/lib/i18n";
 
 const NAV: { href: string; k: Key }[] = [
@@ -14,6 +16,7 @@ const NAV: { href: string; k: Key }[] = [
   { href: "/map", k: "map" },
   { href: "/validation", k: "validation" },
   { href: "/ethics", k: "ethics" },
+  { href: "/admin/users", k: "users" },
 ];
 
 const UI_LANGS: UiLang[] = ["en", "sw", "maa"];
@@ -24,9 +27,11 @@ const isActive = (pathname: string, href: string) =>
 export function NavLinks({ className, linkClass }: { className: string; linkClass: string }) {
   const { t } = useT();
   const pathname = usePathname();
+  const { user } = useAuth();
+  if (!user || user.must_change_password) return null;
   return (
     <nav className={className}>
-      {NAV.map((n) => (
+      {NAV.filter((n) => canOpen(user.role, n.href)).map((n) => (
         <Link
           key={n.href}
           href={n.href}

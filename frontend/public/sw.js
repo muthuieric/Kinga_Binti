@@ -1,18 +1,9 @@
 // Kinga Binti Offline PWA Service Worker
-const CACHE_NAME = "kinga-binti-v1";
+const CACHE_NAME = "kinga-binti-v2";
 
-const STATIC_ROUTES = [
-  "/",
-  "/capture",
-  "/translate",
-  "/dashboard",
-  "/explorer",
-  "/map",
-  "/validation",
-  "/ethics",
-  "/manifest.json",
-  "/icon.svg",
-];
+// Other pages need a login, so they are cached when a logged-in user opens them. They are empty
+// frames: narratives come from /api/, which is never cached.
+const STATIC_ROUTES = ["/login", "/manifest.json", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -52,7 +43,12 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(request)
       .then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200 && networkResponse.type === "basic") {
+        if (
+          networkResponse &&
+          networkResponse.status === 200 &&
+          networkResponse.type === "basic" &&
+          !networkResponse.redirected
+        ) {
           const responseClone = networkResponse.clone();
           caches.open(CACHE_NAME).then((cache) => {
             cache.put(request, responseClone);
@@ -69,7 +65,7 @@ self.addEventListener("fetch", (event) => {
 
         // If navigating to an HTML route while offline, fallback to root or capture
         if (request.mode === "navigate") {
-          const fallback = (await caches.match("/capture")) || (await caches.match("/"));
+          const fallback = (await caches.match("/capture")) || (await caches.match("/login"));
           if (fallback) return fallback;
         }
 

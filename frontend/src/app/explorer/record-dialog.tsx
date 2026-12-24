@@ -1,3 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { FormError } from "@/components/form-fields";
+import { api } from "@/lib/api";
+import { useCan } from "@/lib/auth";
+import { errorMessage } from "@/shared/http";
 import { pseudonym, toPercent } from "@/shared/domain";
 import type { NarrativeRecord } from "@/shared/types";
 
@@ -17,13 +23,57 @@ function Section({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
+/** Deletes the narrative after a second click. */
+function Withdraw({ id, onWithdrawn }: { id: string; onWithdrawn: () => void }) {
+  const queryClient = useQueryClient();
+  const [step, setStep] = useState<"idle" | "confirm" | "busy">("idle");
+  const [error, setError] = useState("");
+
+  const withdraw = async () => {
+    setError("");
+    setStep("busy");
+    try {
+      const { status } = await api.withdrawConsent(id);
+      if (status !== "revoked") throw new Error("The server did not confirm it.");
+      // The withdrawn text must not stay in memory for any page.
+      queryClient.removeQueries({ type: "inactive" });
+      void queryClient.resetQueries();
+      onWithdrawn();
+    } catch (e) {
+      setError(`Withdrawal not completed. ${errorMessage(e, "")}`);
+      setStep("idle");
+    }
+  };
+
+  return (
+    <div className="space-y-3 border-t pt-4">
+      <FormError>{error}</FormError>
+      {step === "confirm" && <p>This permanently deletes the narrative. Continue?</p>}
+      <button
+        disabled={step === "busy"}
+        onClick={step === "idle" ? () => setStep("confirm") : withdraw}
+        className="rounded-full border border-destructive/40 px-4 py-1.5 text-sm text-destructive disabled:opacity-50"
+      >
+        {step === "busy"
+          ? "Withdrawing…"
+          : step === "confirm"
+            ? "Yes, delete it"
+            : "Withdraw consent"}
+      </button>
+    </div>
+  );
+}
+
 export function RecordDialog({
   record: r,
   onClose,
+  onWithdrawn,
 }: {
   record: NarrativeRecord;
   onClose: () => void;
+  onWithdrawn: () => void;
 }) {
+  const mayWithdraw = useCan("withdrawConsent");
   const details: [string, string][] = [
     ["Language", r.language],
     ["Sub-county", r.sub_county],
@@ -82,6 +132,7 @@ export function RecordDialog({
               <p className="mt-1 rounded-xl bg-muted p-3 text-sm">{r.cultural_context_notes}</p>
             </Section>
           )}
+          {mayWithdraw && <Withdraw id={r.narrative_id} onWithdrawn={onWithdrawn} />}
         </div>
       </div>
     </div>

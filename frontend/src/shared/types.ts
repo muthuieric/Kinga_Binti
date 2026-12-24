@@ -94,6 +94,42 @@ export interface ConsentLedgerEntry {
   cryptographic_hash: string;
 }
 
+export type Role = "field_worker" | "reviewer" | "coordinator" | "admin";
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  full_name: string;
+  role: Role;
+  is_active: boolean;
+  must_change_password: boolean;
+  created_at: string;
+  last_login_at: string | null;
+  org_id: string;
+  org_name: string;
+  org_slug: string;
+}
+
+export interface SessionResponse {
+  access_token: string;
+  /** Null when the server took the old one from a cookie. */
+  refresh_token: string | null;
+  expires_in: number;
+  user: UserProfile;
+}
+
+export interface NewUser {
+  email: string;
+  full_name: string;
+  role: Role;
+  /** Temporary: the user has to replace it. */
+  password: string;
+}
+
+export type UserChanges = Partial<
+  Pick<UserProfile, "full_name" | "role" | "is_active"> & { password: string }
+>;
+
 export interface TranslateStatus {
   available: boolean;
   reason?: string | null;

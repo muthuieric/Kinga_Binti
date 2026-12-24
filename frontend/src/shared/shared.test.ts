@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { jsonResponse, stubFetch } from "@/test/helpers";
 import { createApi } from "./api";
 import { languageCode, pseudonym, toCategory } from "./domain";
-import { createRequest } from "./http";
+import { createRequest, insecureAddress } from "./http";
 
 const api = createApi(createRequest({ baseUrl: "http://api" }));
 
@@ -75,4 +75,76 @@ it("maps backend labels and ids", () => {
     "Kikuyu",
   ]);
   expect(pseudonym("abcdef12-3456")).toBe("KB-NAR-ABCDEF12");
+});
+
+function session(refresh: () => Promise<boolean>) {
+  let token = "old";
+  const onSignedOut = vi.fn();
+  const auth = {
+    headers: () => ({ Authorization: `Bearer ${token}` }),
+    refresh: vi.fn(async () => {
+      const ok = await refresh();
+      if (ok) token = "new";
+      return ok;
+    }),
+    onSignedOut,
+  };
+  return { auth, onSignedOut, api: createApi(createRequest({ baseUrl: "", auth })) };
+}
+const sentToken = (init?: RequestInit) =>
+  (init!.headers as Record<string, string>)["Authorization"];
+const expired = () => jsonResponse({ detail: "Please log in." }, 401);
+
+it("renews an expired login once for all waiting requests, then repeats them", async () => {
+  const fetch = stubFetch((_, init) =>
+    sentToken(init) === "Bearer new" ? jsonResponse([]) : expired(),
+  );
+  const { api, auth, onSignedOut } = session(async () => true);
+  await Promise.all([api.narratives(), api.stats(), api.users()]);
+  expect(auth.refresh).toHaveBeenCalledTimes(1);
+  expect(fetch).toHaveBeenCalledTimes(6);
+  expect(onSignedOut).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["the refresh is refused", false, 1],
+  ["the new token is refused too", true, 2],
+])("ends the login when %s", async (_, refreshed, requests) => {
+  const fetch = stubFetch(expired);
+  const { api, onSignedOut } = session(async () => refreshed);
+  await expect(api.stats()).rejects.toMatchObject({ status: 401 });
+  expect(fetch).toHaveBeenCalledTimes(requests);
+  expect(onSignedOut).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the login when the refresh fails for another reason", async () => {
+  stubFetch(expired);
+  const { api, onSignedOut } = session(() => Promise.reject(new TypeError("Failed to fetch")));
+  await expect(api.stats()).rejects.toThrow("Failed to fetch");
+  expect(onSignedOut).not.toHaveBeenCalled();
+});
+
+it("does not refresh for a wrong password or a forbidden action", async () => {
+  const { api, auth, onSignedOut } = session(async () => true);
+  stubFetch(() => jsonResponse({ detail: "The email or password is wrong." }, 401));
+  await expect(api.login("a", "b")).rejects.toThrow("wrong");
+  stubFetch(() => jsonResponse({ detail: "Your role does not allow this." }, 403));
+  await expect(api.users()).rejects.toThrow("Your role does not allow this.");
+  stubFetch(() => new Response("<html>", { status: 403 }));
+  await expect(api.users()).rejects.toThrow("You are not allowed to do this.");
+  expect(auth.refresh).not.toHaveBeenCalled();
+  expect(onSignedOut).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["https://api.example.org", false, true],
+  ["https://api.example.org", true, true],
+  ["http://192.168.1.5:8000", false, false],
+  ["http://192.168.1.5:8000", true, true],
+  ["http://10.0.2.2:8000", true, true],
+  ["http://localhost:8000", true, true],
+  ["http://api.example.org", true, false],
+  ["http://192.168.1.5.evil.example", true, false],
+])("address %s, development %s, allowed %s", (url, dev, allowed) => {
+  expect(insecureAddress(url, dev) === "").toBe(allowed);
 });

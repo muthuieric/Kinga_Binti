@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import { vi } from "vitest";
-import type { NarrativeRecord } from "@/shared/types";
+import { AuthContext, type Auth } from "@/lib/auth";
+import type { NarrativeRecord, Role, UserProfile } from "@/shared/types";
 
 export const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
@@ -33,7 +34,39 @@ export const narrative = (over: Partial<NarrativeRecord> = {}): NarrativeRecord 
   ...over,
 });
 
-export function renderWithQuery(ui: React.ReactNode) {
+export const profile = (over: Partial<UserProfile> = {}): UserProfile => ({
+  id: "u1",
+  email: "me@example.org",
+  full_name: "Me",
+  role: "admin",
+  is_active: true,
+  must_change_password: false,
+  created_at: "2026-12-01T10:00:00Z",
+  last_login_at: null,
+  org_id: "o1",
+  org_name: "Default organization",
+  org_slug: "default",
+  ...over,
+});
+
+export const authAs = (user: Auth["user"], over: Partial<Auth> = {}): Auth => ({
+  user,
+  error: "",
+  retry: vi.fn(),
+  login: vi.fn(async () => {}),
+  logout: vi.fn(async () => {}),
+  changePassword: vi.fn(async () => {}),
+  ...over,
+});
+
+export function renderWithQuery(
+  ui: React.ReactNode,
+  { role = "admin", auth = authAs(profile({ role })) }: { role?: Role; auth?: Auth } = {},
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={client}>
+      <AuthContext.Provider value={auth}>{ui}</AuthContext.Provider>
+    </QueryClientProvider>,
+  );
 }

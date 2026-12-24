@@ -17,8 +17,8 @@ export const useNarratives = (filters: NarrativeFilters = {}) =>
 
 export const useStats = () => useQuery({ queryKey: queryKeys.stats, queryFn: api.stats });
 
-export const useValidationReport = () =>
-  useQuery({ queryKey: queryKeys.validationReport, queryFn: api.validationReport });
+export const useValidationReport = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.validationReport, queryFn: api.validationReport, enabled });
 
 export const useEthicsLedger = () =>
   useQuery({ queryKey: queryKeys.ethicsLedger, queryFn: api.ethicsLedger });

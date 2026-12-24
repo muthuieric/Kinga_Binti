@@ -2,12 +2,15 @@
 
 import { useState } from "react";
 import { PageHead } from "@/components/PageHead";
+import { FormError } from "@/components/form-fields";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useNarratives } from "@/hooks/use-queries";
 import { api } from "@/lib/api";
+import { useCan } from "@/lib/auth";
 import { downloadFile, toCsv } from "@/lib/csv";
 import { SUB_COUNTIES } from "@/lib/kingabinti";
-import { BACKEND_LABEL, languageCode, toCategory, type Category } from "@/shared/domain";
+import { BACKEND_LABEL, languageCode, type Category } from "@/shared/domain";
+import { errorMessage } from "@/shared/http";
 import type { NarrativeRecord } from "@/shared/types";
 import { NarrativesTable } from "./narratives-table";
 import { RecordDialog } from "./record-dialog";
@@ -41,6 +44,8 @@ export default function ExplorerClient() {
   const [subCounty, setSubCounty] = useState("");
   const [category, setCategory] = useState<Category | "">("");
   const [inspect, setInspect] = useState<NarrativeRecord | null>(null);
+  const [exportError, setExportError] = useState("");
+  const mayExport = useCan("exportNarratives");
   const search = useDebouncedValue(q, 300);
 
   const {
@@ -54,22 +59,20 @@ export default function ExplorerClient() {
     search,
   });
 
-  const exportCsv = async () => {
-    let body: string;
+  const exportAs = async (format: "csv" | "json") => {
+    setExportError("");
     try {
-      const all = await api.narratives();
-      body = toCsv(
-        CSV_HEADER,
-        all.map((r) => csvRow(r, r.prediction_label)),
-      );
-    } catch {
-      // Backend unreachable: export what is on screen.
-      body = toCsv(
-        CSV_HEADER,
-        rows.map((r) => csvRow(r, toCategory(r.prediction_label))),
-      );
+      // Always from the server, so that every export is logged.
+      const all = await api.exportNarratives();
+      if (format === "json") {
+        downloadFile("narratives.json", JSON.stringify(all, null, 2), "application/json");
+      } else {
+        const lines = all.map((r) => csvRow(r, r.prediction_label));
+        downloadFile("narratives.csv", toCsv(CSV_HEADER, lines), "text/csv");
+      }
+    } catch (e) {
+      setExportError(`Nothing was exported. ${errorMessage(e, "")}`);
     }
-    downloadFile("narratives.csv", body, "text/csv");
   };
 
   return (
@@ -79,19 +82,25 @@ export default function ExplorerClient() {
         title="Narrative explorer"
         desc="Pseudonymised records only. Conf. = NLP prediction confidence."
         right={
-          <div className="flex gap-2">
-            <button onClick={exportCsv} className="rounded-full border px-4 py-2 text-sm">
-              Export CSV
-            </button>
-            <button
-              onClick={() => window.open(api.exportUrl("json"), "_blank")}
-              className="rounded-full bg-ink px-4 py-2 text-sm text-ink-foreground"
-            >
-              Export JSON
-            </button>
-          </div>
+          mayExport && (
+            <div className="flex gap-2">
+              <button
+                onClick={() => exportAs("csv")}
+                className="rounded-full border px-4 py-2 text-sm"
+              >
+                Export CSV
+              </button>
+              <button
+                onClick={() => exportAs("json")}
+                className="rounded-full bg-ink px-4 py-2 text-sm text-ink-foreground"
+              >
+                Export JSON
+              </button>
+            </div>
+          )
         }
       />
+      <FormError>{exportError}</FormError>
       <div className="mb-5 flex flex-wrap gap-2">
         <input
           value={q}
@@ -125,7 +134,13 @@ export default function ExplorerClient() {
         </select>
       </div>
       <NarrativesTable rows={rows} loading={isPending} error={error} onInspect={setInspect} />
-      {inspect && <RecordDialog record={inspect} onClose={() => setInspect(null)} />}
+      {inspect && (
+        <RecordDialog
+          record={inspect}
+          onClose={() => setInspect(null)}
+          onWithdrawn={() => setInspect(null)}
+        />
+      )}
     </>
   );
 }

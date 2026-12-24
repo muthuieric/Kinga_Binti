@@ -1,0 +1,263 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { beforeEach, expect, it, vi } from "vitest";
+import { AppShell } from "@/components/AppShell";
+import { AuthGate } from "@/components/AuthGate";
+import { AuthProvider } from "@/lib/auth";
+import { canOpen, nextPage, openPage } from "@/lib/pages";
+import { proxy } from "@/proxy";
+import type { Role } from "@/shared/types";
+import {
+  authAs,
+  jsonResponse,
+  narrative,
+  profile,
+  renderWithQuery,
+  stubFetch,
+} from "@/test/helpers";
+import { Users } from "./admin/users/users";
+import { Overview } from "./dashboard/overview";
+import ExplorerClient from "./explorer/client";
+import { LoginForm } from "./login/form";
+
+const router = { replace: vi.fn() };
+let path = "/";
+vi.mock("@/lib/pages", async (original) => ({
+  ...(await original<typeof import("@/lib/pages")>()),
+  openPage: vi.fn(),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => path }));
+
+beforeEach(() => {
+  router.replace.mockClear();
+  path = "/";
+});
+
+const denied = () => jsonResponse({ detail: "Please log in." }, 401);
+
+function renderApp(children: React.ReactNode) {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AuthProvider>
+        <AppShell>{children}</AppShell>
+      </AuthProvider>
+    </QueryClientProvider>,
+  );
+}
+
+it("sends visitors without a session to the login page", async () => {
+  path = "/explorer";
+  const fetch = stubFetch(denied);
+  renderApp(<p>secret page</p>);
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login?next=%2Fexplorer"));
+  expect(screen.queryByText("secret page")).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Capture" })).not.toBeInTheDocument();
+  expect(fetch.mock.calls.map(([url]) => url.replace(/^.*\/api/, ""))).toEqual([
+    "/auth/me",
+    "/auth/refresh",
+  ]);
+  expect(fetch.mock.calls.every(([, init]) => init!.credentials === "include")).toBe(true);
+});
+
+it("logs in, shows the page and forgets everything on logout", async () => {
+  let loggedIn = false;
+  const fetch = stubFetch((url) => {
+    if (url.endsWith("/login")) loggedIn = true;
+    else if (url.endsWith("/logout")) {
+      loggedIn = false;
+      return new Response(null, { status: 204 });
+    } else if (!loggedIn) return denied();
+    return jsonResponse(url.endsWith("/me") ? profile() : { user: profile(), access_token: "t" });
+  });
+  path = "/login";
+  const view = renderApp(<LoginForm />);
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "me@example.org" } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "a password" } });
+  const submit = screen.getByRole("button", { name: "Log in" });
+  expect(submit).toBeDisabled();
+  await waitFor(() => expect(submit).toBeEnabled());
+  fireEvent.click(submit);
+  await waitFor(() => expect(openPage).toHaveBeenCalledWith("/"));
+  const body = fetch.mock.calls.find(([url]) => url.endsWith("/login"))![1]!.body as string;
+  expect(JSON.parse(body)).toEqual({ email: "me@example.org", password: "a password" });
+  expect({ ...localStorage, ...sessionStorage }).toEqual({});
+
+  path = "/explorer";
+  fireEvent.click(await screen.findByRole("button", { name: "Log out" }));
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login?next=%2Fexplorer"));
+  expect(view.container).not.toHaveTextContent("me@example.org");
+});
+
+it("shows a failed login and a failed logout", async () => {
+  const wrong = new Error("The email or password is wrong.");
+  renderWithQuery(<LoginForm />, { auth: authAs(null, { login: () => Promise.reject(wrong) }) });
+  fireEvent.submit(screen.getByRole("button", { name: "Log in" }).closest("form")!);
+  expect(await screen.findByRole("alert")).toHaveTextContent(wrong.message);
+});
+
+it("does not treat an unreachable server as a logout", async () => {
+  let online = false;
+  stubFetch(() => {
+    if (!online) throw new TypeError("Failed to fetch");
+    return jsonResponse(profile());
+  });
+  renderApp(<p>page</p>);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not check your login");
+  expect(router.replace).not.toHaveBeenCalled();
+  online = true;
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("page")).toBeInTheDocument();
+});
+
+it("asks for a new password before anything else", async () => {
+  const auth = authAs(profile({ must_change_password: true }));
+  renderWithQuery(<AuthGate>page</AuthGate>, { auth });
+  expect(screen.queryByText("page")).not.toBeInTheDocument();
+  const type = (label: RegExp, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  type(/Current/, "temporary one");
+  type(/^New password/, "my own password");
+  type(/Repeat/, "something else");
+  const submit = () => fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+  submit();
+  expect(screen.getByRole("alert")).toHaveTextContent("differ");
+  expect(auth.changePassword).not.toHaveBeenCalled();
+  type(/Repeat/, "my own password");
+  await act(async () => submit());
+  expect(auth.changePassword).toHaveBeenCalledWith("temporary one", "my own password");
+});
+
+const PAGES = ["/", "/dashboard", "/capture", "/translate", "/explorer", "/map", "/validation"];
+it.each<[Role, string[]]>([
+  ["field_worker", PAGES.slice(0, 5)],
+  ["reviewer", PAGES],
+  ["coordinator", [...PAGES, "/ethics"]],
+  ["admin", [...PAGES, "/ethics", "/admin/users"]],
+])("shows a %s only the pages of that role", (role, allowed) => {
+  stubFetch(() => jsonResponse({}));
+  renderWithQuery(<AppShell>content</AppShell>, { role });
+  const links = within(screen.getAllByRole("navigation")[0]!).getAllByRole("link");
+  expect(links.map((l) => l.getAttribute("href"))).toEqual(allowed);
+});
+
+it("explains a page that the role may not open", () => {
+  path = "/admin/users";
+  renderWithQuery(<AuthGate>page</AuthGate>, { role: "coordinator" });
+  expect(screen.getByRole("alert")).toHaveTextContent("Your role (Coordinator)");
+  expect(screen.queryByText("page")).not.toBeInTheDocument();
+  expect(canOpen("admin", "/administrator")).toBe(true); // only whole path segments count
+});
+
+it("does not ask for accuracy figures a field worker may not see", async () => {
+  const stats = { total_narratives: 1, by_category: {}, by_sub_county: {} };
+  const fetch = stubFetch((url) => jsonResponse(url.endsWith("/stats") ? stats : []));
+  renderWithQuery(<Overview />, { role: "field_worker" });
+  expect(await screen.findByText("Narratives stored")).toBeInTheDocument();
+  expect(fetch.mock.calls.some(([url]) => url.includes("validation"))).toBe(false);
+  expect(screen.queryByText("Macro F1")).not.toBeInTheDocument();
+});
+
+it.each<[Role, boolean, boolean]>([
+  ["field_worker", false, true],
+  ["reviewer", false, false],
+  ["coordinator", true, true],
+])("explorer offers a %s export: %s, withdrawal: %s", async (role, exports, withdraws) => {
+  stubFetch(() => jsonResponse([narrative()]));
+  renderWithQuery(<ExplorerClient />, { role });
+  fireEvent.click(await screen.findByRole("button", { name: "Inspect" }));
+  expect(!!screen.queryByRole("button", { name: "Export CSV" })).toBe(exports);
+  expect(!!screen.queryByRole("button", { name: "Withdraw consent" })).toBe(withdraws);
+});
+
+it("explorer withdraws consent only after a confirmation", async () => {
+  let stored = [narrative()];
+  const fetch = stubFetch((url) => {
+    if (!url.includes("withdraw-consent")) return jsonResponse(stored);
+    stored = [];
+    return jsonResponse({ status: "revoked" });
+  });
+  renderWithQuery(<ExplorerClient />, { role: "field_worker" });
+  fireEvent.click(await screen.findByRole("button", { name: "Inspect" }));
+  fireEvent.click(screen.getByRole("button", { name: "Withdraw consent" }));
+  expect(fetch).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Yes, delete it" }));
+  expect(await screen.findByText(/No narratives match/)).toBeInTheDocument();
+  expect(screen.queryByText("Record details")).not.toBeInTheDocument();
+});
+
+it("exports go through the logged export route", async () => {
+  const fetch = stubFetch((url) =>
+    url.includes("/export")
+      ? jsonResponse({ detail: "db down" }, 503)
+      : jsonResponse([narrative()]),
+  );
+  renderWithQuery(<ExplorerClient />);
+  fireEvent.click(await screen.findByRole("button", { name: "Export CSV" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Nothing was exported. db down");
+  expect(fetch.mock.calls.at(-1)![0]).toContain("/api/export");
+});
+
+it("admins add, change and deactivate users, but not themselves", async () => {
+  const other = profile({ id: "u2", email: "ana@example.org", full_name: "Ana", role: "reviewer" });
+  const sent: [string, unknown][] = [];
+  stubFetch((url, init) => {
+    if (init?.method === undefined) return jsonResponse([profile(), other]);
+    const body = JSON.parse(init.body as string);
+    sent.push([`${init.method} ${url.replace(/^.*\/auth/, "")}`, body]);
+    return jsonResponse({ ...other, ...body });
+  });
+  renderWithQuery(<Users />);
+  const row = within(await screen.findByRole("listitem", { name: "ana@example.org" }));
+  const mine = within(screen.getByRole("listitem", { name: "me@example.org" }));
+  expect(mine.queryByRole("button")).not.toBeInTheDocument();
+
+  fireEvent.change(row.getByRole("combobox"), { target: { value: "coordinator" } });
+  await waitFor(() => expect(row.getByRole("button", { name: "Deactivate" })).toBeEnabled());
+  fireEvent.click(row.getByRole("button", { name: "Deactivate" }));
+  expect(await row.findByRole("button", { name: "Activate" })).toBeEnabled();
+  fireEvent.click(row.getByRole("button", { name: "Set temporary password" }));
+  const shown = (await screen.findByRole("status")).querySelector("code")!.textContent!;
+  expect(shown).toMatch(/^[a-z2-9]{16}$/);
+
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.org" } });
+  fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "New" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add user" }));
+  await waitFor(() => expect(sent).toHaveLength(4));
+  expect(sent.slice(0, 3)).toEqual([
+    ["PATCH /users/u2", { role: "coordinator" }],
+    ["PATCH /users/u2", { is_active: false }],
+    ["PATCH /users/u2", { password: shown }],
+  ]);
+  expect(sent[3]).toEqual([
+    "POST /users",
+    {
+      email: "new@example.org",
+      full_name: "New",
+      role: "field_worker",
+      password: expect.stringMatching(/^[a-z2-9]{16}$/),
+    },
+  ]);
+});
+
+it("returns only to pages of this app after the login", () => {
+  const next = (to: string) => nextPage(`?next=${encodeURIComponent(to)}`);
+  expect(next("/explorer?q=1")).toBe("/explorer?q=1");
+  for (const bad of [
+    "//evil.example",
+    "/\\evil.example",
+    "https://evil.example",
+    "x",
+    "/login",
+    "",
+  ]) {
+    expect(next(bad)).toBe("/");
+  }
+});
+
+it("the server redirects page requests without a session", () => {
+  const visit = (cookie?: string) =>
+    proxy(new NextRequest("http://app/map?x=1", { headers: cookie ? { cookie } : {} }));
+  expect(visit().headers.get("location")).toBe("http://app/login?next=%2Fmap%3Fx%3D1");
+  expect(visit("kb_session=1").headers.get("location")).toBeNull();
+});

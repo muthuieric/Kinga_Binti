@@ -14,6 +14,7 @@ export async function readErrorDetail(res: Response): Promise<string> {
     }
     return JSON.stringify(body);
   } catch {
+    if (res.status === 403) return "You are not allowed to do this.";
     return `HTTP ${res.status}`;
   }
 }
@@ -33,6 +34,19 @@ export class HttpError extends Error {
 
 export type RequestFn = <T>(path: string, init?: RequestInit, timeoutMs?: number) => Promise<T>;
 
+/** Lets a request recover once from an expired login. */
+export interface RequestAuth {
+  /** Headers for apps that keep their own tokens; the web app relies on cookies. */
+  headers?: () => Record<string, string>;
+  /** Gets a new access token. False if the login has ended; throws if that is unknown. */
+  refresh: () => Promise<boolean>;
+  /** The login has ended: show the login page. */
+  onSignedOut: () => void;
+}
+
+// These answer 401 themselves, so a new access token would not help.
+const NO_REFRESH = ["/api/auth/login", "/api/auth/refresh", "/api/auth/logout"];
+
 interface RequestOptions {
   baseUrl: string;
   /** Leave out to never time out; per-call timeouts are then ignored too. */
@@ -40,6 +54,8 @@ interface RequestOptions {
   timeoutMessage?: string;
   /** Replaces the platform's generic "failed to fetch" text. */
   networkErrorMessage?: string;
+  credentials?: RequestCredentials;
+  auth?: RequestAuth;
 }
 
 export function createRequest({
@@ -47,8 +63,17 @@ export function createRequest({
   defaultTimeoutMs,
   timeoutMessage = "Request timed out.",
   networkErrorMessage,
+  credentials,
+  auth,
 }: RequestOptions): RequestFn {
-  return async <T>(path: string, init: RequestInit = {}, timeoutMs = defaultTimeoutMs) => {
+  let refreshing: Promise<boolean> | undefined;
+  // Requests that fail together share one refresh, because each refresh token works only once.
+  const refresh = () =>
+    (refreshing ??= auth!.refresh().finally(() => {
+      refreshing = undefined;
+    }));
+
+  const send = async <T>(path: string, init: RequestInit = {}, timeoutMs = defaultTimeoutMs) => {
     const controller = defaultTimeoutMs === undefined ? undefined : new AbortController();
     const timer = controller && setTimeout(() => controller.abort(), timeoutMs);
     // FormData must set its own multipart boundary.
@@ -57,13 +82,15 @@ export function createRequest({
       const res = await fetch(`${baseUrl}${path}`, {
         ...init,
         ...(controller ? { signal: controller.signal } : {}),
+        ...(credentials ? { credentials } : {}),
         headers: {
           ...(isForm ? {} : { "Content-Type": "application/json" }),
+          ...auth?.headers?.(),
           ...(init.headers as Record<string, string> | undefined),
         },
       });
       if (!res.ok) throw new HttpError(await readErrorDetail(res), res.status);
-      return (await res.json()) as T;
+      return (res.status === 204 ? undefined : await res.json()) as T;
     } catch (e) {
       if (controller && (e as Error | undefined)?.name === "AbortError") {
         throw new Error(timeoutMessage);
@@ -74,4 +101,39 @@ export function createRequest({
       if (timer) clearTimeout(timer);
     }
   };
+
+  if (!auth) return send;
+  return async <T>(path: string, init?: RequestInit, timeoutMs?: number) => {
+    const expired = (e: unknown) =>
+      e instanceof HttpError && e.status === 401 && !NO_REFRESH.includes(path);
+    const usedHeaders = auth.headers?.()["Authorization"];
+    try {
+      return await send<T>(path, init, timeoutMs);
+    } catch (e) {
+      if (!expired(e)) throw e;
+      // Another request may have renewed the token while this one was on its way.
+      const renewed = usedHeaders !== auth.headers?.()["Authorization"] || (await refresh());
+      if (renewed) {
+        try {
+          return await send<T>(path, init, timeoutMs);
+        } catch (again) {
+          if (!expired(again)) throw again;
+        }
+      }
+      auth.onSignedOut();
+      throw new HttpError("Your login has ended. Please log in again.", 401);
+    }
+  };
+}
+
+const LOCAL_HOST =
+  /^http:\/\/(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[\w-]+\.local)(:\d+)?(\/|$)/;
+
+/** Why the app must not send logins and narratives to this address, or "" if it may. */
+export function insecureAddress(baseUrl: string, isDevelopment: boolean): string {
+  if (baseUrl.startsWith("https://")) return "";
+  if (!isDevelopment) return "This app only works with a secure (https://) server address.";
+  return LOCAL_HOST.test(baseUrl)
+    ? ""
+    : "http:// is only allowed for servers on the local network.";
 }

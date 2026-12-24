@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { IfAllowed } from "@/components/IfAllowed";
 import { pageMetadata } from "@/lib/metadata";
 import { Overview } from "./overview";
 
@@ -43,25 +44,28 @@ export default function Dashboard() {
           >
             Capture a narrative
           </Link>
-          <Link
-            href="/map"
-            className="rounded-full border border-ink-foreground/25 px-5 py-2.5 text-sm transition hover:bg-ink-foreground/10"
-          >
-            View risk map
-          </Link>
+          <IfAllowed page="/map">
+            <Link
+              href="/map"
+              className="rounded-full border border-ink-foreground/25 px-5 py-2.5 text-sm transition hover:bg-ink-foreground/10"
+            >
+              View risk map
+            </Link>
+          </IfAllowed>
         </div>
       </section>
 
       <div className="mb-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {DASH_ROUTES.map(([to, t, d]) => (
-          <Link
-            key={to}
-            href={to}
-            className="card-soft p-4 transition hover:-translate-y-0.5 hover:border-primary"
-          >
-            <p className="font-display text-lg">{t} →</p>
-            <p className="text-xs text-muted-foreground">{d}</p>
-          </Link>
+          <IfAllowed key={to} page={to}>
+            <Link
+              href={to}
+              className="card-soft p-4 transition hover:-translate-y-0.5 hover:border-primary"
+            >
+              <p className="font-display text-lg">{t} →</p>
+              <p className="text-xs text-muted-foreground">{d}</p>
+            </Link>
+          </IfAllowed>
         ))}
       </div>
 

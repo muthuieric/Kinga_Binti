@@ -43,3 +43,38 @@ export function SelectField({ label, large = false, value, options, onChange }: 
     </Field>
   );
 }
+
+export const submitClass =
+  "w-full rounded-full bg-primary py-3 font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-50";
+
+interface PasswordFieldProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  autoComplete: "current-password" | "new-password";
+  minLength?: number;
+}
+
+export function PasswordField({ label, onChange, ...input }: PasswordFieldProps) {
+  return (
+    <Field label={label}>
+      <input
+        aria-label={label}
+        type="password"
+        required
+        maxLength={128}
+        className={fieldClass}
+        onChange={(e) => onChange(e.target.value)}
+        {...input}
+      />
+    </Field>
+  );
+}
+
+export function FormError({ children }: { children: string }) {
+  return children ? (
+    <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+      {children}
+    </p>
+  ) : null;
+}

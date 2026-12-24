@@ -5,10 +5,14 @@ import type {
   NarrativeFilters,
   NarrativeRecord,
   NarrativeSubmission,
+  NewUser,
+  SessionResponse,
   StatsResponse,
   SubmitResponse,
   TranslateResponse,
   TranslateStatus,
+  UserChanges,
+  UserProfile,
   ValidationReport,
 } from "./types";
 
@@ -16,10 +20,12 @@ const STATUS_TIMEOUT_MS = 8_000;
 // The first translation loads a multi-GB model on CPU.
 const TRANSLATE_TIMEOUT_MS = 180_000;
 
-const post = (body?: unknown): RequestInit => ({
-  method: "POST",
+const send = (method: "POST" | "PATCH", body?: unknown): RequestInit => ({
+  method,
   ...(body === undefined ? {} : { body: JSON.stringify(body) }),
 });
+
+const post = (body?: unknown) => send("POST", body);
 
 function toQuery(params: NarrativeFilters): string {
   const qs = Object.entries(params)
@@ -33,10 +39,28 @@ function toQuery(params: NarrativeFilters): string {
 export function createApi(request: RequestFn) {
   return {
     health: () => request<HealthResponse>("/api/health", undefined, STATUS_TIMEOUT_MS),
+    login: (email: string, password: string) =>
+      request<SessionResponse>("/api/auth/login", post({ email, password })),
+    /** Without a token, the server uses the one in the cookie. */
+    refresh: (refresh_token?: string) =>
+      request<SessionResponse>("/api/auth/refresh", post(refresh_token ? { refresh_token } : {})),
+    logout: (refresh_token?: string) =>
+      request<void>("/api/auth/logout", post(refresh_token ? { refresh_token } : {})),
+    me: () => request<UserProfile>("/api/auth/me"),
+    changePassword: (current_password: string, new_password: string) =>
+      request<SessionResponse>(
+        "/api/auth/change-password",
+        post({ current_password, new_password }),
+      ),
+    users: () => request<UserProfile[]>("/api/auth/users"),
+    createUser: (user: NewUser) => request<UserProfile>("/api/auth/users", post(user)),
+    updateUser: (id: string, changes: UserChanges) =>
+      request<UserProfile>(`/api/auth/users/${id}`, send("PATCH", changes)),
     submit: (body: NarrativeSubmission) =>
       request<SubmitResponse>("/api/narratives/submit", post(body)),
     narratives: (filters: NarrativeFilters = {}) =>
       request<NarrativeRecord[]>(`/api/narratives${toQuery(filters)}`),
+    exportNarratives: () => request<NarrativeRecord[]>("/api/export?format=json"),
     stats: () => request<StatsResponse>("/api/stats"),
     validationReport: () => request<ValidationReport>("/api/narratives/validation-report"),
     ethicsLedger: async () => {
