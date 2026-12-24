@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dual Development Server Launcher: FastAPI Backend + Next.js Frontend
+# Development launcher: PostgreSQL, FastAPI backend, AI worker and Next.js frontend
 
 set -e
 
@@ -64,7 +64,12 @@ echo "[2/3] Launching FastAPI Backend on http://${HOST:-127.0.0.1}:${PORT:-8000}
 "${PYTHON_BIN}" -m uvicorn backend.app.main:app --host "${HOST:-127.0.0.1}" --port "${PORT:-8000}" --reload --reload-dir backend/app &
 BACKEND_PID=$!
 
-trap "echo 'Stopping servers...'; kill $BACKEND_PID 2>/dev/null || true; exit 0" SIGINT SIGTERM EXIT
+# The worker runs translations and transcriptions. It loads a model only when the first job needs it,
+# and does not reload itself: restart this script after changing its code.
+(cd backend && exec "${PYTHON_BIN}" -m app.worker) &
+WORKER_PID=$!
+
+trap "echo 'Stopping servers...'; kill $BACKEND_PID $WORKER_PID 2>/dev/null || true; exit 0" SIGINT SIGTERM EXIT
 
 # Models load on first use, not at startup, so this is quick.
 echo "Waiting for the backend..."

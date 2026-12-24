@@ -14,11 +14,11 @@
 	}
 
 	# The same limits as backend/app/body_limit.py: 25 MB of audio plus the form around it.
-	@audio path /api/transcribe /api/transcribe/*
+	@audio path /api/transcribe /api/transcribe/* /api/jobs/transcribe
 	request_body @audio {
 		max_size 26MiB
 	}
-	@other not path /api/transcribe /api/transcribe/*
+	@other not path /api/transcribe /api/transcribe/* /api/jobs/transcribe
 	request_body @other {
 		max_size 10MiB
 	}

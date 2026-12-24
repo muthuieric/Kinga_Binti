@@ -47,7 +47,8 @@ const connection = {
     "The server did not answer in time. If you were saving something, check whether it was saved before you try again.",
 };
 // A 10-minute recording takes minutes on a CPU, and the first one downloads the model.
-const TRANSCRIBE_TIMEOUT_MS = 15 * 60_000;
+const TRANSCRIBE_LIMIT_MS = 15 * 60_000;
+const UPLOAD_TIMEOUT_MS = 5 * 60_000;
 const sessionApi = createApi(createRequest(connection));
 const request = createRequest({
   ...connection,
@@ -61,16 +62,18 @@ const request = createRequest({
   },
 });
 
+const shared = createApi(request);
 export const api = {
-  ...createApi(request),
+  ...shared,
   transcribeAudio: (blob: Blob, language = "english") => {
     const form = new FormData();
     form.append("audio", blob, "recording.webm");
     form.append("language", language);
-    return request<TranscribeResponse>(
-      "/api/transcribe",
+    return shared.runJob<TranscribeResponse>(
+      "transcribe",
       { method: "POST", body: form },
-      TRANSCRIBE_TIMEOUT_MS,
+      TRANSCRIBE_LIMIT_MS,
+      UPLOAD_TIMEOUT_MS,
     );
   },
 };

@@ -147,27 +147,30 @@ it("recordings go to our own server only, and a failed transcription can be repe
   );
   URL.createObjectURL = () => "blob:x";
   URL.revokeObjectURL = () => {};
-  let reply = () => jsonResponse({ detail: "ffmpeg is not installed" }, 503);
-  const fetch = stubFetch(() => reply());
+  let job: object = { status: "failed", error_message: "The audio file could not be read." };
+  const fetch = stubFetch((url) =>
+    url.endsWith("/api/jobs/transcribe") ? jsonResponse({ id: "j1" }, 202) : jsonResponse(job),
+  );
 
   renderWithQuery(<CaptureClient />);
   fireEvent.change(screen.getByLabelText("Narrative"), { target: { value: "Mwanzo" } });
   fireEvent.click(screen.getByRole("button", { name: "Kiswahili" }));
   fireEvent.click(screen.getByRole("button", { name: "Oral capture" }));
   fireEvent.click(await screen.findByRole("button", { name: "Stop recording" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(/ffmpeg is not installed/);
+  expect(await screen.findByRole("alert")).toHaveTextContent(/could not be read/);
   expect(screen.getByLabelText("Narrative")).toHaveValue("Mwanzo");
 
-  reply = () => jsonResponse({ transcript: "habari", language: "swahili", model: "x" });
+  job = { status: "completed", result: { transcript: "habari", language: "swahili" } };
   fireEvent.click(screen.getByRole("button", { name: "Transcribe again" }));
   expect(screen.getByRole("button", { name: "Analyse narrative" })).toBeDisabled();
   expect(await screen.findByText(/Transcribed ✓/)).toBeInTheDocument();
   expect(screen.getByLabelText("Narrative")).toHaveValue("Mwanzo habari");
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
-  expect(fetch.mock.calls).toHaveLength(2);
-  for (const [url, init] of fetch.mock.calls) {
-    expect(url).toMatch(/\/api\/transcribe$/);
+  const uploads = fetch.mock.calls.filter(([, init]) => init?.method === "POST");
+  expect(uploads).toHaveLength(2);
+  for (const [url, init] of uploads) {
+    expect(url).toMatch(/\/api\/jobs\/transcribe$/);
     expect((init!.body as FormData).get("language")).toBe("swahili");
   }
   expect(browserSpeech).not.toHaveBeenCalled();

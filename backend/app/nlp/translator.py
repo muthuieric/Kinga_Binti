@@ -315,6 +315,18 @@ class MaaTranslator:
         return [self.translate(t, target_lang=target_lang, source_lang=source_lang) for t in texts]
 
 
+def with_notices(result: Dict[str, Any]) -> Dict[str, Any]:
+    """Adds the license and whether a speaker should review the translation."""
+    is_maa = result.get("target_language") == "Maa"
+    return {
+        **result,
+        "license": (
+            "cc-by-nc-4.0 (non-commercial use only)" if is_maa else "NLLB-200 Open Model License"
+        ),
+        "review_recommended": is_maa,
+    }
+
+
 def check_availability() -> Dict[str, Any]:
     """Reports whether translation can run, and why not if it cannot.
 

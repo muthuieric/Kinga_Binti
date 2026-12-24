@@ -3,7 +3,7 @@ Speech-to-text endpoint using faster-whisper (CTranslate2 INT8) on CPU.
 
 Accepts an audio file (webm/ogg/wav/mp4) in multipart form data, runs
 faster-whisper small quantized to INT8 in a worker thread, and returns the
-transcribed text.
+transcribed text. The apps use /api/jobs/transcribe instead, which cannot time out.
 
 The model (~80 MB INT8) is downloaded on first request and cached locally.
 
@@ -25,6 +25,7 @@ from functools import lru_cache
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 
 from ..ai_worker import AIWorker
 
@@ -154,6 +155,30 @@ def _transcribe_sync(audio_bytes: bytes, language: Optional[str]) -> str:
     return "".join(segment.text for segment in segments).strip()
 
 
+def transcribe_recording(audio_bytes: bytes, language: Optional[str]) -> Dict[str, Any]:
+    lang_key = (language or "auto").lower().strip()
+    return {
+        "transcript": _transcribe_sync(audio_bytes, _LANG_MAP.get(lang_key)),  # None = auto-detect
+        "language": lang_key,
+        "model": "faster-whisper-small-int8",
+    }
+
+
+def read_upload(audio: UploadFile) -> bytes:
+    audio_bytes = audio.file.read(MAX_AUDIO_BYTES + 1)
+    if len(audio_bytes) > MAX_AUDIO_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Audio files can be at most {MAX_AUDIO_BYTES // 1024 ** 2} MB.",
+        )
+    if not audio_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Audio file is empty.",
+        )
+    return audio_bytes
+
+
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
@@ -178,25 +203,9 @@ async def transcribe_audio(
     Returns:
         { "transcript": str, "language": str, "model": str }
     """
-    audio_bytes = await audio.read(MAX_AUDIO_BYTES + 1)
-    if len(audio_bytes) > MAX_AUDIO_BYTES:
-        raise HTTPException(
-            status_code=413,
-            detail=f"Audio files can be at most {MAX_AUDIO_BYTES // 1024 ** 2} MB.",
-        )
-    if not audio_bytes:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Audio file is empty.",
-        )
-
-    lang_key = (language or "auto").lower().strip()
-    whisper_lang = _LANG_MAP.get(lang_key)  # None = auto-detect
-
+    audio_bytes = await run_in_threadpool(read_upload, audio)
     try:
-        transcript = await _worker.run(
-            _transcribe_sync, audio_bytes, whisper_lang
-        )
+        return await _worker.run(transcribe_recording, audio_bytes, language)
     except InvalidAudio as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
     except RuntimeError as exc:
@@ -210,9 +219,3 @@ async def transcribe_audio(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Transcription failed. Please try again.",
         )
-
-    return {
-        "transcript": transcript,
-        "language": lang_key,
-        "model": "faster-whisper-small-int8",
-    }

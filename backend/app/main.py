@@ -52,7 +52,7 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
-from .routers import auth, narratives, export, stats, ethics, lexicon_router, translate, transcribe
+from .routers import auth, narratives, export, stats, ethics, lexicon_router, translate, transcribe, jobs_router
 
 # Include API v1 Routers
 app.include_router(auth.router, prefix=settings.API_V1_STR)
@@ -63,6 +63,7 @@ app.include_router(ethics.router, prefix=settings.API_V1_STR)
 app.include_router(lexicon_router.router, prefix=settings.API_V1_STR)
 app.include_router(translate.router, prefix=settings.API_V1_STR)
 app.include_router(transcribe.router, prefix=settings.API_V1_STR)
+app.include_router(jobs_router.router, prefix=settings.API_V1_STR)
 
 from .schemas import NarrativeSubmission, SubmitResponse
 from fastapi import Query

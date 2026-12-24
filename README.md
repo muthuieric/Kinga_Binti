@@ -88,9 +88,11 @@ If the network drops, submissions fail with an error and are not queued. Keep th
   - `narrative_contents` — the text and its analysis. PostgreSQL refuses one without the other.
   - `consent_events` — when consent was given or withdrawn. Rows are only ever added, and stay after a narrative is deleted.
   - `organizations`, `users`, `refresh_tokens` — accounts. Passwords are stored as Argon2id hashes and refresh tokens as SHA-256 hashes.
+  - `jobs` — translations and transcriptions that are waiting or running, and results of the last hour. See [Background jobs](#background-jobs).
   - `lexicon_terms` — terms that admins added to the built-in lexicon.
   - `audit_logs` — who did what and when, without narrative text. Rows are only ever added.
   - Records with `origin` `field` or `unverified` appear in the app. `generated_sample` and `automated_test` records are left out unless a request adds `include_synthetic=true`. Accuracy figures use `field` records only.
+- **Worker:** `python -m app.worker` runs the AI models in a process of its own, with PostgreSQL as its queue.
 - **Orchestration:** Docker Compose multi-container setup.
 
 ---
@@ -98,10 +100,10 @@ If the network drops, submissions fail with an error and are not queued. Keep th
 ## 4. Project Structure
 
 ```
-├── docker-compose.yml              # Caddy, Postgres, migrations, FastAPI, Next.js
+├── docker-compose.yml              # Caddy, Postgres, migrations, FastAPI, AI worker, Next.js
 ├── docker-compose.dev.yml          # Local development: opens ports 3000, 8000 and 5433 on 127.0.0.1
 ├── Caddyfile                       # HTTPS, routing, security headers, upload limits
-├── run-dev.sh                      # Local launcher (Postgres and both servers)
+├── run-dev.sh                      # Local launcher (Postgres, API, worker and web app)
 ├── .env.example                    # Environment template (copy to .env)
 ├── .env                            # Local secrets — gitignored, never commit
 ├── README.md                       # This file
@@ -113,7 +115,9 @@ If the network drops, submissions fail with an error and are not queued. Keep th
 │   │   ├── config.py               # Settings
 │   │   ├── security.py             # Passwords, tokens and the role table (ACCESS)
 │   │   ├── accounts.py             # Users, sessions and the audit log
-│   │   ├── ai_worker.py            # One thread per AI model
+│   │   ├── ai_worker.py            # One thread per AI model, for the routes that answer directly
+│   │   ├── jobs.py                 # The job queue
+│   │   ├── worker.py               # Runs the jobs: python -m app.worker
 │   │   ├── database.py             # PostgreSQL connection pool and queries
 │   │   ├── setup_database.py       # Creates the database, app role and tables
 │   │   ├── migrations/             # Alembic migrations (plain SQL)
@@ -128,6 +132,7 @@ If the network drops, submissions fail with an error and are not queued. Keep th
 │   │       ├── export.py           # CSV / JSON export
 │   │       ├── stats.py            # Aggregated corpus statistics
 │   │       ├── ethics.py           # Consent audit ledger and withdrawal
+│   │       ├── jobs_router.py      # Start and read background jobs
 │   │       └── lexicon_router.py   # Cultural & dialect lexicon access
 │   ├── scripts/                    # First admin, backup, import from the old files, rollback
 │   ├── tests/                      # Run on a separate kingabinti_test database
@@ -169,6 +174,8 @@ If the network drops, submissions fail with an error and are not queued. Keep th
 | `GET` | `/api/translate/status` | Whether English→Maasai translation is available (deps/weights) |
 | `POST` | `/api/translate` | Translate English text into Maasai (NLLB + LoRA adapter) |
 | `POST` | `/api/translate/batch` | Translate up to 20 English texts per request |
+| `POST` | `/api/jobs/translate`, `/translate/batch`, `/transcribe`, `/classify` | Start a background job; answers `202` with its `id` |
+| `GET` | `/api/jobs/{id}` | Status (`queued`, `running`, `completed`, `failed`) and result of one of your own jobs |
 | `POST` | `/api/auth/login`, `/refresh`, `/logout` | Start, renew and end a session. The web gets HttpOnly cookies; other clients send `Authorization: Bearer <access_token>` |
 | `GET` / `POST` | `/api/auth/me`, `/api/auth/change-password` | The logged-in user |
 | `GET` / `POST` / `PATCH` | `/api/auth/users`, `/api/auth/users/{id}` | List, add and change users of the admin's organization |
@@ -185,6 +192,20 @@ read, the API answers `503`, never an empty list.
 Translation and transcription each run one job at a time; further requests wait their turn. In CSV
 exports, text that a spreadsheet would run as a formula (starting with `=`, `+`, `-` or `@`) gets a
 leading apostrophe. The JSON export has the text unchanged.
+
+### Background jobs
+On a CPU a translation can take minutes, longer than phones and proxies keep a request open. So the
+web and mobile apps start a job and ask for it every few seconds. `/api/translate` and
+`/api/transcribe` still answer directly, which suits scripts, but they load a second copy of the model
+into the API.
+
+The worker takes one job at a time with `FOR UPDATE SKIP LOCKED`, so more workers can run side by
+side; each needs memory for its own models. A failed job is tried again after 10 and 20 seconds. If a
+worker dies, another one takes its job over after two minutes. `SIGTERM` lets the current job finish.
+
+Payloads can hold what a narrator said. A recording or text is deleted as soon as its job ends, and the
+job with its result an hour later. `classify` jobs analyse a stored narrative with the current lexicon
+and leave the stored analysis unchanged. Each user can have five unfinished jobs (`429` above that).
 
 ### Logins, roles and organizations
 Every route needs a login except `/api/health`, `/api/health/ready` and the login, refresh and
@@ -267,7 +288,7 @@ docker compose up --build -d
 docker compose exec backend python -m scripts.create_admin
 ```
 
-This starts PostgreSQL, applies the migrations, then starts the API, the web app and Caddy. Caddy gets
+This starts PostgreSQL, applies the migrations, then starts the API, the worker, the web app and Caddy. Caddy gets
 and renews the Let's Encrypt certificate and redirects HTTP to HTTPS. Keep the `caddy_data` volume: it
 holds the certificates. With `DOMAIN=localhost`, Caddy uses its own certificate, which browsers warn
 about. If your user ID on the server is not 1000 (`id -u`), also run
@@ -278,7 +299,7 @@ before starting a version with new migrations.
 
 ### Option B: Local development (HTTP, this computer only)
 
-Start PostgreSQL (in Docker, on `127.0.0.1:5433`) and both servers with the bundled launcher:
+Start PostgreSQL (in Docker, on `127.0.0.1:5433`), the API, the worker and the web app with the bundled launcher:
 
 ```bash
 ./run-dev.sh
@@ -298,7 +319,12 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait db-p
 APP_ENV=development PYTHONPATH=.:backend backend/venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-**2. Frontend (Next.js):**
+**2. Worker** (for translations and transcriptions):
+```bash
+(cd backend && venv/bin/python -m app.worker)
+```
+
+**3. Frontend (Next.js):**
 ```bash
 cd frontend
 npm install
@@ -308,7 +334,7 @@ npm run dev
 To run everything in containers instead, with ports 3000 and 8000 on this computer:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build db-postgres backend frontend
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build db-postgres backend worker frontend
 ```
 
 ### Accessing the app in development
@@ -355,8 +381,8 @@ PYTHONPATH=backend/site-packages:. python3 scripts/translate_cli.py "Hello, how 
 ### Hardware expectations
 
 The first request downloads **~3.5 GB** (base model + adapter) and takes minutes.
-Inference runs on CPU here, at roughly a few seconds per sentence, so it is
-dispatched to a thread pool rather than blocking the API event loop.
+Inference runs on CPU here, at roughly a few seconds per sentence, so it
+runs in the [worker](#background-jobs). The worker must be running for `/translate` to work.
 
 On this machine (7.7 GB RAM, no GPU) reduce memory pressure with:
 

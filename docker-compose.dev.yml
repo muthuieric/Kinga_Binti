@@ -16,6 +16,12 @@ services:
     volumes:
       - ./backend:/app
 
+  worker:
+    environment:
+      APP_ENV: development
+    volumes:
+      - ./backend:/app
+
   frontend:
     build:
       args:

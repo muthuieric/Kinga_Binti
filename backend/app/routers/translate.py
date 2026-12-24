@@ -3,16 +3,20 @@ English -> Maa translation endpoints backed by NLLB-200 + LoRA adapter.
 
 The model is heavy (~3.5 GB on first download) and CPU inference is synchronous,
 so translation runs in a worker thread and the model is loaded lazily on first use.
+
+These routes answer when the translation is done, which suits scripts and short texts. The apps use
+/api/jobs/translate instead: it cannot time out, and only the worker process holds the model.
 """
 
 import logging
 
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 from typing import Annotated, Any, Callable, Dict, List, Optional
 
 from ..ai_worker import AIWorker
-from ..nlp.translator import MaaTranslator, check_availability, get_translator
+from ..nlp.translator import MaaTranslator, check_availability, get_translator, with_notices
+from ..schemas import no_null_characters
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/translate", tags=["English to Maa Translation"])
@@ -41,17 +45,20 @@ async def _run(job: Callable[[MaaTranslator], Any]) -> Any:
 TRANSLATE_MAX_CHARS = 2_000  # same as in frontend/src/shared/domain.ts
 
 SourceText = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=TRANSLATE_MAX_CHARS)
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=TRANSLATE_MAX_CHARS),
+    AfterValidator(no_null_characters),
 ]
+LanguageName = Annotated[str, StringConstraints(pattern=r"^\w{0,20}$")]
 
 
 class TranslationRequest(BaseModel):
     text: SourceText = Field(..., description="Text to translate")
-    source_language: Optional[str] = Field(
+    source_language: Optional[LanguageName] = Field(
         default="english",
         description="Source language: 'english' (default) or 'swahili'",
     )
-    target_language: Optional[str] = Field(
+    target_language: Optional[LanguageName] = Field(
         default="maa",
         description="Target language: 'maa' (default), 'swahili', or 'english'",
     )
@@ -64,11 +71,11 @@ class BatchTranslationRequest(BaseModel):
     texts: List[SourceText] = Field(
         ..., min_length=1, max_length=20, description="Texts to translate (max 20 per request)"
     )
-    source_language: Optional[str] = Field(
+    source_language: Optional[LanguageName] = Field(
         default="english",
         description="Source language: 'english' (default) or 'swahili'",
     )
-    target_language: Optional[str] = Field(
+    target_language: Optional[LanguageName] = Field(
         default="maa",
         description="Target language: 'maa' (default), 'swahili', or 'english'",
     )
@@ -100,22 +107,14 @@ async def translate_text(request: TranslationRequest) -> Dict[str, Any]:
     standard orthography, so it should be reviewed by a Maa speaker before it is
     relied on for anything community-facing.
     """
-    result = await _run(
+    return with_notices(await _run(
         lambda translator: translator.translate(
             request.text,
             request.target_language,
             request.max_new_tokens,
             request.source_language,
         )
-    )
-
-    if result.get("target_language") == "Maa":
-        result["license"] = "cc-by-nc-4.0 (non-commercial use only)"
-        result["review_recommended"] = True
-    else:
-        result["license"] = "NLLB-200 Open Model License"
-        result["review_recommended"] = False
-    return result
+    ))
 
 
 @router.post("/batch")

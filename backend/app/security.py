@@ -72,6 +72,12 @@ ACCESS = {
     ("POST", "/api/translate/batch"): EVERYONE,
     ("GET", "/api/transcribe/status"): EVERYONE,
     ("POST", "/api/transcribe"): EVERYONE,
+    ("POST", "/api/jobs/translate"): EVERYONE,
+    ("POST", "/api/jobs/translate/batch"): EVERYONE,
+    ("POST", "/api/jobs/transcribe"): EVERYONE,
+    # Only for narratives that the user may read, and only the user's own jobs (see jobs.py).
+    ("POST", "/api/jobs/classify"): EVERYONE,
+    ("GET", "/api/jobs/{job_id}"): EVERYONE,
 }
 
 

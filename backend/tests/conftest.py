@@ -21,7 +21,8 @@ from app.main import app  # noqa: E402, F401 (loaded with production settings)
 from app.nlp.classifier import classifier_engine  # noqa: E402
 from app.setup_database import connect_as_owner, setup_database  # noqa: E402
 
-TEST_DATABASE = "kingabinti_test"
+# Another name lets parts of the tests run side by side; empty_database() checks its ending.
+TEST_DATABASE = os.environ.get("TEST_DATABASE", "kingabinti_test")
 settings.IS_PRODUCTION = False  # lets tests generate samples; test_auth.py covers production
 settings.JWT_SECRET_KEY = "only-for-tests-" * 3
 PASSWORD = "correct horse battery"
@@ -48,7 +49,7 @@ def empty_database(owner):
     with owner.transaction():
         # Only a superuser can switch off the trigger that keeps consent_events append-only.
         owner.execute("SET LOCAL session_replication_role = replica")
-        owner.execute("TRUNCATE narratives, narrative_contents, consent_events, users, refresh_tokens, audit_logs, lexicon_terms")
+        owner.execute("TRUNCATE narratives, narrative_contents, consent_events, users, refresh_tokens, audit_logs, lexicon_terms, jobs")
         owner.execute("DELETE FROM organizations WHERE slug <> 'default'")
     security.login_limiter.reset()
     classifier_engine.use_added_terms([])

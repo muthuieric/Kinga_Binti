@@ -148,3 +148,47 @@ it.each([
 ])("address %s, development %s, allowed %s", (url, dev, allowed) => {
   expect(insecureAddress(url, dev) === "").toBe(allowed);
 });
+
+const job = (over: object) => jsonResponse({ id: "j1", attempts: 1, result: null, ...over });
+
+async function translateWith(replies: (() => Response)[]) {
+  vi.useFakeTimers();
+  try {
+    const fetch = stubFetch((url) => {
+      if (url.endsWith("/api/jobs/translate")) return jsonResponse({ id: "j1" }, 202);
+      return (replies.length > 1 ? replies.shift()! : replies[0]!)();
+    });
+    const outcome = api.translate("Hello").then(
+      (r) => r.translated_text,
+      (e: Error) => e.message,
+    );
+    await vi.advanceTimersByTimeAsync(11 * 60_000);
+    return { outcome: await outcome, fetch };
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+it("waits for a job, through short connection problems", async () => {
+  const { outcome, fetch } = await translateWith([
+    () => job({ status: "queued", attempts: 0 }),
+    () => {
+      throw new TypeError("Failed to fetch");
+    },
+    () => jsonResponse({ detail: "restarting" }, 502),
+    () => job({ status: "running" }),
+    () => job({ status: "completed", result: { translated_text: "Supa" } }),
+  ]);
+  expect(outcome).toBe("Supa");
+  expect(fetch).toHaveBeenCalledTimes(6);
+  expect(fetch.mock.calls[5]![0]).toBe("http://api/api/jobs/j1");
+});
+
+it.each([
+  [() => job({ status: "failed", error_message: "Not on this server." }), "Not on this server."],
+  [() => jsonResponse({ detail: "This job does not exist" }, 404), "This job does not exist"],
+  [() => job({ status: "queued", attempts: 0 }), "its worker is not running"],
+  [() => job({ status: "running" }), "taking too long"],
+])("says why a job gave no result (%#)", async (reply, message) => {
+  expect((await translateWith([reply])).outcome).toContain(message);
+});

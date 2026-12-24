@@ -32,6 +32,9 @@ export class HttpError extends Error {
   }
 }
 
+/** No answer: offline, unreachable or too slow. The server may still have received the request. */
+export class NetworkError extends Error {}
+
 export type RequestFn = <T>(path: string, init?: RequestInit, timeoutMs?: number) => Promise<T>;
 
 /** Lets a request recover once from an expired login. */
@@ -93,9 +96,9 @@ export function createRequest({
       return (res.status === 204 ? undefined : await res.json()) as T;
     } catch (e) {
       if (controller && (e as Error | undefined)?.name === "AbortError") {
-        throw new Error(timeoutMessage);
+        throw new NetworkError(timeoutMessage);
       }
-      if (networkErrorMessage && e instanceof TypeError) throw new Error(networkErrorMessage);
+      if (e instanceof TypeError) throw new NetworkError(networkErrorMessage ?? e.message);
       throw e;
     } finally {
       if (timer) clearTimeout(timer);

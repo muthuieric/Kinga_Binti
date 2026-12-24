@@ -1,7 +1,8 @@
-import type { RequestFn } from "./http";
+import { HttpError, NetworkError, type RequestFn } from "./http";
 import type {
   ConsentLedgerEntry,
   HealthResponse,
+  Job,
   NarrativeFilters,
   NarrativeRecord,
   NarrativeSubmission,
@@ -20,8 +21,10 @@ import type {
 export const PAGE_SIZE = 50;
 
 const STATUS_TIMEOUT_MS = 8_000;
-// The first translation loads a multi-GB model on CPU.
-const TRANSLATE_TIMEOUT_MS = 180_000;
+// How long to wait for a job. The first one loads a multi-GB model on CPU.
+const TRANSLATE_LIMIT_MS = 10 * 60_000;
+const POLL_FIRST_MS = 500;
+const POLL_MAX_MS = 3_000;
 const EXPORT_TIMEOUT_MS = 120_000;
 
 const send = (method: "POST" | "PATCH", body?: unknown): RequestInit => ({
@@ -39,9 +42,46 @@ function toQuery(params: NarrativeFilters): string {
   return qs && `?${qs}`;
 }
 
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Asks for a job until it is done. Short connection problems do not matter: the job goes on. */
+async function waitForJob<T>(request: RequestFn, id: string, limitMs: number): Promise<T> {
+  const end = Date.now() + limitMs;
+  let started = false;
+  for (let wait = POLL_FIRST_MS; Date.now() < end; wait = Math.min(wait * 1.5, POLL_MAX_MS)) {
+    await pause(wait);
+    let job: Job<T>;
+    try {
+      job = await request<Job<T>>(`/api/jobs/${id}`);
+    } catch (e) {
+      if (e instanceof NetworkError || (e instanceof HttpError && e.status >= 500)) continue;
+      throw e;
+    }
+    if (job.status === "completed" && job.result) return job.result;
+    if (job.status === "failed") throw new Error(job.error_message ?? "This could not be done.");
+    started ||= job.attempts > 0;
+  }
+  throw new Error(
+    started
+      ? "This is taking too long. Please try again later."
+      : "The server has not started on this yet. It may be busy, or its worker is not running.",
+  );
+}
+
 /** Backend endpoints shared by both apps; each app supplies its own `request`. */
 export function createApi(request: RequestFn) {
+  /** Starts a job and returns its result. No request stays open while the server works on it. */
+  const runJob = async <T>(
+    kind: string,
+    init: RequestInit,
+    limitMs: number,
+    timeoutMs?: number,
+  ) => {
+    const { id } = await request<{ id: string }>(`/api/jobs/${kind}`, init, timeoutMs);
+    return waitForJob<T>(request, id, limitMs);
+  };
   return {
+    runJob,
     health: () => request<HealthResponse>("/api/health", undefined, STATUS_TIMEOUT_MS),
     login: (email: string, password: string) =>
       request<SessionResponse>("/api/auth/login", post({ email, password })),
@@ -79,10 +119,10 @@ export function createApi(request: RequestFn) {
     withdrawConsent: (id: string) =>
       request<{ status: string }>(`/api/ethics/withdraw-consent/${id}`, post()),
     translate: (text: string, target_language = "maa", source_language = "english") =>
-      request<TranslateResponse>(
-        "/api/translate",
+      runJob<TranslateResponse>(
+        "translate",
         post({ text, target_language, source_language }),
-        TRANSLATE_TIMEOUT_MS,
+        TRANSLATE_LIMIT_MS,
       ),
     translateStatus: () =>
       request<TranslateStatus>("/api/translate/status", undefined, STATUS_TIMEOUT_MS),

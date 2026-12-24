@@ -83,6 +83,38 @@ services:
       # Downloaded models (~4 GB) are kept on the host and shared with local development.
       - ./backend/models:/models
 
+  # Runs translations and transcriptions from the queue, and is the only container that needs memory
+  # for the models. It answers no requests.
+  worker:
+    image: kingabinti-api
+    build: ./backend
+    container_name: kingabinti_worker
+    command: ["python", "-m", "app.worker"]
+    environment:
+      POSTGRES_HOST: db-postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-narratives_meta}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-kingabinti_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?}
+      APP_ENV: ${APP_ENV:-production}
+      TRANSLATOR_ENABLED: ${TRANSLATOR_ENABLED:-}
+      TRANSLATION_DTYPE: ${TRANSLATION_DTYPE:-}
+      TRANSLATION_NUM_BEAMS: ${TRANSLATION_NUM_BEAMS:-}
+      TRANSLATION_CPU_THREADS: ${TRANSLATION_CPU_THREADS:-}
+      TRANSLATION_MAX_NEW_TOKENS: ${TRANSLATION_MAX_NEW_TOKENS:-}
+      TRANSLATION_CACHE_DIR: /models
+      HF_HOME: /models/huggingface
+    depends_on:
+      db-postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    # Time to finish the current job. If that is not enough, another start takes the job over.
+    stop_grace_period: 2m
+    restart: unless-stopped
+    volumes:
+      - ./backend/models:/models
+
   frontend:
     build:
       context: ./frontend

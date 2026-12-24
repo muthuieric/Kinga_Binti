@@ -83,7 +83,7 @@ def open_pool() -> None:
         pool.open()
         pool.wait(timeout=STARTUP_TIMEOUT_SECONDS)
         with pool.connection() as conn:
-            conn.execute("SELECT 1 FROM narratives, users, lexicon_terms LIMIT 1")
+            conn.execute("SELECT 1 FROM narratives, users, lexicon_terms, jobs LIMIT 1")
     except PoolTimeout as exc:
         pool.close()
         raise StorageError(f"PostgreSQL at {where} is not reachable") from exc
@@ -337,6 +337,21 @@ def get_records(
         r["detected_markers"] = analysis.get("detected_markers", [])
         r["cultural_context_notes"] = analysis.get("cultural_context_notes", "")
     return rows
+
+
+def get_narrative_text(narrative_id: str, user: User) -> Optional[Dict[str, Any]]:
+    """Text and language of one narrative, or None if the user may not see it."""
+    with transaction() as conn:
+        row = conn.execute(
+            """
+            SELECT c.body AS narrative, c.language
+            FROM narratives n JOIN narrative_contents c ON c.narrative_id = n.id
+            WHERE n.id = %(narrative_id)s AND """ + _VISIBLE,
+            {"narrative_id": narrative_id, "org_id": user.org_id, "role": user.role, "id": user.id},
+        ).fetchone()
+        if row:
+            audit(conn, "narrative_analysed", user, "narrative", narrative_id)
+    return row
 
 
 def get_consents(user: User) -> List[Dict[str, Any]]:

@@ -160,6 +160,15 @@ export interface TranslateResponse {
   translation?: string;
 }
 
+/** Long-running work on the server. */
+export interface Job<T> {
+  id: string;
+  status: "queued" | "running" | "completed" | "failed";
+  attempts: number;
+  error_message: string | null;
+  result: T | null;
+}
+
 export interface TranscribeResponse {
   transcript: string;
   language: string;

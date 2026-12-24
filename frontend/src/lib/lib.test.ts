@@ -112,8 +112,8 @@ it("gives up on a server that never answers, but leaves time for a long recordin
     const audio = outcome(api.transcribeAudio(new Blob(["x"])));
     await vi.advanceTimersByTimeAsync(31_000);
     expect(stats.message).toMatch(/did not answer in time/);
-    expect(audio.message).toBe("");
-    await vi.advanceTimersByTimeAsync(15 * 60_000);
+    expect(audio.message).toBe(""); // a large upload may take longer
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
     expect(audio.message).toMatch(/did not answer in time/);
   } finally {
     vi.useRealTimers();
