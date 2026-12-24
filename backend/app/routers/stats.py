@@ -1,14 +1,15 @@
 from fastapi import APIRouter
 from collections import Counter
 from ..database import SHOWN, SYNTHETIC, get_records
+from ..security import CurrentUser
 from ..schemas import StatsResponse
 
 router = APIRouter(prefix="/stats", tags=["Statistics"])
 
 @router.get("", response_model=StatsResponse)
-def get_statistics(include_synthetic: bool = False):
+def get_statistics(user: CurrentUser, include_synthetic: bool = False):
     """Returns aggregated research statistics across narratives and demographic metadata."""
-    records = get_records(SHOWN + SYNTHETIC if include_synthetic else SHOWN)
+    records = get_records(user, SHOWN + SYNTHETIC if include_synthetic else SHOWN)
     total = len(records)
 
     if total == 0:

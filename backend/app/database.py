@@ -9,6 +9,7 @@ or none of it does. See migrations/versions/0001_initial.py for the rules the da
 import logging
 import uuid
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Dict, Iterator, List, Optional, Sequence
 
@@ -35,6 +36,18 @@ EVALUATED = (FIELD,)
 
 # Parts of an analysis that are only displayed, never filtered on.
 _ANALYSIS_KEYS = ("confidence_breakdown", "detected_markers", "cultural_context_notes")
+
+
+@dataclass(frozen=True)
+class User:
+    """Whoever sent the current request."""
+
+    id: str
+    org_id: str
+    role: str
+    must_change_password: bool
+    ip: Optional[str]
+
 
 _pool: Optional[ConnectionPool] = None
 
@@ -69,7 +82,7 @@ def open_pool() -> None:
         pool.open()
         pool.wait(timeout=STARTUP_TIMEOUT_SECONDS)
         with pool.connection() as conn:
-            conn.execute("SELECT 1 FROM narratives LIMIT 1")
+            conn.execute("SELECT 1 FROM narratives, users LIMIT 1")
     except PoolTimeout as exc:
         pool.close()
         raise StorageError(f"PostgreSQL at {where} is not reachable") from exc
@@ -106,6 +119,60 @@ def ping() -> None:
         conn.execute("SELECT 1")
 
 
+def audit(
+    conn: psycopg.Connection,
+    action: str,
+    user: Optional[User] = None,
+    resource_type: Optional[str] = None,
+    resource_id: Optional[str] = None,
+    *,
+    actor_id: Optional[str] = None,
+    org_id: Optional[str] = None,
+    ip: Optional[str] = None,
+) -> None:
+    """Logs an action in the caller's transaction. IDs only: never text, emails or tokens."""
+    if user:
+        actor_id, org_id, ip = user.id, user.org_id, user.ip
+    conn.execute(
+        """
+        INSERT INTO audit_logs
+            (actor_user_id, action, resource_type, resource_id, org_id, ip_address)
+        VALUES (%s, %s, %s, %s, %s, %s)
+        """,
+        (actor_id, action, resource_type, resource_id, org_id, ip),
+    )
+
+
+def log_action(user: User, action: str) -> None:
+    with transaction() as conn:
+        audit(conn, action, user)
+
+
+def find_session_user(user_id: str, session_id: str, ip: Optional[str]) -> Optional[User]:
+    """The user, if active and if that session has not ended."""
+    with transaction() as conn:
+        row = conn.execute(
+            """
+            SELECT u.id::text, u.org_id::text, u.role::text, u.must_change_password
+            FROM users u
+            WHERE u.id = %s AND u.is_active AND EXISTS (
+                SELECT 1 FROM refresh_tokens t
+                WHERE t.family_id = %s AND t.user_id = u.id
+                  AND t.revoked_at IS NULL AND t.expires_at > now())
+            """,
+            (user_id, session_id),
+        ).fetchone()
+    return User(**row, ip=ip) if row else None
+
+
+# Which narratives a user may see: those of their organization, for field workers only their own.
+# Samples without an organization contain no real data and are shown to everyone who asks for them.
+_VISIBLE = """
+    ((n.org_id = %(org_id)s AND (%(role)s <> 'field_worker' OR n.created_by_user_id = %(id)s))
+     OR (n.org_id IS NULL AND n.is_synthetic))
+"""
+
+
 def insert_narrative(
     conn: psycopg.Connection,
     narrative_id: str,
@@ -117,6 +184,8 @@ def insert_narrative(
     collected_at: Optional[datetime] = None,
     stance_source: str = "lexicon_v2",
     is_legacy: bool = False,
+    org_id: Optional[str] = None,
+    created_by: Optional[str] = None,
 ) -> None:
     """Adds one narrative with its text and consent event to the caller's transaction."""
     row = {
@@ -126,6 +195,8 @@ def insert_narrative(
         "origin": origin,
         "source": source,
         "is_legacy": is_legacy,
+        "org_id": org_id,
+        "created_by": created_by,
         "collected_at": collected_at,
         "stance_source": stance_source,
         "analysis": Jsonb({k: doc[k] for k in _ANALYSIS_KEYS if k in doc}),
@@ -133,9 +204,10 @@ def insert_narrative(
     conn.execute(
         """
         INSERT INTO narratives
-            (id, age_band, gender, sub_county, source_org, origin, is_legacy, collected_at)
+            (id, age_band, gender, sub_county, source_org, origin, is_legacy, collected_at,
+             org_id, created_by_user_id)
         VALUES (%(id)s, %(age_band)s, %(gender)s, %(sub_county)s, %(source_org)s, %(origin)s,
-                %(is_legacy)s, COALESCE(%(collected_at)s, now()))
+                %(is_legacy)s, COALESCE(%(collected_at)s, now()), %(org_id)s, %(created_by)s)
         """,
         row,
     )
@@ -159,7 +231,7 @@ def insert_narrative(
 
 
 def save_narrative_records_bulk(
-    records: List[Dict[str, Any]], *, origin: str = FIELD, source: str = "api"
+    records: List[Dict[str, Any]], *, user: User, origin: str = FIELD, source: str = "api"
 ) -> List[str]:
     """Saves {"metadata": {...}, "narrative_doc": {...}} items: all of them, or none on failure."""
     ids = [str(uuid.uuid4()) for _ in records]
@@ -167,19 +239,23 @@ def save_narrative_records_bulk(
         for narrative_id, item in zip(ids, records):
             insert_narrative(
                 conn, narrative_id, item["metadata"], item["narrative_doc"],
-                origin=origin, source=source,
+                origin=origin, source=source, org_id=user.org_id, created_by=user.id,
             )
+            audit(conn, "narrative_created", user, "narrative", narrative_id)
     return ids
 
 
-def save_narrative_record(metadata: Dict[str, Any], narrative_doc: Dict[str, Any]) -> str:
-    return save_narrative_records_bulk([{"metadata": metadata, "narrative_doc": narrative_doc}])[0]
+def save_narrative_record(
+    metadata: Dict[str, Any], narrative_doc: Dict[str, Any], *, user: User
+) -> str:
+    record = {"metadata": metadata, "narrative_doc": narrative_doc}
+    return save_narrative_records_bulk([record], user=user)[0]
 
 
-def delete_narrative_record(narrative_id: str) -> bool:
+def delete_narrative_record(narrative_id: str, user: User) -> bool:
     """
     Withdraws consent: deletes the narrative with its text and logs the withdrawal, all or nothing.
-    Returns False if there is no such narrative.
+    Returns False if the user's organization has no such narrative.
     """
     try:
         narrative_id = str(uuid.UUID(narrative_id))
@@ -187,17 +263,20 @@ def delete_narrative_record(narrative_id: str) -> bool:
         return False
     with transaction() as conn:
         # A second request for the same ID waits here for the first, then finds no row.
-        if not conn.execute("DELETE FROM narratives WHERE id = %s", (narrative_id,)).rowcount:
+        if not conn.execute(
+            "DELETE FROM narratives WHERE id = %s AND org_id = %s", (narrative_id, user.org_id)
+        ).rowcount:
             return False
         conn.execute(
             "INSERT INTO consent_events (narrative_id, event, source) VALUES (%s, 'withdrawn', 'api')",
             (narrative_id,),
         )
+        audit(conn, "consent_withdrawn", user, "narrative", narrative_id)
     return True
 
 
-def get_records(origins: Sequence[str] = SHOWN) -> List[Dict[str, Any]]:
-    """Narratives of the given origins, newest first."""
+def get_records(user: User, origins: Sequence[str] = SHOWN) -> List[Dict[str, Any]]:
+    """Narratives of the given origins that the user may see, newest first."""
     with transaction() as conn:
         rows = conn.execute(
             """
@@ -206,10 +285,10 @@ def get_records(origins: Sequence[str] = SHOWN) -> List[Dict[str, Any]]:
                    c.label, c.prediction_label, c.prediction_score,
                    c.stance AS discourse_stance, c.analysis
             FROM narratives n JOIN narrative_contents c ON c.narrative_id = n.id
-            WHERE n.origin = ANY(%s)
+            WHERE n.origin = ANY(%(origins)s) AND """ + _VISIBLE + """
             ORDER BY n.collected_at DESC, n.id
             """,
-            (list(origins),),
+            {"origins": list(origins), "org_id": user.org_id, "role": user.role, "id": user.id},
         ).fetchall()
     for r in rows:
         analysis = r.pop("analysis")
@@ -220,16 +299,18 @@ def get_records(origins: Sequence[str] = SHOWN) -> List[Dict[str, Any]]:
     return rows
 
 
-def get_consents() -> List[Dict[str, Any]]:
-    """The consent behind every stored narrative, whatever its origin, newest first."""
+def get_consents(user: User) -> List[Dict[str, Any]]:
+    """The consent behind every narrative of the user's organization, newest first."""
     with transaction() as conn:
         rows = conn.execute(
             """
             SELECT n.id::text AS narrative_id, n.source_org, e.occurred_at, e.source
             FROM narratives n
             JOIN consent_events e ON e.narrative_id = n.id AND e.event = 'granted'
+            WHERE n.org_id = %s
             ORDER BY e.occurred_at DESC, n.id
-            """
+            """,
+            (user.org_id,),
         ).fetchall()
     for r in rows:
         r["occurred_at"] = r["occurred_at"].isoformat()

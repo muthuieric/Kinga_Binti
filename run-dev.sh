@@ -28,7 +28,7 @@ export PYTHONPATH="${ROOT_DIR}:${ROOT_DIR}/backend"
 cd "${ROOT_DIR}"
 
 # Passwords must be real before PostgreSQL starts, because it keeps the first one it is given.
-for name in POSTGRES_PASSWORD POSTGRES_APP_PASSWORD; do
+for name in POSTGRES_PASSWORD POSTGRES_APP_PASSWORD JWT_SECRET_KEY; do
   if ! grep -qE "^${name}=.+" .env 2>/dev/null || grep -qE "^${name}=['\"]?change-me" .env; then
     echo "ERROR: set a generated ${name} in .env first (see .env.example)." >&2
     exit 1
@@ -44,6 +44,8 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait db-p
 if command -v fuser >/dev/null 2>&1; then
   fuser -k "${PORT:-8000}/tcp" 2>/dev/null || true
 fi
+
+export APP_ENV="${APP_ENV:-development}"  # shows /docs and allows cookies over plain HTTP
 
 # 2. Start FastAPI backend in background
 echo "[2/3] Launching FastAPI Backend on http://${HOST:-127.0.0.1}:${PORT:-8000}... (override with HOST/PORT)"

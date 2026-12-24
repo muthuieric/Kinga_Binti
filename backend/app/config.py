@@ -64,6 +64,22 @@ class Settings(BaseModel):
     POSTGRES_APP_USER: str = _env_str("POSTGRES_APP_USER", "kingabinti_app")
     POSTGRES_APP_PASSWORD: str = _env_str("POSTGRES_APP_PASSWORD", "")
 
+    # Logins. The API does not start without a real secret (see security.check_settings).
+    JWT_SECRET_KEY: str = _env_str("JWT_SECRET_KEY", "")
+    ACCESS_TOKEN_MINUTES: int = _env_int("ACCESS_TOKEN_MINUTES", 15)
+    REFRESH_TOKEN_DAYS: int = _env_int("REFRESH_TOKEN_DAYS", 14)
+    # Anything but "development" counts as production: cookies only over HTTPS (or localhost),
+    # and no public API docs.
+    COOKIE_SECURE: bool = _env_str("APP_ENV", "production") != "development"
+    # Web pages that may call the API. Never a wildcard, because cookies are allowed.
+    CORS_ORIGINS: list[str] = [
+        origin.strip()
+        for origin in _env_str(
+            "CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
+        ).split(",")
+        if origin.strip()
+    ]
+
     # Ethical Consent Requirement
     ENFORCE_STRICT_CONSENT: bool = True
 

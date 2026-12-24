@@ -72,18 +72,22 @@ def split(data: LegacyData) -> Tuple[List[str], Dict[str, str]]:
     return sorted(data.metadata.keys() - excluded.keys()), excluded
 
 
-def insert(conn: psycopg.Connection, nid: str, meta: Dict[str, Any], doc: Dict[str, Any]) -> None:
+def insert(
+    conn: psycopg.Connection, nid: str, meta: Dict[str, Any], doc: Dict[str, Any], org_id: str
+) -> None:
     if not meta["consent_given"]:
         raise SystemExit(f"{nid} has no consent and must not be imported.")
     if not meta["date_collected"] == meta["consent_timestamp"] == doc["created_at"]:
         raise SystemExit(f"{nid} has different dates in the two files.")
     legacy_rule = doc["discourse_stance"] == LEGACY_STANCE
+    origin = classify(meta, doc["narrative"])
     database.insert_narrative(
         conn,
         nid,
         {**meta, "age_band": AGE_BAND_DASHES.get(meta["age_band"], meta["age_band"])},
         {**doc, "discourse_stance": "Needs review" if legacy_rule else doc["discourse_stance"]},
-        origin=classify(meta, doc["narrative"]),
+        origin=origin,
+        org_id=None if origin in database.SYNTHETIC else org_id,
         source="legacy_import",
         collected_at=datetime.fromisoformat(meta["date_collected"]),
         stance_source="legacy_rule" if legacy_rule else "lexicon_v1",
@@ -187,8 +191,11 @@ def migrate(data: LegacyData, db_name: str, approved: Dict[str, Any] | None) -> 
             "SELECT EXISTS (SELECT 1 FROM narratives) OR EXISTS (SELECT 1 FROM consent_events) AS used"
         ).fetchone()["used"]:
             raise SystemExit(f"{db_name} already contains data. Stopping.")
+        org_id = conn.execute(
+            "SELECT id::text FROM organizations WHERE slug = 'default'"
+        ).fetchone()["id"]
         for nid in imported:
-            insert(conn, nid, data.metadata[nid], data.docs[nid])
+            insert(conn, nid, data.metadata[nid], data.docs[nid], org_id)
         # Rules that PostgreSQL normally checks at commit are checked now, so dry runs cover them.
         conn.execute("SET CONSTRAINTS ALL IMMEDIATE")
         report = {

@@ -102,7 +102,7 @@ def test_the_database_itself_refuses_orphans_and_edits(owner, row_counts):
     refused("DELETE FROM narrative_contents", psycopg.errors.ForeignKeyViolation)
     refused(
         "INSERT INTO narratives (id, age_band, gender, sub_county, source_org, origin)"
-        " VALUES (gen_random_uuid(), '50+', 'Male', 'Narok East', 'X', 'field')",
+        " VALUES (gen_random_uuid(), '50+', 'Male', 'Narok East', 'X', 'automated_test')",
         psycopg.errors.ForeignKeyViolation,
     )
     denied = psycopg.errors.InsufficientPrivilege

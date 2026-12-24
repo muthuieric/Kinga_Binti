@@ -180,8 +180,9 @@ def test_withdrawals_survive_restoring_an_older_backup(owner, tmp_path, row_coun
         owner.execute("SET LOCAL session_replication_role = replica")
         owner.execute("DELETE FROM consent_events WHERE event = 'withdrawn'")
         owner.execute(
-            "INSERT INTO narratives (id, age_band, gender, sub_county, source_org, origin)"
-            " VALUES (%s, '50+', 'Male', 'Narok East', 'X', 'field')", (nid,))
+            "INSERT INTO narratives (id, age_band, gender, sub_county, source_org, origin, org_id)"
+            " VALUES (%s, '50+', 'Male', 'Narok East', 'X', 'field',"
+            " (SELECT id FROM organizations))", (nid,))
         owner.execute(
             "INSERT INTO narrative_contents SELECT %s, body, language, label, prediction_label,"
             " prediction_score, stance, stance_source, analysis FROM narrative_contents", (nid,))

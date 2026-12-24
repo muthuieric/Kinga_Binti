@@ -2,6 +2,7 @@ import hashlib
 import logging
 from fastapi import APIRouter, HTTPException, status
 from ..database import StorageError, delete_narrative_record, get_consents
+from ..security import CurrentUser
 
 logger = logging.getLogger("ethics")
 
@@ -13,14 +14,14 @@ def compute_consent_hash(narrative_id: str, consent_timestamp: str, source_org: 
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 @router.get("/audit-ledger")
-def get_consent_audit_ledger():
+def get_consent_audit_ledger(user: CurrentUser):
     """
     Returns an auditable ledger of all consent records.
     Demonstrates Objective 3 compliance (Ubuntu Data Sovereignty, ACM FAccT 2025).
     """
     ledger = []
 
-    for r in get_consents():
+    for r in get_consents(user):
         nid = r["narrative_id"]
         ts = r["occurred_at"]
         cbo = r["source_org"]
@@ -49,14 +50,14 @@ def get_consent_audit_ledger():
     }
 
 @router.post("/withdraw-consent/{narrative_id}")
-def withdraw_consent(narrative_id: str):
+def withdraw_consent(narrative_id: str, user: CurrentUser):
     """
     Right-to-be-forgotten / Consent revocation endpoint.
     Purges the narrative upon community or narrator request. Replies "revoked" only
     once the deletion is committed; 404 if there was nothing to delete, otherwise 503.
     """
     try:
-        found = delete_narrative_record(narrative_id)
+        found = delete_narrative_record(narrative_id, user)
     except StorageError:
         logger.exception("Consent withdrawal failed for narrative %s", narrative_id)
         raise HTTPException(

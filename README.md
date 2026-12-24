@@ -192,6 +192,9 @@ Go to `http://localhost:3000/validation` to see real-time agreement metrics acro
 | `GET` | `/api/translate/status` | Whether English→Maasai translation is available (deps/weights) |
 | `POST` | `/api/translate` | Translate English text into Maasai (NLLB + LoRA adapter) |
 | `POST` | `/api/translate/batch` | Translate up to 20 English texts per request |
+| `POST` | `/api/auth/login`, `/refresh`, `/logout` | Start, renew and end a session. The web gets HttpOnly cookies; other clients send `Authorization: Bearer <access_token>` |
+| `GET` / `POST` | `/api/auth/me`, `/api/auth/change-password` | The logged-in user |
+| `GET` / `POST` / `PATCH` | `/api/auth/users`, `/api/auth/users/{id}` | List, add and change users of the admin's organization |
 | `GET` | `/api/health` (alias: `/health`) | The process is running (no database check) |
 | `GET` | `/api/health/ready` | The database answers too (`503` if not) |
 
@@ -201,6 +204,16 @@ Languages, age bands, genders, sub-counties and labels must be one of the values
 text over the limit gets `422`. Narratives can have 10,000 characters, translations 2,000, audio
 25 MB and 10 minutes, and other request bodies 10 MB (`413` above that). If stored data cannot be
 read, the API answers `503`, never an empty list.
+
+### Logins, roles and organizations
+Every route needs a login except `/api/health`, `/api/health/ready` and the login, refresh and
+logout routes. Which role may call what is listed in one table, `ACCESS` in
+`backend/app/security.py`; a route that is not in it is refused. Users only reach narratives of their
+own organization, and field workers only the ones they recorded.
+
+Create the first admin with `(cd backend && venv/bin/python -m scripts.create_admin)`. Users added by
+an admin get a temporary password that they must replace. Changes, exports and logins are recorded in
+`audit_logs` with IDs only.
 
 ### Consent enforcement
 Submissions lacking explicit informed consent are rejected with HTTP 400:
@@ -221,11 +234,11 @@ template and generate a strong password:
 
 ```bash
 cp .env.example .env
-# then set POSTGRES_PASSWORD and POSTGRES_APP_PASSWORD in .env, each generated with:
+# then set POSTGRES_PASSWORD, POSTGRES_APP_PASSWORD and JWT_SECRET_KEY in .env, each generated with:
 python3 -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-`.env` is gitignored. Compose refuses to start if either password is unset. Set them before the
+`.env` is gitignored. Compose refuses to start if any of them is unset. Set them before the
 first start: PostgreSQL keeps the owner password it was first given. The API uses only the limited
 `POSTGRES_APP_USER`, which can add, read and withdraw narratives but not change tables or edit the
 consent log.
@@ -422,7 +435,7 @@ weights cached locally), opt in explicitly:
 - **Pseudonymisation.** Narrative text is separated from metadata; records receive a pseudonymised token (`KB-NAR-XXXXXXXX`).
 - **Consent audit ledger.** Every consent record is cryptographically fingerprinted (SHA-256) and auditable via `/api/ethics/audit-ledger`.
 - **Right to be forgotten.** Consent can be withdrawn via `/api/ethics/withdraw-consent/{narrative_id}`, which deletes the narrative, its details and its text together, and keeps only a random ID and the times consent was given and withdrawn. Database backups still contain the narrative until they are deleted; see [Backups](#11-backups-and-moving-from-the-old-files).
-- **Network binding.** In Docker Compose, PostgreSQL has no port outside the containers (`127.0.0.1:5433` with the development file) and the backend API binds to `127.0.0.1` only. The API has no login yet, so do not expose it to a network you do not fully trust.
+- **Network binding.** In Docker Compose, PostgreSQL has no port outside the containers (`127.0.0.1:5433` with the development file) and the backend API binds to `127.0.0.1` only. It uses plain HTTP, so do not expose it to a network you do not fully trust.
 - **Secrets.** `.env` is gitignored. Rotate any credential that was previously committed.
 
 ---

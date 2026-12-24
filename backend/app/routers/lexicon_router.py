@@ -1,6 +1,8 @@
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 from typing import Dict, Any, List
+from ..database import log_action
+from ..security import CurrentUser
 from ..nlp.lexicon import ENGLISH_LEXICON, MAA_LEXICON, SWAHILI_LEXICON
 
 router = APIRouter(prefix="/lexicon", tags=["Cultural & Dialect Lexicon"])
@@ -40,7 +42,7 @@ async def get_trilingual_lexicon():
     }
 
 @router.post("/term", status_code=status.HTTP_201_CREATED)
-async def add_lexicon_term(new_term: NewLexiconTerm):
+def add_lexicon_term(new_term: NewLexiconTerm, user: CurrentUser):
     """
     Registers a new field dialect marker identified during qualitative community interviews.
     Expands the trilingual NLP corpus vocabulary.
@@ -69,6 +71,7 @@ async def add_lexicon_term(new_term: NewLexiconTerm):
                 "message": f"Term '{new_term.term}' is already catalogued."
             }
 
+    log_action(user, "lexicon_term_added")
     target_lexicon[cat_key].append({
         "term": new_term.term,
         "meaning": new_term.meaning,

@@ -50,10 +50,11 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-narratives_meta}
       POSTGRES_APP_USER: ${POSTGRES_APP_USER:-kingabinti_app}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is not set - see .env.example}
       TRANSLATION_CACHE_DIR: /models
       HF_HOME: /models/huggingface  # speech-to-text model
     ports:
-      # Loopback only: the API has no login yet, so it must not be reachable from the network.
+      # Loopback only: plain HTTP, so it must not be reachable from the network.
       - "127.0.0.1:8000:8000"
     depends_on:
       db-postgres:

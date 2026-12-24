@@ -1,14 +1,13 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 import logging
-import os
 
 from .config import settings
 from .body_limit import BodySizeLimitMiddleware
 from .database import StorageError, close_pool, open_pool, ping
-from .routers import narratives, export, stats
+from .security import CurrentUser, check_access, check_settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("main")
@@ -17,6 +16,7 @@ logger = logging.getLogger("main")
 async def lifespan(app: FastAPI):
     # Without PostgreSQL the API must not start: open_pool() raises after 30 seconds.
     logger.info("Initializing Kinga Binti Narrative Detection API...")
+    check_settings()
     open_pool()
     yield
     close_pool()
@@ -26,7 +26,11 @@ app = FastAPI(
     title=settings.PROJECT_NAME,
     version=settings.VERSION,
     description="FastAPI backend for detecting harmful practice narratives in rural Kenya (Narok and Kajiado Counties).",
-    lifespan=lifespan
+    lifespan=lifespan,
+    # Refuses every route that is not listed in security.py.
+    dependencies=[Depends(check_access)],
+    # The docs pages bypass that check, so they exist in development only.
+    **({"openapi_url": None} if settings.COOKIE_SECURE else {}),
 )
 
 
@@ -39,30 +43,18 @@ async def storage_unavailable(request: Request, exc: StorageError):
 # Added before CORS so that browsers can read its error replies too.
 app.add_middleware(BodySizeLimitMiddleware)
 
-# CORS middleware for Next.js frontend.
-# Origins are read from CORS_ORIGINS (comma-separated) in .env; defaults to the
-# local dev origins. A wildcard is intentionally not used because
-# allow_credentials=True would let any site make credentialed requests.
-_CORS_ORIGINS = [
-    o.strip()
-    for o in os.getenv(
-        "CORS_ORIGINS",
-        "http://localhost:3000,http://127.0.0.1:3000",
-    ).split(",")
-    if o.strip()
-]
-
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_CORS_ORIGINS,
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-from .routers import narratives, export, stats, ethics, lexicon_router, translate, transcribe
+from .routers import auth, narratives, export, stats, ethics, lexicon_router, translate, transcribe
 
 # Include API v1 Routers
+app.include_router(auth.router, prefix=settings.API_V1_STR)
 app.include_router(narratives.router, prefix=settings.API_V1_STR)
 app.include_router(export.router, prefix=settings.API_V1_STR)
 app.include_router(stats.router, prefix=settings.API_V1_STR)
@@ -97,15 +89,16 @@ def _translation_summary() -> dict:
 
 # Backward-compatibility routes matching original paper specification (Figure 3 and Figure 4)
 @app.post("/submit", response_model=SubmitResponse, status_code=201, tags=["Paper Compatibility"])
-def submit_legacy(submission: NarrativeSubmission):
-    return narratives.submit_narrative(submission)
+def submit_legacy(submission: NarrativeSubmission, user: CurrentUser):
+    return narratives.submit_narrative(submission, user)
 
 @app.get("/export", tags=["Paper Compatibility"])
 def export_legacy(
+    user: CurrentUser,
     format: str = Query("json", pattern="^(json|csv)$"),
     include_synthetic: bool = False,
 ):
-    return export.export_data(format, include_synthetic)
+    return export.export_data(user, format, include_synthetic)
 
 @app.get("/api/health/ready", tags=["Health"])
 def readiness_check():
