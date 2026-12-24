@@ -20,14 +20,20 @@ npx expo start -c    # scan QR with Expo Go (SDK 58)
 ## Backend URL (important for "offline/failed to connect")
 - Copy `.env.example` to `.env` and set `EXPO_PUBLIC_API_BASE_URL` to your PC LAN IP (e.g. `http://192.168.x.x:8000`) for a physical device. `.env` is not committed; **restart Expo with `-c`** after changes.
 - Android emulator: `http://10.0.2.2:8000`. iOS simulator: `http://localhost:8000`.
-- Start the backend with `HOST=0.0.0.0 ./run-dev.sh`; Docker Compose publishes it to this PC only, so a phone cannot reach it there. The API has no login yet: use a private Wi‑Fi you trust, and stop it afterwards.
+- Start the backend with `HOST=0.0.0.0 ./run-dev.sh`; Docker Compose publishes it to this PC only, so a phone cannot reach it there. Logins and narratives then cross the Wi‑Fi unencrypted: use a private network you trust, and only for development.
 - Backend must run on `0.0.0.0:8000`, phone and PC on same Wi‑Fi, and firewall must allow port 8000. Test: open `http://<PC-IP>:8000/api/health` in the phone browser.
 
+## Login and security
+- Accounts are created by an admin in the web app (**Users**). A temporary password must be replaced at the first login.
+- Tokens are kept only in `expo-secure-store` (Keychain / Keystore). An expired login is renewed once, then the app returns to the login screen.
+- `http://` works only in development and for local network addresses. Release builds refuse any address that is not `https://`.
+
 ## Capabilities
+- **Login:** required for everything; log out from the header.
 - **Home:** backend connectivity/status, web-style hero/roles and trust info.
 - **Capture:** English/Swahili/Maa narrative, consent gate, submit to `/api/narratives/submit`, shows prediction/confidence/stance/markers.
 - **Translate:** English→Maa via `/api/translate` (draft aid; may take 30–120s on CPU first load; review by Maa speaker).
-- **Archive:** lists `/api/narratives`.
+- **Archive:** lists `/api/narratives` (field workers see their own) and withdraws consent.
 - **Stats:** shows `/api/stats` (totals, language/category/sub-county/stance).
 
 ## Stack & config

@@ -80,7 +80,7 @@ export default function HomeScreen({ navigation }: BottomTabScreenProps<TabParam
           {status === 'online' && translation ? (
             <Text style={styles.apiText}>Translation: {translation.available ? 'available' : 'unavailable'}{translation.reason ? ` · ${translation.reason}` : ''}</Text>
           ) : null}
-          {status !== 'online' ? <Text style={styles.apiHint}>Set EXPO_PUBLIC_API_BASE_URL in mobile/.env to your PC LAN IP and run backend on 0.0.0.0:8000 (same Wi-Fi), then restart Expo with -c.</Text> : null}
+          {__DEV__ && status !== 'online' ? <Text style={styles.apiHint}>Set EXPO_PUBLIC_API_BASE_URL in mobile/.env to your PC LAN IP and start the backend with HOST=0.0.0.0 (same Wi-Fi), then restart Expo with -c.</Text> : null}
           {detail ? <Text style={styles.apiHint}>{detail}</Text> : null}
           <Pressable onPress={() => check()} style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Retry connection</Text></Pressable>
         </View>
