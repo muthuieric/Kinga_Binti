@@ -39,6 +39,8 @@ jobs:
       POSTGRES_PASSWORD: ci-only-owner
       POSTGRES_APP_PASSWORD: ci-only-app
       TEST_DATABASE: kingabinti_test
+      # Also restore a backup, in containers of the test's own.
+      RUN_BACKUP_TESTS: "1"
       # No test may download a model.
       HF_HUB_OFFLINE: "1"
     defaults:

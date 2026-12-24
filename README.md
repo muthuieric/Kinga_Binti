@@ -470,6 +470,9 @@ tests, which only read this repository's own pages. The fix is `jsdom` 31, eleve
 later, so do not run `npm audit fix --force`; upgrade it separately and check all web tests. For the
 phone app, see [its README](mobile/README.md).
 
+The test of the complete backup and restore starts PostgreSQL containers of its own, so it runs only
+on request (and on GitHub): `RUN_BACKUP_TESTS=1 venv/bin/python -m pytest tests/test_backup.py`.
+
 ### Translation tests
 
 ```bash
@@ -528,17 +531,96 @@ weights cached locally), opt in explicitly:
 
 ## 11. Backups and moving from the old files
 
-Run these from `backend/`, with `venv/bin/python`. Keep backups encrypted and outside the repo.
+### Backups
 
-**Back up PostgreSQL.** Save the withdrawals next to every dump:
+`scripts/backup.py` makes encrypted backups (AES-256, through gpg). It needs only Python, Docker and
+gpg on the server, only reads the database, and never writes narratives to the disk unencrypted. Each
+backup has the database, the list of withdrawn consents, and fingerprints to compare a restored copy
+with.
+
+**Set it up once**, as the user who runs Docker, from the root of the repository:
 ```bash
-docker exec kingabinti_postgres pg_dump -U kingabinti_admin -Fc narratives_meta \
-  | gpg --symmetric --cipher-algo AES256 -o ~/kinga-binti-backups/narratives.dump.gpg
-python -m scripts.withdrawals export ~/kinga-binti-backups/withdrawals.json
+# 1. A passphrase. Also save it in a password manager: without it, the backups are useless.
+install -d -m 700 ~/.config/kinga-binti
+(umask 077; python3 -c "import secrets; print(secrets.token_urlsafe(32))" > ~/.config/kinga-binti/backup-passphrase)
+
+# 2. Try it.
+python3 scripts/backup.py create
+python3 scripts/backup.py restore-test
+
+# 3. Every night at 02:00, and a restore test every Sunday at 03:00.
+mkdir -p ~/.config/systemd/user
+for unit in scripts/systemd/*; do
+  sed "s|@REPO@|$PWD|" "$unit" > ~/.config/systemd/user/"$(basename "$unit")"
+done
+systemctl --user daemon-reload
+systemctl --user enable --now kinga-binti-backup.timer kinga-binti-restore-test.timer
+sudo loginctl enable-linger "$USER"   # also run while nobody is logged in
 ```
-An older dump brings back narratives that were withdrawn after it was made. Export the withdrawals
-again just before restoring, and before starting the API run
-`python -m scripts.withdrawals apply FILE`.
+
+Without systemd, use `crontab -e` instead of step 3:
+```cron
+0 2 * * * python3 /path/to/Kinga_Binti/scripts/backup.py create >> $HOME/kinga-binti-backup.log 2>&1
+0 3 * * 0 python3 /path/to/Kinga_Binti/scripts/backup.py restore-test >> $HOME/kinga-binti-backup.log 2>&1
+```
+
+**Check on it.** Nobody is told when a backup fails, so look regularly:
+```bash
+systemctl --user list-timers 'kinga-binti-*'
+systemctl --user --failed
+journalctl --user -u kinga-binti-backup -u kinga-binti-restore-test --since "8 days ago"
+python3 scripts/backup.py list
+```
+
+- **Where:** `~/kinga-binti-backups/nightly`. Copy that folder to another computer or a disk that is kept elsewhere: backups on the same disk are lost with it.
+- **Keep apart from the backups:** the passphrase, and `CONSENT_SIGNING_KEY` from `.env`, which is needed to check the consent log after a restore.
+- **How long:** 30 days, but always at least the newest 7. Old ones are deleted only after a new one was completed. A withdrawn narrative therefore stays in encrypted backups for up to 30 days, or longer if new backups fail; tell narrators so. This does not cover copies that you make elsewhere.
+- **Other settings** (`BACKUP_DIR`, `BACKUP_KEEP_DAYS`, `BACKUP_KEEP_MIN`, ...) are listed in `scripts/backup.py`. For the timers, put them into `~/.config/kinga-binti/backup.env`. The script does not read `.env`, so if you changed `POSTGRES_DB`, `POSTGRES_USER` or `POSTGRES_APP_USER` there, set them here as well.
+
+### Restoring a backup
+
+An older backup still has narratives whose consent was withdrawn later. **Reapply the withdrawals
+before anyone uses the restored data.** The backup goes into a new database, so the current one stays
+as it is until the last step.
+
+```bash
+# 1. Stop what uses the database: Ctrl+C in ./run-dev.sh, or
+docker compose stop backend worker
+
+# 2. If the current database still answers, make one more backup, so that the latest withdrawals are
+#    known. Withdrawals made after the last backup are lost otherwise, and have to be repeated by hand.
+python3 scripts/backup.py create
+
+# 3. Restore the one you need. On a new server, first start PostgreSQL and create the app's role:
+#    docker compose up -d db-postgres && docker compose run --rm migrate
+python3 scripts/backup.py list
+python3 scripts/backup.py restore --backup backup-YYYYMMDDTHHMMSSZ --database narratives_restored
+
+# 4. Update its tables if the backup is older than the app, then reapply the withdrawals.
+#    With Docker Compose:
+docker compose run --rm --no-deps migrate python -m app.setup_database --database narratives_restored
+python3 scripts/backup.py withdrawals | docker compose run --rm --no-deps -T backend \
+  python -m scripts.withdrawals apply /dev/stdin --database narratives_restored
+docker compose run --rm --no-deps backend python -m scripts.check_consent_log --database narratives_restored
+#    Or on a computer with backend/venv:
+(cd backend && venv/bin/python -m app.setup_database --database narratives_restored)
+python3 scripts/backup.py withdrawals | (cd backend && venv/bin/python -m scripts.withdrawals \
+  apply /dev/stdin --database narratives_restored)
+(cd backend && venv/bin/python -m scripts.check_consent_log --database narratives_restored)
+
+# 5. Only if everything worked: swap the two databases, and start the app again.
+docker exec -i kingabinti_postgres psql -v ON_ERROR_STOP=1 -U kingabinti_admin -d postgres <<'SQL'
+ALTER DATABASE narratives_meta RENAME TO narratives_before_restore;
+ALTER DATABASE narratives_restored RENAME TO narratives_meta;
+SQL
+```
+
+`narratives_before_restore` still holds withdrawn and current narratives. Delete it
+(`DROP DATABASE narratives_before_restore;`) as soon as the restored one is confirmed to be right.
+
+### Moving from the old files
+
+Run these from `backend/`, with `venv/bin/python`. Keep the files outside the repo.
 
 **Import the old SQLite and JSON files** (once, with the backend stopped):
 ```bash

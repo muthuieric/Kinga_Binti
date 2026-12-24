@@ -1,0 +1,10 @@
+[Unit]
+Description=Test that the newest Kinga Binti backup can be restored
+After=kinga-binti-backup.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/kinga-binti/backup.env
+ExecStart=/usr/bin/python3 @REPO@/scripts/backup.py restore-test
+TimeoutStartSec=1h
+Nice=10

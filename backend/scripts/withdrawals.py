@@ -4,7 +4,8 @@ Keeps withdrawn narratives withdrawn after an older PostgreSQL backup is restore
     python -m scripts.withdrawals export withdrawals.json   # before restoring, from the live database
     python -m scripts.withdrawals apply withdrawals.json    # right after restoring
 
-The file holds random IDs and times only. Keep a copy next to every database backup.
+The file holds random IDs and times only. The nightly backups (scripts/backup.py in the repository root)
+include this list and print it for "apply": see "Restoring a backup" in README.md.
 """
 
 import argparse

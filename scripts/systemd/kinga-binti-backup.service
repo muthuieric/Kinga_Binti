@@ -1,0 +1,10 @@
+[Unit]
+Description=Encrypted backup of the Kinga Binti database
+
+[Service]
+Type=oneshot
+# Optional settings, one NAME=value per line (see scripts/backup.py).
+EnvironmentFile=-%h/.config/kinga-binti/backup.env
+ExecStart=/usr/bin/python3 @REPO@/scripts/backup.py create
+TimeoutStartSec=1h
+Nice=10
