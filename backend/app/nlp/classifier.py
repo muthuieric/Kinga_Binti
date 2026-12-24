@@ -7,6 +7,7 @@ offsets for explainability, and Cohen's Kappa validation metrics.
 
 from typing import Dict, Any, List, Optional
 import re
+from .everyday_use import is_everyday_use
 from .lexicon import build_lexicon
 
 class HarmfulPracticeClassifier:
@@ -65,6 +66,7 @@ class HarmfulPracticeClassifier:
         fgm_score = 0.0
         child_marriage_score = 0.0
         advocacy_score = 0.0
+        everyday_words = set()
         detected_markers: List[Dict[str, Any]] = []
 
         def match_terms(compiled_terms, lang_tag, weight_multiplier=1.0):
@@ -74,6 +76,11 @@ class HarmfulPracticeClassifier:
                 if lang_tag != "English" and lang_tag != lang_normalized.title() and cat_name == "Advocacy/Resistance":
                     continue
                 for m in pattern.finditer(text):
+                    if cat_name == "FGM" and is_everyday_use(
+                        term_info["term"], text, m.start(), m.end()
+                    ):
+                        everyday_words.add(m.group(0).lower())
+                        continue
                     wt = float(term_info.get("weight", 0.5)) * weight_multiplier
                     if cat_name == "FGM":
                         fgm_score += wt
@@ -120,9 +127,9 @@ class HarmfulPracticeClassifier:
         # Stance classification
         if advocacy_score > 0.6:
             stance = "Challenging / Resisting Practice"
-        elif fgm_score > 0.5 or child_marriage_score > 0.5:
-            # Keywords alone cannot tell support from testimony, denial or an unrelated use of
-            # the word ("cutting trees"), so a person has to decide.
+        elif fgm_score > 0.5 or child_marriage_score > 0.5 or everyday_words:
+            # Keywords alone cannot tell support from testimony or denial, so a person has to
+            # decide. Also for "cutting trees", in case that was not harmless after all.
             stance = "Needs review"
         else:
             stance = "Neutral / Descriptive"
@@ -140,6 +147,9 @@ class HarmfulPracticeClassifier:
             cultural_notes.append("Identified discourse patterns associated with female circumcision rites in Narok/Kajiado.")
         if any(m["category"] == "Child marriage" for m in unique_markers):
             cultural_notes.append("Identified early betrothal / dowry exchange linguistic markers.")
+        if everyday_words:
+            words = ", ".join(f'"{w}"' for w in sorted(everyday_words))
+            cultural_notes.append(f"Read as everyday use, not as a sign of FGM: {words}. Please check.")
         if advocacy_score > 0:
             cultural_notes.append("Community counter-narrative detected advocating for girl-child education or statutory compliance.")
 
