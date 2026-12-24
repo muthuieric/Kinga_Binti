@@ -1,7 +1,8 @@
-version: '3.8'
-
 # Secrets are read from the repo-root .env file (gitignored).
-# First-time setup:  cp .env.example .env  &&  edit .env with a real password.
+# First-time setup:  cp .env.example .env, then set both passwords in it.
+#
+# PostgreSQL is reachable only from the other containers. For local development, add
+# docker-compose.dev.yml (see README).
 services:
   db-postgres:
     image: postgres:16-alpine
@@ -10,52 +11,63 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-narratives_meta}
       POSTGRES_USER: ${POSTGRES_USER:-kingabinti_admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set - copy .env.example to .env and set it}
-    ports:
-      # Bound to loopback only — never expose the database to the network.
-      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kingabinti_admin} -d ${POSTGRES_DB:-narratives_meta}"]
+      # Over TCP: the image's first-start setup answers on the socket before the server is ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-kingabinti_admin} -d ${POSTGRES_DB:-narratives_meta}"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 12
+    restart: unless-stopped
 
-  db-mongo:
-    image: mongo:7-jammy
-    container_name: kingabinti_mongo
-    environment:
-      MONGO_INITDB_DATABASE: ${MONGO_INITDB_DATABASE:-narratives_db}
-    ports:
-      # Bound to loopback only — MongoDB runs without auth, so it must never
-      # be reachable from the network.
-      - "127.0.0.1:27017:27017"
-    volumes:
-      - mongodata:/data/db
-
-  backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: kingabinti_api
+  # Runs once per start with the owner account: creates the app's limited role and applies
+  # migrations. The API starts only if this succeeds.
+  migrate:
+    image: kingabinti-api
+    build: ./backend
+    command: ["python", "-m", "app.setup_database"]
     environment:
       POSTGRES_HOST: db-postgres
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-narratives_meta}
       POSTGRES_USER: ${POSTGRES_USER:-kingabinti_admin}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set - copy .env.example to .env and set it}
-      MONGO_URI: mongodb://db-mongo:27017/narratives_db
-      PORT: 8000
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-kingabinti_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?POSTGRES_APP_PASSWORD is not set - see .env.example}
+    depends_on:
+      db-postgres:
+        condition: service_healthy
+
+  backend:
+    image: kingabinti-api
+    build: ./backend
+    container_name: kingabinti_api
+    environment:
+      # The limited role only: the API never receives the owner password.
+      POSTGRES_HOST: db-postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-narratives_meta}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-kingabinti_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?}
       TRANSLATION_CACHE_DIR: /models
       HF_HOME: /models/huggingface  # speech-to-text model
     ports:
       # Loopback only: the API has no login yet, so it must not be reachable from the network.
       - "127.0.0.1:8000:8000"
     depends_on:
-      - db-postgres
-      - db-mongo
+      db-postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health/ready"]
+      interval: 10s
+      timeout: 15s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
     volumes:
-      - ./backend:/app
       # Downloaded models (~4 GB) are kept on the host and shared with local development.
       - ./backend/models:/models
 
@@ -69,9 +81,8 @@ services:
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:8000
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   pgdata:
-  mongodata:
-

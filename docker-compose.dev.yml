@@ -1,0 +1,11 @@
+# Local development additions. Not loaded automatically:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait db-postgres
+services:
+  db-postgres:
+    ports:
+      # Loopback only. Port 5433, because a PostgreSQL installed on this computer uses 5432.
+      - "127.0.0.1:5433:5432"
+
+  backend:
+    volumes:
+      - ./backend:/app
