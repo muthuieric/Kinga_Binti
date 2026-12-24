@@ -7,7 +7,7 @@ offsets for explainability, and Cohen's Kappa validation metrics.
 
 from typing import Dict, Any, List, Optional
 import re
-from .everyday_use import is_everyday_use
+from .everyday_use import is_everyday_use, is_place
 from .lexicon import build_lexicon
 
 class HarmfulPracticeClassifier:
@@ -76,6 +76,8 @@ class HarmfulPracticeClassifier:
                 if lang_tag != "English" and lang_tag != lang_normalized.title() and cat_name == "Advocacy/Resistance":
                     continue
                 for m in pattern.finditer(text):
+                    if is_place(term_info["term"], text, m.start(), m.end()):
+                        continue  # too common a word to ask for a review each time
                     if cat_name == "FGM" and is_everyday_use(
                         term_info["term"], text, m.start(), m.end()
                     ):

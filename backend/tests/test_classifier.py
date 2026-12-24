@@ -93,3 +93,56 @@ def test_an_everyday_word_does_not_weaken_other_signs():
 def test_nothing_is_called_perpetuating():
     for text in ("Cutting trees.", "Cutting must go on.", "Stop FGM and protect girls.", "It rained."):
         assert "Perpetuating" not in analyse(text)["discourse_stance"]
+
+
+@pytest.mark.parametrize(
+    "text, language",
+    [
+        ("Hapa ni mahali pazuri pa kuishi.", "Swahili"),
+        ("Tulikutana mahali pale karibu na mto.", "Swahili"),
+        ("Mahali petu kuna maji safi.", "Swahili"),
+        ("Unaweza kulipa mahali popote mjini.", "Swahili"),
+        ("Alilipa mahali pa kulala.", "Swahili"),
+        ("Ng'ombe wa mahali hapa wana afya njema.", "Swahili"),
+        ("Walitoa maji mahali pengine.", "Swahili"),
+        ("Mahali palipolipwa kodi ni hapa.", "Swahili"),
+        ("MAHALI\npa mkutano ni shuleni.", "Swahili"),
+        ("We met at a place called mahali pazuri.", "English"),
+    ],
+)
+def test_mahali_as_place_is_not_child_marriage(text, language):
+    result = analyse(text, language)
+    assert "mahali" not in [m["term"] for m in result["detected_markers"]]
+    assert result["prediction_label"] == "None"
+    assert result["discourse_stance"] == "Neutral / Descriptive"
+
+
+@pytest.mark.parametrize(
+    "text, term",
+    [
+        ("Familia ilipokea mahari ya ng'ombe kumi.", "mahari"),
+        ("Mahari ililipwa kabla hajamaliza shule.", "mahari"),
+        ("Walikutana mahali pale kujadili mahari.", "mahari"),
+        # Written with an l, as in the app's own sample texts.
+        ("Aliacha shule baada ya mahali kulipwa.", "mahali"),
+        ("Mahali ililipwa na mzee huyo.", "mahali"),
+        ("Walipata ng'ombe wa mahali kutokana na ukame.", "mahali"),
+        ("Walipata ng\u2019ombe kumi wa mahali.", "mahali"),
+        ("Mzee alilipa mahali kwa msichana huyo.", "mahali"),
+        ("Baba yake alidai mahali.", "mahali"),
+        ("Aliozwa mahali pa mbali; ndoa za utotoni zinaendelea.", "ndoa za utotoni"),
+        ("Mahali petu wasichana wanalazimishwa kuolewa mapema.", "kuolewa mapema"),
+        ("Alipelekwa mahali pa siri kuozwa.", "kuozwa"),
+    ],
+)
+def test_bride_price_and_child_marriage_still_count(text, term):
+    result = analyse(text, "Swahili")
+    assert result["prediction_label"] == "Child marriage"
+    assert [m["term"] for m in result["detected_markers"]] == [term]
+    assert result["discourse_stance"] == "Needs review"
+
+
+def test_mahali_does_not_hide_fgm():
+    result = analyse("Ukeketaji ulifanyika mahali pa siri.", "Swahili")
+    assert result["prediction_label"] == "FGM"
+    assert [m["term"] for m in result["detected_markers"]] == ["ukeketaji"]

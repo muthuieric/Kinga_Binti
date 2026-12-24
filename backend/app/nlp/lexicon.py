@@ -117,7 +117,8 @@ SWAHILI_LEXICON = {
         {"term": "ndoa za utotoni", "meaning": "Child marriage", "weight": 0.98},
         {"term": "kuozwa", "meaning": "To be given away in marriage", "weight": 0.85},
         {"term": "kuolewa mapema", "meaning": "Marrying early before adulthood", "weight": 0.92},
-        {"term": "mahali", "meaning": "Bride price / dowry payment", "weight": 0.70},
+        # Normally means "place". Counts only where it is "mahari" written with an l (everyday_use.py).
+        {"term": "mahali", "meaning": "Bride price (mahari), written with an l", "weight": 0.70},
         {"term": "mchumba mtoto", "meaning": "Child betrothed", "weight": 0.90},
         {"term": "kukatisha masomo", "meaning": "Dropping out of school for marriage", "weight": 0.85},
         {"term": "mahari", "meaning": "Bride price in Swahili context", "weight": 0.78},
