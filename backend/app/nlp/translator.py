@@ -32,6 +32,36 @@ from ..config import settings
 
 logger = logging.getLogger("nlp_translator")
 
+# WARNING: which token the Maa output should start with is not settled. Checked on 25 December 2026,
+# in the files of adapter commit 5c5cdd7b (no model was run):
+#
+# - NLLB-200 has no Maa. The adapter's own tokenizer.json adds "mas_Latn" as token 256204, which is
+#   why the vocabulary has 256205 entries. PEFT does not download that file, so without
+#   add_maa_token() "mas_Latn" silently becomes <unk> (token 3).
+# - But the training never used the new token. It was added as a copy of "luo_Latn" (Dholuo), and its
+#   trained weights are still identical to those of "luo_Latn", bit by bit. The weights of <unk>
+#   changed like those of words in the training texts. The adapter's tokenizer also still has the
+#   template "text </s> <unk>", so that is what the examples looked like.
+#
+# So forcing "mas_Latn" asks for Dholuo rather than Maa. "unk" is what this app has always done, and
+# "none" is closest to the training. Compare them with scripts/compare_maa_start.py and a Maa speaker
+# before changing TRANSLATION_MAA_START.
+MAA_TOKEN = "mas_Latn"
+MAA_TOKEN_ID = 256204
+MAA_STARTS = ("unk", "none", MAA_TOKEN)
+
+
+def add_maa_token(tokenizer: Any) -> None:
+    """Gives "mas_Latn" the number that it has in the adapter."""
+    if tokenizer.convert_tokens_to_ids(MAA_TOKEN) == tokenizer.unk_token_id:
+        tokenizer.add_tokens([MAA_TOKEN], special_tokens=True)
+    found = tokenizer.convert_tokens_to_ids(MAA_TOKEN)
+    if found != MAA_TOKEN_ID:
+        raise RuntimeError(
+            f"{MAA_TOKEN} is token {found}, but {MAA_TOKEN_ID} in the adapter."
+            " The base model and the adapter do not fit together."
+        )
+
 # Lock guards lazy initialisation so concurrent requests do not load the model twice.
 _load_lock = threading.Lock()
 _translator_instance: Optional["MaaTranslator"] = None
@@ -79,6 +109,10 @@ class MaaTranslator:
         self.cache_dir = cache_dir or settings.TRANSLATION_CACHE_DIR
         self.num_beams = max(1, int(num_beams if num_beams is not None else getattr(settings, "TRANSLATION_NUM_BEAMS", 1)))
         self.cpu_threads = max(1, int(cpu_threads if cpu_threads is not None else getattr(settings, "TRANSLATION_CPU_THREADS", 2)))
+
+        self.maa_start = settings.TRANSLATION_MAA_START
+        if self.maa_start not in MAA_STARTS:
+            raise ValueError(f"TRANSLATION_MAA_START must be one of {', '.join(MAA_STARTS)}.")
 
         self.tokenizer = None
         self.model = None
@@ -160,8 +194,9 @@ class MaaTranslator:
             local_files_only=local_base,
         )
 
-        # Fix vocabulary size mismatch from KnoxDevelopers adapter training
-        model.resize_token_embeddings(256205)
+        # The adapter was trained with one more token than the base tokenizer has.
+        add_maa_token(tokenizer)
+        model.resize_token_embeddings(len(tokenizer))
 
         # An exact local path makes PeftModel skip remote Hugging Face checks and timeouts.
         adapter_load_path = adapter_snapshot or self.adapter_model
@@ -261,15 +296,26 @@ class MaaTranslator:
         # NLLB requires the source language token to be set on the tokenizer.
         tokenizer.src_lang = src_code
 
-        encoded = tokenizer(
-            text,
-            return_tensors="pt",
-            truncation=True,
-            max_length=getattr(tokenizer, "model_max_length", 1024) or 1024,
-        )
+        max_length = getattr(tokenizer, "model_max_length", 1024) or 1024
+        as_trained = tgt_code == MAA_TOKEN and use_lora and self.maa_start == "none"
+        if as_trained:
+            # "text </s> <unk>", without language codes: see MAA_TOKEN.
+            ids = tokenizer(text, add_special_tokens=False, truncation=True, max_length=max_length - 2)
+            input_ids = [*ids["input_ids"], tokenizer.eos_token_id, tokenizer.unk_token_id]
+            encoded = {
+                "input_ids": torch.tensor([input_ids]),
+                "attention_mask": torch.ones(1, len(input_ids), dtype=torch.long),
+            }
+        else:
+            encoded = tokenizer(text, return_tensors="pt", truncation=True, max_length=max_length)
 
         # forced_bos_token_id is what actually makes NLLB generate the target language.
-        forced_bos_token_id = tokenizer.convert_tokens_to_ids(tgt_code)
+        if as_trained:
+            forced_bos_token_id = None
+        elif tgt_code == MAA_TOKEN and self.maa_start != MAA_TOKEN:
+            forced_bos_token_id = tokenizer.unk_token_id
+        else:
+            forced_bos_token_id = tokenizer.convert_tokens_to_ids(tgt_code)
 
         gen_kwargs = {
             **encoded,

@@ -25,7 +25,7 @@ Narratives can be entered in **English**, **Swahili (Kiswahili)** or **Maa**, ar
 
 1. **Capture** — A field worker records a narrative through the web form. They pick the narrator's language (English, Swahili or Maa), age band, gender, sub-county, partner organisation, and a practice label, and confirm that the narrator has given informed consent. Audio capture with in-browser recording and transcription preview is available for narrators who speak rather than type.
 2. **Consent gate** — Submissions without explicit consent (`consent_given: false`) are rejected immediately with HTTP 400. Nothing is stored or analysed without it.
-3. **Trilingual NLP analysis** — The backend matches the text against keyword lexicons for English, Swahili and Maa dialect terms; no trained model is involved yet. It returns a suggested category (FGM / Child Marriage / Other harmful norm / None), a score with per-class breakdown, detected cultural markers, and a stance. Keywords cannot tell support from survivor testimony or denial, so matches without advocacy terms are marked **Needs review** for a person to assess.
+3. **Trilingual NLP analysis** — The backend matches the text against keyword lexicons for English, Swahili and Maa dialect terms; no trained model is involved yet. It returns a suggested category (FGM / Child Marriage / Other harmful norm / None), a score with per-class breakdown, detected cultural markers, and a stance. Keywords cannot tell support from survivor testimony or denial, so matches without advocacy terms are marked **Needs review** for a person to assess. Everyday uses such as "cutting trees" or "nywele kukatwa" do not count as FGM, but are still marked for review.
 4. **Explainable result** — The frontend highlights detected terms directly on the narrative text with weights and translations, so the reasoning behind a classification is visible.
 5. **Review & validate** — Predictions can be compared against human ground-truth annotations. The validation view reports agreement (Cohen's Kappa), Macro F1, and a confusion matrix.
 6. **Explore & export** — All narratives are searchable and filterable (by language, sub-county, category) in an archive view, mappable as a geographic heatmap of risk and practice prevalence, and exportable as CSV or JSON for offline review.
@@ -139,6 +139,7 @@ If the server cannot be reached, a submitted narrative waits on the device. The 
 │   │   ├── schemas.py              # Pydantic models for submissions and responses
 │   │   ├── nlp/
 │   │   │   ├── lexicon.py          # English, Swahili & Maa cultural markers and vocabulary
+│   │   │   ├── everyday_use.py     # "Cutting trees" and the like, which are not signs of FGM
 │   │   │   ├── classifier.py       # Trilingual classification & stance engine
 │   │   │   └── corpus_generator.py # Synthetic corpus generation
 │   │   └── routers/
@@ -409,6 +410,22 @@ TRANSLATION_DTYPE=bfloat16
 Useful knobs: `TRANSLATOR_ENABLED`, `TRANSLATION_SRC_LANG`, `TRANSLATION_TGT_LANG`,
 `TRANSLATION_MAX_NEW_TOKENS`, `TRANSLATION_CACHE_DIR` (default `backend/models/`,
 gitignored).
+
+### The `mas_Latn` token
+
+NLLB-200 does not know Maa. The adapter's own tokenizer adds `mas_Latn` as token 256204, so the app
+registers it under that number. The files show, however, that the adapter was not trained with it: the
+new token started as a copy of `luo_Latn` (Dholuo), and its trained weights are still identical to
+those of `luo_Latn`, while `<unk>` was used in its place. Starting the output with `mas_Latn` would
+therefore ask for Dholuo.
+
+The app keeps starting Maa output with `<unk>`, as before. `none` leaves the language code out, which is
+closest to the training. Which one gives the best Maa has not been tested. On a computer with 6 GB of
+free memory, let a Maa speaker compare them, then set `TRANSLATION_MAA_START` in `.env`:
+
+```bash
+(cd backend && venv/bin/python -m scripts.compare_maa_start "Girls have the right to go to school.")
+```
 
 ### Accuracy caveat — read before relying on output
 

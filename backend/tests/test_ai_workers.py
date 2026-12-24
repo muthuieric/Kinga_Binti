@@ -25,9 +25,11 @@ class FakeModel:
 
     adapter = True
     src_lang = None
+    unk_token_id = "<unk>"
+    eos_token_id = "</s>"
 
-    def __call__(self, text, **_):
-        return {"text": text}
+    def __call__(self, text, add_special_tokens=True, **_):
+        return {"text": text} if add_special_tokens else {"input_ids": [7, 8]}
 
     def convert_tokens_to_ids(self, code):
         return code
@@ -53,13 +55,87 @@ def test_simultaneous_translations_do_not_mix_languages():
     translator._loaded = True
     pairs = [("english", "maa"), ("swahili", "english"), ("english", "swahili")] * 5
     expected = {
-        ("english", "maa"): "t|eng_Latn|mas_Latn|True",
+        ("english", "maa"): "t|eng_Latn|<unk>|True",  # see MAA_TOKEN in translator.py
         ("swahili", "english"): "t|swh_Latn|eng_Latn|False",
         ("english", "swahili"): "t|eng_Latn|swh_Latn|False",
     }
     with ThreadPoolExecutor(15) as pool:
         results = pool.map(lambda p: translator.translate("t", p[1], source_lang=p[0]), pairs)
     assert [r["translated_text"] for r in results] == [expected[p] for p in pairs]
+
+
+class SmallTokenizer:
+    """Has only what add_maa_token() needs."""
+
+    unk_token_id = 3
+
+    def __init__(self, size):
+        self.size, self.added = size, {}
+
+    def add_tokens(self, tokens, special_tokens):
+        assert special_tokens  # or it would show up in translations
+        for token in tokens:
+            self.added[token] = self.size + len(self.added)
+
+    def convert_tokens_to_ids(self, token):
+        return self.added.get(token, self.unk_token_id)
+
+
+def test_the_maa_token_gets_the_number_it_has_in_the_adapter():
+    tokenizer = SmallTokenizer(256204)  # like NLLB-200, which does not know Maa
+    translator_module.add_maa_token(tokenizer)
+    translator_module.add_maa_token(tokenizer)
+    assert tokenizer.added == {"mas_Latn": 256204}
+    with pytest.raises(RuntimeError, match="do not fit together"):
+        translator_module.add_maa_token(SmallTokenizer(1000))
+
+
+def test_the_downloaded_tokenizer_fits_the_adapter():
+    """Reads small files only, no weights. Skipped where the models are not downloaded."""
+    transformers = pytest.importorskip("transformers")
+    snapshot = translator_module._local_snapshot(
+        settings.TRANSLATION_BASE_MODEL, settings.TRANSLATION_CACHE_DIR
+    )
+    if not snapshot:
+        pytest.skip("The base model is not downloaded.")
+    tokenizer = transformers.AutoTokenizer.from_pretrained(snapshot, local_files_only=True)
+    # If a later version knows Maa, the comment at MAA_TOKEN is out of date.
+    assert tokenizer.convert_tokens_to_ids("mas_Latn") == tokenizer.unk_token_id
+    translator_module.add_maa_token(tokenizer)
+    assert len(tokenizer) == 256205
+
+
+@pytest.mark.parametrize(
+    "start, ids, first_token",
+    [("unk", None, "<unk>"), ("mas_Latn", None, "mas_Latn"), ("none", [[7, 8, 2, 3]], None)],
+)
+def test_how_maa_output_starts(monkeypatch, start, ids, first_token):
+    pytest.importorskip("torch")
+    monkeypatch.setattr(settings, "TRANSLATION_MAA_START", start)
+    seen = {}
+
+    class Recorder(FakeModel):
+        unk_token_id, eos_token_id = (3, 2) if start == "none" else ("<unk>", "</s>")
+
+        def generate(self, **kwargs):
+            seen.update(kwargs)
+            return [""]
+
+    translator = MaaTranslator()
+    translator.tokenizer = translator.model = Recorder()
+    translator._loaded = True
+    translator.translate("t", "maa")
+    assert seen["forced_bos_token_id"] == first_token
+    assert (seen["input_ids"].tolist() if ids else None) == ids
+    # Other languages are not affected.
+    translator.translate("t", "swahili")
+    assert seen["forced_bos_token_id"] == "swh_Latn"
+
+
+def test_an_unknown_start_is_refused(monkeypatch):
+    monkeypatch.setattr(settings, "TRANSLATION_MAA_START", "maa")
+    with pytest.raises(ValueError, match="TRANSLATION_MAA_START"):
+        MaaTranslator()
 
 
 def test_other_requests_are_answered_during_a_translation(monkeypatch):
