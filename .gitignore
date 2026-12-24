@@ -14,6 +14,7 @@ __pycache__/
 # Local database files contain consent-gated narrative data — never commit
 *.db
 narratives_docs.json
+.narratives_docs.json.*
 
 # Downloaded translation model weights (~3.5 GB) — never commit
 backend/models/
@@ -24,6 +25,3 @@ backend/backend/models/
 *.safetensors
 *.bin
 .locks/
-
-
-mobile/ 
