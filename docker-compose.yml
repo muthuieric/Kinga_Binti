@@ -57,6 +57,14 @@ services:
       # Take visitors' addresses from Caddy, for the login limit and the audit log. Caddy replaces
       # whatever a visitor claims, and nothing else can reach this container.
       FORWARDED_ALLOW_IPS: "*"
+      # Optional settings: empty means the default in backend/app/config.py.
+      ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-}
+      REFRESH_TOKEN_DAYS: ${REFRESH_TOKEN_DAYS:-}
+      TRANSLATOR_ENABLED: ${TRANSLATOR_ENABLED:-}
+      TRANSLATION_DTYPE: ${TRANSLATION_DTYPE:-}
+      TRANSLATION_NUM_BEAMS: ${TRANSLATION_NUM_BEAMS:-}
+      TRANSLATION_CPU_THREADS: ${TRANSLATION_CPU_THREADS:-}
+      TRANSLATION_MAX_NEW_TOKENS: ${TRANSLATION_MAX_NEW_TOKENS:-}
       TRANSLATION_CACHE_DIR: /models
       HF_HOME: /models/huggingface  # speech-to-text model
     depends_on:
@@ -79,6 +87,9 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        # Address of the API as seen by browsers. Empty: the same address as the pages, through Caddy.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
     container_name: kingabinti_web
     depends_on:
       backend:

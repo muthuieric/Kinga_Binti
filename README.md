@@ -88,6 +88,7 @@ If the network drops, submissions fail with an error and are not queued. Keep th
   - `narrative_contents` — the text and its analysis. PostgreSQL refuses one without the other.
   - `consent_events` — when consent was given or withdrawn. Rows are only ever added, and stay after a narrative is deleted.
   - `organizations`, `users`, `refresh_tokens` — accounts. Passwords are stored as Argon2id hashes and refresh tokens as SHA-256 hashes.
+  - `lexicon_terms` — terms that admins added to the built-in lexicon.
   - `audit_logs` — who did what and when, without narrative text. Rows are only ever added.
   - Records with `origin` `field` or `unverified` appear in the app. `generated_sample` and `automated_test` records are left out unless a request adds `include_synthetic=true`. Accuracy figures use `field` records only.
 - **Orchestration:** Docker Compose multi-container setup.
@@ -112,6 +113,7 @@ If the network drops, submissions fail with an error and are not queued. Keep th
 │   │   ├── config.py               # Settings
 │   │   ├── security.py             # Passwords, tokens and the role table (ACCESS)
 │   │   ├── accounts.py             # Users, sessions and the audit log
+│   │   ├── ai_worker.py            # One thread per AI model
 │   │   ├── database.py             # PostgreSQL connection pool and queries
 │   │   ├── setup_database.py       # Creates the database, app role and tables
 │   │   ├── migrations/             # Alembic migrations (plain SQL)
@@ -151,15 +153,16 @@ If the network drops, submissions fail with an error and are not queued. Keep th
 | Method | Endpoint | Description |
 |---|---|---|
 | `POST` | `/api/narratives/submit` (alias: `/submit`) | Consent-gated narrative submission and NLP analysis |
-| `GET` | `/api/narratives` | Narrative list, filterable by language, sub-county, category, and search text |
+| `GET` | `/api/narratives` | One page of narratives, newest first. Filter with `language`, `sub_county`, `category` and `search` (text or ID); page with `limit` (50, at most 200) and `offset`. Fewer than `limit` means there are no more |
 | `POST` | `/api/narratives/batch-import` | Bulk import of annotated records for validation |
 | `GET` | `/api/narratives/validation-report` | Agreement metrics (Cohen's Kappa, Macro F1, confusion matrix) |
 | `GET` | `/api/narratives/geographic-heatmap` | Aggregated per-sub-county risk and practice prevalence |
 | `GET` | `/api/export` (alias: `/export`) | Data export as `format=csv` or `format=json` |
-| `GET` | `/api/stats` | Aggregated corpus statistics (languages, categories, sub-counties, consent compliance) |
+| `GET` | `/api/stats` | Aggregated corpus statistics (languages, categories, sub-counties, signals per sub-county, consent compliance) |
 | `GET` | `/api/ethics/audit-ledger` | Read-only ledger of consent records (coordinators and admins) |
 | `POST` | `/api/ethics/withdraw-consent/{narrative_id}` | Withdraw consent and delete the associated narrative. Coordinators and admins for their organization, field workers for their own narratives (`404` if the ID is unknown, `503` if it could not be deleted) |
 | `GET` | `/api/lexicon` | Cultural and dialect lexicon used by the classifier |
+| `POST` | `/api/lexicon/term` | Add a term (admins). Stored in PostgreSQL and used for every later analysis, in all organizations |
 | `GET` | `/api/translate/status` | Whether English→Maasai translation is available (deps/weights) |
 | `POST` | `/api/translate` | Translate English text into Maasai (NLLB + LoRA adapter) |
 | `POST` | `/api/translate/batch` | Translate up to 20 English texts per request |
@@ -175,6 +178,10 @@ Languages, age bands, genders, sub-counties and labels must be one of the values
 text over the limit gets `422`. Narratives can have 10,000 characters, translations 2,000, audio
 25 MB and 10 minutes, and other request bodies 10 MB (`413` above that). If stored data cannot be
 read, the API answers `503`, never an empty list.
+
+Translation and transcription each run one job at a time; further requests wait their turn. In CSV
+exports, text that a spreadsheet would run as a formula (starting with `=`, `+`, `-` or `@`) gets a
+leading apostrophe. The JSON export has the text unchanged.
 
 ### Logins, roles and organizations
 Every route needs a login except `/api/health`, `/api/health/ready` and the login, refresh and
