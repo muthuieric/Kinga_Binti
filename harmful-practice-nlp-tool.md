@@ -90,11 +90,11 @@ All of these need a login, except the health check. The README lists what each r
 - [x] **Phase 4: Integration, Validation & Verification**
   - Verified backward compatibility with original paper routes (`/submit` and `/export`).
   - Verified end-to-end classification across Maa (*emuratare*, *esiankiki*, *enkaputi*) and Swahili (*ukeketaji*, *ndoa za mapema*) narratives.
-  - Verified dual CSV & JSON export formats for CBO qualitative cross-validation (Objective 2).
+  - Verified dual CSV & JSON export formats for comparison with CBO records (Objective 2).
 
 - [x] **Phase 5: Academic Rigor, GIS Spatial Analytics & Ubuntu Governance**
   - Built interactive GIS Spatial Risk & Discourse Prevalence Map (`/map`) across all 11 sub-counties of Narok and Kajiado.
-  - Implemented Stratified 5-Fold Cross-Validation & Model Architecture Comparative Benchmark (`/benchmark`) tracking the thesis target ($F_1 \ge 0.75$).
+  - Implemented an evaluation of the keyword lexicon against human labels (`/api/narratives/lexicon-evaluation`) tracking the thesis target ($F_1 \ge 0.75$). It is not cross-validation: no model is trained.
   - Developed Ubuntu Communal Consent & SHA-256 Cryptographic Audit Ledger (`/ethics`) with Kenya DPA 2019 compliance and Right-to-be-Forgotten consent revocation.
   - Implemented Oral Audio Interview Recording and transcription capture for field workers.
   - Integrated Interactive Explainable AI (XAI) Token Highlighter with dialect origin, weight, and qualitative translation tooltips.

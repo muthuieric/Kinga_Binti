@@ -4,8 +4,8 @@ import { Report } from "./report";
 
 export const metadata = pageMetadata(
   "Field validation — Kinga Binti",
-  "Model predictions compared against community annotations: Cohen's Kappa, Macro F1 and confusion matrix.",
-  "Model predictions compared against community annotations.",
+  "Keyword-lexicon results compared against community annotations: Cohen's Kappa, Macro F1 and confusion matrix.",
+  "Keyword-lexicon results compared against community annotations.",
 );
 
 export default function Validation() {
@@ -14,7 +14,7 @@ export default function Validation() {
       <PageHead
         eyebrow="Step 5 · Review"
         title="Field validation"
-        desc="NLP predictions vs. human ground-truth annotations."
+        desc="What the keyword lexicon detected vs. human ground-truth annotations. No model is trained."
       />
       <Report />
     </>

@@ -23,7 +23,7 @@ def export_data(
 ):
     """
     Exports combined narrative analysis and metadata in CSV or JSON.
-    Enables offline research evaluation and cross-validation against CBO records (Objective 2).
+    Enables offline research evaluation and comparison with CBO records (Objective 2).
     """
     records = get_records(user, SHOWN + SYNTHETIC if include_synthetic else SHOWN)
 

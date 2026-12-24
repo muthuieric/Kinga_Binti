@@ -57,7 +57,7 @@ ACCESS = {
     ("GET", "/api/stats"): EVERYONE,
     ("GET", "/api/narratives/geographic-heatmap"): REVIEWERS,
     ("GET", "/api/narratives/validation-report"): REVIEWERS,
-    ("GET", "/api/narratives/kfold-benchmark"): REVIEWERS,
+    ("GET", "/api/narratives/lexicon-evaluation"): REVIEWERS,
     ("POST", "/api/narratives/batch-import"): COORDINATORS,
     ("POST", "/api/narratives/seed-corpus"): {ADMIN},  # and never in production
     ("GET", "/api/export"): COORDINATORS,

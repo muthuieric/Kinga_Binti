@@ -202,16 +202,23 @@ def test_corpus_seeder_and_heatmap():
     assert any(pt["county"] == "Narok" for pt in data["data_points"])
     assert any(pt["county"] == "Kajiado" for pt in data["data_points"])
 
-def test_kfold_cross_validation():
-    """Objective 1 & 2: Test Stratified 5-Fold Cross Validation."""
-    seed_corpus()
-    kfold_res = client.get("/api/narratives/kfold-benchmark?k=5&include_synthetic=true")
-    assert kfold_res.status_code == 200
-    data = kfold_res.json()
+def test_lexicon_evaluation():
+    """Objective 1 & 2: the lexicon is scored on field records, without any training."""
+    url = "/api/narratives/lexicon-evaluation"
+    seed_corpus(30)
+    # Samples only: nothing real to evaluate.
+    assert client.get(url).json()["status"] == "insufficient_data"
+
+    data = client.get(f"{url}?groups=4&include_synthetic=true").json()
     assert data["status"] == "completed"
-    assert data["k_folds"] == 5
-    assert len(data["folds"]) == 5
-    assert "mean_macro_f1" in data
+    assert "No model is trained" in data["method"] and data["includes_synthetic"] is True
+    assert [g["group"] for g in data["groups"]] == [1, 2, 3, 4]
+    assert sum(g["size"] for g in data["groups"]) == data["total_evaluated"] == 30
+    # The same lexicon as when the samples were stored, so the same scores as the report.
+    report = client.get("/api/narratives/validation-report?include_synthetic=true").json()
+    for key in ("accuracy", "macro_f1", "cohens_kappa"):
+        assert data[key] == report[key]
+    assert client.get("/api/narratives/kfold-benchmark").status_code in (403, 404)
 
 def test_ethics_audit_ledger_and_revocation():
     """Objective 3: Test Ubuntu SHA-256 consent fingerprint audit ledger and right-to-be-forgotten."""

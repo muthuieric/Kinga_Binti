@@ -263,74 +263,53 @@ def get_geographic_heatmap(user: CurrentUser, include_synthetic: bool = False):
     }
 
 
-@router.get("/kfold-benchmark")
-def run_kfold_cross_validation(
+@router.get("/lexicon-evaluation")
+def evaluate_lexicon(
     user: CurrentUser,
-    k: int = Query(5, ge=2, le=10), include_synthetic: bool = False
+    groups: int = Query(5, ge=2, le=10, description="Groups to compare"),
+    include_synthetic: bool = False,
 ):
     """
-    Executes Stratified K-Fold Cross-Validation on the active corpus (Objective 1 & 2).
-    Evaluates Macro F1, Precision, Recall across k validation folds.
+    Scores the current keyword lexicon against the human labels of field narratives (Objective 1 & 2).
+
+    Nothing is trained, so this is not cross-validation. The groups, each with a similar mix of
+    labels, only show how much the scores vary. Unlike the validation report, which uses the
+    predictions stored with each narrative, this analyses every text again. Synthetic records are
+    added on request; unverified ones never are.
     """
     records = get_records(user, EVALUATED + SYNTHETIC if include_synthetic else EVALUATED)
-    valid_records = [r for r in records if r.get("label") and r.get("narrative")]
-
-    if len(valid_records) < k:
+    result = {
+        "method": "Fixed keyword lexicon scored against human labels. No model is trained.",
+        "includes_synthetic": include_synthetic,
+        "total_evaluated": len(records),
+    }
+    if len(records) < groups:
         return {
+            **result,
             "status": "insufficient_data",
-            "message": f"Requires at least {k} annotated narratives for {k}-fold cross validation. Seed or import narratives first.",
-            "k_folds": k,
-            "available_records": len(valid_records)
+            "message": f"At least {groups} annotated field narratives are needed for {groups} groups.",
         }
 
-    # Group by label for stratification
-    groups: Dict[str, List[Any]] = {}
-    for r in valid_records:
-        lbl = r["label"]
-        if lbl not in groups:
-            groups[lbl] = []
-        groups[lbl].append(r)
+    pairs = sorted(
+        (r["label"], classifier_engine.analyze_text(r["narrative"], r["language"])["prediction_label"])
+        for r in records
+    )
 
-    folds = [[] for _ in range(k)]
-    for lbl, items in groups.items():
-        for i, item in enumerate(items):
-            folds[i % k].append(item)
+    def score(part):
+        metrics = classifier_engine.compute_validation_metrics(*map(list, zip(*part)))
+        return {key: metrics[key] for key in ("accuracy", "macro_f1", "cohens_kappa")}
 
-    fold_results = []
-    for fold_idx in range(k):
-        val_set = folds[fold_idx]
-        train_set = [item for j in range(k) if j != fold_idx for item in folds[j]]
-
-        # Evaluate validation set
-        gts = [item["label"] for item in val_set]
-        preds = []
-        for item in val_set:
-            res = classifier_engine.analyze_text(item["narrative"], item.get("language", "Swahili"))
-            preds.append(res["prediction_label"])
-
-        metrics = classifier_engine.compute_validation_metrics(gts, preds)
-        fold_results.append({
-            "fold": fold_idx + 1,
-            "train_size": len(train_set),
-            "val_size": len(val_set),
-            "accuracy": metrics["accuracy"],
-            "macro_f1": metrics["macro_f1"],
-            "cohens_kappa": metrics["cohens_kappa"]
-        })
-
-    avg_f1 = sum(f["macro_f1"] for f in fold_results) / len(fold_results)
-    avg_acc = sum(f["accuracy"] for f in fold_results) / len(fold_results)
-    avg_kappa = sum(f["cohens_kappa"] for f in fold_results) / len(fold_results)
-
+    # Sorted by label, so every n-th pair gives each group a similar mix.
+    parts = [pairs[i::groups] for i in range(groups)]
+    overall = score(pairs)
     return {
+        **result,
         "status": "completed",
-        "k_folds": k,
-        "total_corpus_size": len(valid_records),
-        "mean_macro_f1": round(avg_f1, 4),
-        "mean_accuracy": round(avg_acc, 4),
-        "mean_cohens_kappa": round(avg_kappa, 4),
-        "thesis_target_met": bool(avg_f1 >= 0.75),
-        "folds": fold_results
+        **overall,
+        "target_met": overall["macro_f1"] >= 0.75,
+        "groups": [
+            {"group": i, "size": len(part), **score(part)} for i, part in enumerate(parts, 1)
+        ],
     }
 
 

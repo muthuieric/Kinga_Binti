@@ -27,7 +27,7 @@ READ_ROUTES = [
     "/api/ethics/audit-ledger",
     "/api/narratives/validation-report",
     "/api/narratives/geographic-heatmap",
-    "/api/narratives/kfold-benchmark",
+    "/api/narratives/lexicon-evaluation",
     "/api/health/ready",
 ]
 
