@@ -8,6 +8,7 @@ import { useNarratives } from "@/hooks/use-queries";
 import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { downloadFile, toCsv } from "@/lib/csv";
+import { optionLabel, useT } from "@/lib/i18n";
 import { SUB_COUNTIES } from "@/lib/kingabinti";
 import { BACKEND_LABEL, languageCode, type Category } from "@/shared/domain";
 import { errorMessage } from "@/shared/http";
@@ -39,6 +40,7 @@ const csvRow = (r: NarrativeRecord, predicted: string) => [
 ];
 
 export default function ExplorerClient() {
+  const { t } = useT();
   const [q, setQ] = useState("");
   const [language, setLanguage] = useState("");
   const [subCounty, setSubCounty] = useState("");
@@ -74,16 +76,16 @@ export default function ExplorerClient() {
         downloadFile("narratives.csv", toCsv(CSV_HEADER, lines), "text/csv");
       }
     } catch (e) {
-      setExportError(`Nothing was exported. ${errorMessage(e, "")}`);
+      setExportError(`${t("nothingExported")} ${errorMessage(e, "")}`);
     }
   };
 
   return (
     <>
       <PageHead
-        eyebrow="Archive"
-        title="Narrative explorer"
-        desc="Pseudonymised records only. Conf. = NLP prediction confidence."
+        eyebrow={t("archive")}
+        title={t("explorerTitle")}
+        desc={t("explorerDesc")}
         right={
           mayExport && (
             <div className="flex gap-2">
@@ -91,13 +93,13 @@ export default function ExplorerClient() {
                 onClick={() => exportAs("csv")}
                 className="rounded-full border px-4 py-2 text-sm"
               >
-                Export CSV
+                {t("exportCsv")}
               </button>
               <button
                 onClick={() => exportAs("json")}
                 className="rounded-full bg-ink px-4 py-2 text-sm text-ink-foreground"
               >
-                Export JSON
+                {t("exportJson")}
               </button>
             </div>
           )
@@ -108,30 +110,42 @@ export default function ExplorerClient() {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search text or KB-NAR id…"
+          aria-label={t("searchPlaceholder")}
+          placeholder={t("searchPlaceholder")}
           className={`${sel} min-w-64 flex-1`}
         />
-        <select value={language} onChange={(e) => setLanguage(e.target.value)} className={sel}>
-          <option value="">All languages</option>
+        <select
+          aria-label={t("language")}
+          value={language}
+          onChange={(e) => setLanguage(e.target.value)}
+          className={sel}
+        >
+          <option value="">{t("allLanguages")}</option>
           <option value="English">English</option>
           <option value="Swahili">Kiswahili</option>
           <option value="Maa">Maa</option>
         </select>
-        <select value={subCounty} onChange={(e) => setSubCounty(e.target.value)} className={sel}>
-          <option value="">All sub-counties</option>
+        <select
+          aria-label={t("subCounty")}
+          value={subCounty}
+          onChange={(e) => setSubCounty(e.target.value)}
+          className={sel}
+        >
+          <option value="">{t("allSubCounties")}</option>
           {SUB_COUNTIES.map((s) => (
             <option key={s.id}>{s.name}</option>
           ))}
         </select>
         <select
+          aria-label={t("prediction")}
           value={category}
           onChange={(e) => setCategory(e.target.value as Category | "")}
           className={sel}
         >
-          <option value="">All categories</option>
+          <option value="">{t("allCategories")}</option>
           {Object.entries(BACKEND_LABEL).map(([value, label]) => (
             <option key={value} value={value}>
-              {label}
+              {optionLabel(t, label)}
             </option>
           ))}
         </select>
@@ -144,7 +158,7 @@ export default function ExplorerClient() {
             disabled={isFetchingNextPage}
             className="rounded-full border px-5 py-2 text-sm disabled:opacity-50"
           >
-            {isFetchingNextPage ? "Loading…" : "Load more"}
+            {isFetchingNextPage ? t("loading") : t("loadMore")}
           </button>
         </div>
       )}

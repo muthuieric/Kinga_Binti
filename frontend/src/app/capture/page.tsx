@@ -1,4 +1,5 @@
 import { PageHead } from "@/components/PageHead";
+import { T } from "@/lib/i18n";
 import { pageMetadata } from "@/lib/metadata";
 import CaptureClient from "./client";
 
@@ -11,9 +12,9 @@ export default function Capture() {
   return (
     <>
       <PageHead
-        eyebrow="Step 1 · Capture"
-        title="Record a community narrative"
-        desc="Type or record a community narrative in English, Swahili or Maa. The backend classifies it and stores it with consent audit."
+        eyebrow={<T k="captureEyebrow" />}
+        title={<T k="captureTitle" />}
+        desc={<T k="captureDesc" />}
       />
       <CaptureClient />
     </>

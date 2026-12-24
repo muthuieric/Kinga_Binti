@@ -7,7 +7,7 @@ import { Field, SelectField, fieldClass } from "@/components/form-fields";
 import { microphoneErrorMessage, useMediaRecorder } from "@/hooks/use-media-recorder";
 import { toAnalysis } from "@/lib/analysis";
 import { api } from "@/lib/api";
-import { useT } from "@/lib/i18n";
+import { optionLabel, useT } from "@/lib/i18n";
 import { outbox } from "@/lib/outbox";
 import {
   AGE_BANDS,
@@ -70,7 +70,7 @@ export default function CaptureClient() {
       setTranscript(spoken ? "done" : "empty");
     } catch (err) {
       setTranscript("none");
-      setRecError(`Not transcribed. ${errorMessage(err, "")} You can also type the narrative.`);
+      setRecError(t("notTranscribed", { reason: errorMessage(err, "") }));
     }
   }
 
@@ -107,13 +107,13 @@ export default function CaptureClient() {
     e.preventDefault();
     setError("");
     if (!consent) {
-      setError("Consent required — nothing is stored or analysed without informed consent.");
+      setError(t("consentRequired"));
       return;
     }
     // The API trims too; marker positions in its reply refer to the trimmed text.
     const narrative = text.trim();
     if (narrative.length < 10) {
-      setError("Please enter or transcribe the narrative first.");
+      setError(t("narrativeRequired"));
       return;
     }
     setBusy(true);
@@ -148,7 +148,7 @@ export default function CaptureClient() {
         notes: res.analysis.cultural_context_notes || "",
       });
     } catch (err) {
-      setError(errorMessage(err, "Submission failed"));
+      setError(errorMessage(err, t("submissionFailed")));
     } finally {
       setBusy(false);
     }
@@ -160,7 +160,7 @@ export default function CaptureClient() {
       <div className="grid gap-6 md:grid-cols-2">
         <div className="card-soft p-6">
           <form onSubmit={submit} className="space-y-5">
-            <Field label="Narrative language" large>
+            <Field label={t("narrativeLanguage")} large>
               <div className="flex gap-2">
                 {LANGUAGES.map((l) => (
                   <button
@@ -174,14 +174,14 @@ export default function CaptureClient() {
                 ))}
               </div>
             </Field>
-            <Field label="Narrative" large>
+            <Field label={t("narrative")} large>
               <textarea
-                aria-label="Narrative"
+                aria-label={t("narrative")}
                 rows={6}
                 maxLength={NARRATIVE_MAX_CHARS}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="Type or record the narrative here…"
+                placeholder={t("narrativePlaceholder")}
                 className={fieldClass}
               />
             </Field>
@@ -193,14 +193,14 @@ export default function CaptureClient() {
                 className="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm disabled:opacity-50"
               >
                 {rec === "rec" ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-                {rec === "rec" ? "Stop recording" : "Oral capture"}
+                {rec === "rec" ? t("stopRecording") : t("oralCapture")}
               </button>
               {audioUrl && <audio controls src={audioUrl} className="h-9" />}
               {rec === "done" && (
                 <span role="status" className="text-xs text-muted-foreground">
-                  {transcript === "busy" && "Transcribing on your server…"}
-                  {transcript === "done" && "Transcribed ✓ Check the text before you submit it."}
-                  {transcript === "empty" && "Recorded, but no speech was recognised"}
+                  {transcript === "busy" && t("transcribing")}
+                  {transcript === "done" && t("transcribed")}
+                  {transcript === "empty" && t("noSpeech")}
                 </span>
               )}
             </div>
@@ -213,41 +213,48 @@ export default function CaptureClient() {
                     onClick={() => transcribe(recording)}
                     className="rounded-full border border-destructive/40 px-4 py-1.5"
                   >
-                    Transcribe again
+                    {t("transcribeAgain")}
                   </button>
                 )}
               </div>
             )}
-            <p className="text-xs text-muted-foreground">
-              Recordings are transcribed on the Kinga Binti server only, and are not kept there.
-            </p>
+            <p className="text-xs text-muted-foreground">{t("recordingPrivacy")}</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <SelectField
-                label="Age band"
+                format={(o) => optionLabel(t, o)}
+                label={t("ageBand")}
                 value={ageBand}
                 options={AGE_BANDS}
                 onChange={setAgeBand}
               />
-              <SelectField label="Gender" value={gender} options={GENDERS} onChange={setGender} />
               <SelectField
-                label="Sub-county"
+                label={t("gender")}
+                value={gender}
+                options={GENDERS}
+                format={(o) => optionLabel(t, o)}
+                onChange={setGender}
+              />
+              <SelectField
+                label={t("subCounty")}
                 value={subCounty}
                 options={SUB_COUNTY_NAMES}
                 onChange={setSubCounty}
               />
-              <Field label="Source organisation">
+              <Field label={t("sourceOrg")}>
                 <input
                   className={fieldClass}
                   required
                   maxLength={SOURCE_ORG_MAX_CHARS}
                   value={sourceOrg}
                   onChange={(e) => setSourceOrg(e.target.value)}
-                  placeholder="Source organisation"
+                  aria-label={t("sourceOrg")}
+                  placeholder={t("sourceOrg")}
                 />
               </Field>
             </div>
             <SelectField
-              label="Ground-truth annotation"
+              format={(o) => optionLabel(t, o)}
+              label={t("groundTruthAnnotation")}
               large
               value={groundTruth}
               options={LABELS}
@@ -261,8 +268,7 @@ export default function CaptureClient() {
                 className="mt-1 h-4 w-4 accent-primary"
               />
               <span className="text-sm">
-                <b>Informed consent given.</b> The narrator understands how this is used and can
-                withdraw at any time.
+                <b>{t("consentGiven")}</b> {t("consentText")}
               </span>
             </label>
             {error && (
@@ -276,7 +282,7 @@ export default function CaptureClient() {
               disabled={busy || transcript === "busy"}
               className="w-full rounded-full bg-primary py-3 font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-50"
             >
-              {busy ? "Analysing…" : "Analyse narrative"}
+              {busy ? t("analysing") : t("analyse")}
             </button>
           </form>
         </div>
@@ -288,12 +294,10 @@ export default function CaptureClient() {
             <div className="grid h-full place-items-center py-16 text-center text-muted-foreground">
               <div>
                 <p className="font-display text-2xl text-foreground">
-                  {queued ? t("savedTitle") : "Awaiting narrative"}
+                  {queued ? t("savedTitle") : t("awaiting")}
                 </p>
                 <p role="status" className="mt-2 text-sm">
-                  {queued
-                    ? t("savedHint")
-                    : "Results, highlighted terms and confidence appear here."}
+                  {queued ? t("savedHint") : t("awaitingHint")}
                 </p>
               </div>
             </div>

@@ -4,16 +4,10 @@ import { useState } from "react";
 import { FormError } from "@/components/form-fields";
 import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
+import { optionLabel, useT } from "@/lib/i18n";
 import { errorMessage } from "@/shared/http";
 import { pseudonym, toPercent } from "@/shared/domain";
 import type { NarrativeRecord } from "@/shared/types";
-
-const ORIGIN_LABEL: Record<NarrativeRecord["origin"], string> = {
-  field: "Collected in the field",
-  unverified: "Older record, not verified",
-  generated_sample: "Generated sample",
-  automated_test: "Automated test",
-};
 
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -26,6 +20,7 @@ function Section({ label, children }: { label: string; children: React.ReactNode
 
 /** Deletes the narrative after a second click. */
 function Withdraw({ id, onWithdrawn }: { id: string; onWithdrawn: () => void }) {
+  const { t } = useT();
   const queryClient = useQueryClient();
   const [step, setStep] = useState<"idle" | "confirm" | "busy">("idle");
   const [error, setError] = useState("");
@@ -35,13 +30,13 @@ function Withdraw({ id, onWithdrawn }: { id: string; onWithdrawn: () => void }) 
     setStep("busy");
     try {
       const { status } = await api.withdrawConsent(id);
-      if (status !== "revoked") throw new Error("The server did not confirm it.");
+      if (status !== "revoked") throw new Error(t("notConfirmed"));
       // The withdrawn text must not stay in memory for any page.
       queryClient.removeQueries({ type: "inactive" });
       void queryClient.resetQueries();
       onWithdrawn();
     } catch (e) {
-      setError(`Withdrawal not completed. ${errorMessage(e, "")}`);
+      setError(`${t("withdrawFailed")} ${errorMessage(e, "")}`);
       setStep("idle");
     }
   };
@@ -49,17 +44,13 @@ function Withdraw({ id, onWithdrawn }: { id: string; onWithdrawn: () => void }) 
   return (
     <div className="space-y-3 border-t pt-4">
       <FormError>{error}</FormError>
-      {step === "confirm" && <p>This permanently deletes the narrative. Continue?</p>}
+      {step === "confirm" && <p>{t("withdrawConfirm")}</p>}
       <button
         disabled={step === "busy"}
         onClick={step === "idle" ? () => setStep("confirm") : withdraw}
         className="rounded-full border border-destructive/40 px-4 py-1.5 text-sm text-destructive disabled:opacity-50"
       >
-        {step === "busy"
-          ? "Withdrawing…"
-          : step === "confirm"
-            ? "Yes, delete it"
-            : "Withdraw consent"}
+        {step === "busy" ? t("withdrawing") : step === "confirm" ? t("withdrawYes") : t("withdraw")}
       </button>
     </div>
   );
@@ -74,21 +65,22 @@ export function RecordDialog({
   onClose: () => void;
   onWithdrawn: () => void;
 }) {
+  const { t } = useT();
   const mayWithdraw = useCan("withdrawConsent");
   // The button that opened the dialog gets the focus back.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const details: [string, string][] = [
-    ["Language", r.language],
-    ["Sub-county", r.sub_county],
-    ["Age band", r.age_band],
-    ["Gender", r.gender],
-    ["Source org", r.source_org],
-    ["Date collected", r.date_collected],
-    ["Origin", ORIGIN_LABEL[r.origin]],
-    ["Ground truth", r.label],
-    ["NLP prediction", `${r.prediction_label} (${toPercent(r.prediction_score)}%)`],
-    ["Discourse stance", r.discourse_stance],
-    ["Consent", r.consent_given ? "Given & audited" : "Not given"],
+    [t("language"), optionLabel(t, r.language)],
+    [t("subCounty"), r.sub_county],
+    [t("ageBand"), optionLabel(t, r.age_band)],
+    [t("gender"), optionLabel(t, r.gender)],
+    [t("sourceOrg"), r.source_org],
+    [t("dateCollected"), r.date_collected],
+    [t("origin"), t(`origin_${r.origin}`)],
+    [t("groundTruth"), optionLabel(t, r.label)],
+    [t("prediction"), `${optionLabel(t, r.prediction_label)} (${toPercent(r.prediction_score)}%)`],
+    [t("stance"), r.discourse_stance],
+    [t("consent"), r.consent_given ? t("consentAudited") : t("consentNotGiven")],
   ];
   return (
     // Radix keeps the focus inside, and closes on Escape or a click outside.
@@ -105,15 +97,17 @@ export function RecordDialog({
             className="max-h-[85vh] w-full max-w-2xl overflow-auto rounded-2xl bg-card p-6"
           >
             <div className="mb-4 flex items-center justify-between">
-              <Dialog.Title className="font-display text-xl">Record details</Dialog.Title>
-              <Dialog.Close className="rounded-full border px-3 py-1 text-sm">Close</Dialog.Close>
+              <Dialog.Title className="font-display text-xl">{t("recordDetails")}</Dialog.Title>
+              <Dialog.Close className="rounded-full border px-3 py-1 text-sm">
+                {t("close")}
+              </Dialog.Close>
             </div>
             <div className="space-y-3 text-sm">
               <div className="grid grid-cols-2 gap-3">
-                <Section label="Record">
+                <Section label={t("record")}>
                   <p className="font-mono">{r.narrative_id}</p>
                 </Section>
-                <Section label="Pseudonym">
+                <Section label={t("pseudonym")}>
                   <p className="font-mono">{pseudonym(r.narrative_id)}</p>
                 </Section>
                 {details.map(([label, value]) => (
@@ -122,11 +116,11 @@ export function RecordDialog({
                   </Section>
                 ))}
               </div>
-              <Section label="Narrative">
+              <Section label={t("narrative")}>
                 <p className="mt-1 rounded-xl bg-muted p-3">{r.narrative}</p>
               </Section>
               {r.detected_markers?.length > 0 && (
-                <Section label="Detected markers">
+                <Section label={t("detectedMarkers")}>
                   <div className="mt-1 flex flex-wrap gap-2">
                     {r.detected_markers.map((m, i) => (
                       <span key={i} className="rounded-full border px-3 py-1 text-xs">
@@ -137,7 +131,7 @@ export function RecordDialog({
                 </Section>
               )}
               {r.cultural_context_notes && (
-                <Section label="Cultural context notes">
+                <Section label={t("contextNotes")}>
                   <p className="mt-1 rounded-xl bg-muted p-3 text-sm">{r.cultural_context_notes}</p>
                 </Section>
               )}

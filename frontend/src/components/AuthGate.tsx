@@ -2,8 +2,8 @@
 
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
+import { useT } from "@/lib/i18n";
 import { LOGIN_PAGE, canOpen } from "@/lib/pages";
-import { ROLE_LABEL } from "@/shared/auth";
 import { ChangePassword } from "./ChangePassword";
 
 const box = "card-soft mx-auto mt-10 max-w-md p-8";
@@ -12,15 +12,14 @@ const box = "card-soft mx-auto mt-10 max-w-md p-8";
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, error, retry } = useAuth();
   const pathname = usePathname();
+  const { t } = useT();
 
   if (pathname === LOGIN_PAGE) return children;
   if (user?.must_change_password) {
     return (
       <div className={box}>
-        <h1 className="font-display text-2xl">Choose your own password</h1>
-        <p className="mt-2 mb-6 text-sm text-muted-foreground">
-          An admin set the current one. Replace it to continue.
-        </p>
+        <h1 className="font-display text-2xl">{t("choosePassword")}</h1>
+        <p className="mt-2 mb-6 text-sm text-muted-foreground">{t("choosePasswordHint")}</p>
         <ChangePassword />
       </div>
     );
@@ -29,9 +28,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   if (user) {
     return (
       <div role="alert" className={box}>
-        <h1 className="font-display text-2xl">You cannot open this page</h1>
+        <h1 className="font-display text-2xl">{t("notAllowed")}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Your role ({ROLE_LABEL[user.role]}) does not include it. Ask an admin if you need access.
+          {t("notAllowedHint", { role: t(`role_${user.role}`) })}
         </p>
       </div>
     );
@@ -39,17 +38,17 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   if (error) {
     return (
       <div role="alert" className={box}>
-        <h1 className="font-display text-2xl">Could not check your login</h1>
+        <h1 className="font-display text-2xl">{t("loginUnknown")}</h1>
         <p className="mt-2 mb-4 text-sm text-muted-foreground">{error}</p>
         <button onClick={retry} className="rounded-full border px-4 py-2 text-sm">
-          Try again
+          {t("tryAgain")}
         </button>
       </div>
     );
   }
   return (
     <p role="status" className="py-16 text-center text-sm text-muted-foreground">
-      Loading…
+      {t("loading")}
     </p>
   );
 }

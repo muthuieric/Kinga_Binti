@@ -1,6 +1,7 @@
 import { memo, useState } from "react";
+import { optionLabel, useT, type Key } from "@/lib/i18n";
 import type { Analysis } from "@/lib/kingabinti";
-import { CATEGORY_LABEL, toPercent, type Category } from "@/shared/domain";
+import { toPercent, type Category } from "@/shared/domain";
 
 export interface CaptureResult {
   a: Analysis;
@@ -10,9 +11,15 @@ export interface CaptureResult {
 }
 
 const VIEWS = [
-  ["overview", "Classification overview"],
-  ["xai", "Explainable AI"],
+  ["overview", "viewOverview"],
+  ["xai", "viewExplain"],
 ] as const;
+
+const STANCE: Record<Analysis["stance"], Key> = {
+  opposition: "stance_opposition",
+  "needs review": "stance_review",
+  descriptive: "stance_descriptive",
+};
 
 function markerTone(cat: Category) {
   if (cat === "fgm") return "bg-risk-4 text-primary-foreground";
@@ -41,33 +48,34 @@ function Highlight({ text, a }: { text: string; a: Analysis }) {
 }
 
 function Overview({ result, groundTruth }: { result: CaptureResult; groundTruth: string }) {
+  const { t } = useT();
   const { a, id, notes } = result;
   return (
     <div className="space-y-4">
       <div className="flex items-start justify-between">
         <div>
           <p className="text-xs uppercase tracking-widest text-muted-foreground">
-            Predicted practice pattern
+            {t("predictedPattern")}
           </p>
-          <p className="mt-1 font-display text-3xl">{CATEGORY_LABEL[a.category]}</p>
+          <p className="mt-1 font-display text-3xl">{t(`cat_${a.category}`)}</p>
           <p className="text-sm text-muted-foreground">
-            Discourse stance: <b className="capitalize text-foreground">{a.stance}</b>
+            {t("stance")}: <b className="text-foreground">{t(STANCE[a.stance])}</b>
           </p>
           <p className="text-sm text-muted-foreground">
-            Ground truth: <b>{groundTruth}</b>
+            {t("groundTruth")}: <b>{optionLabel(t, groundTruth)}</b>
           </p>
         </div>
         <div className="text-right">
           <p className="font-display text-4xl text-primary">{toPercent(a.confidence)}%</p>
-          <p className="text-xs text-muted-foreground">confidence</p>
+          <p className="text-xs text-muted-foreground">{t("confidence")}</p>
         </div>
       </div>
       <div>
-        <p className="mb-2 text-sm font-medium">Confidence score breakdown</p>
+        <p className="mb-2 text-sm font-medium">{t("scoreBreakdown")}</p>
         <div className="space-y-2">
           {(Object.keys(a.scores) as Category[]).map((c) => (
             <div key={c} className="flex items-center gap-3 text-sm">
-              <span className="w-32">{CATEGORY_LABEL[c]}</span>
+              <span className="w-32">{t(`cat_${c}`)}</span>
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                 <div className="h-full bg-primary" style={{ width: `${a.scores[c] * 100}%` }} />
               </div>
@@ -79,24 +87,22 @@ function Overview({ result, groundTruth }: { result: CaptureResult; groundTruth:
         </div>
       </div>
       <div className="rounded-xl border border-success/40 bg-success/10 p-4 text-sm">
-        <p className="font-semibold">Qualitative consent notes (XAI)</p>
-        <p className="mt-1 text-muted-foreground">
-          {notes ||
-            `Consent recorded and audited on the backend; narrative pseudonymised as ${id}.`}
-        </p>
+        <p className="font-semibold">{t("consentNotes")}</p>
+        <p className="mt-1 text-muted-foreground">{notes || t("consentRecorded", { id })}</p>
       </div>
     </div>
   );
 }
 
 function Explanation({ result }: { result: CaptureResult }) {
+  const { t } = useT();
   const { a, text } = result;
   return (
     <div className="space-y-4">
       <div className="rounded-xl bg-muted p-4">
         <Highlight text={text} a={a} />
       </div>
-      <p className="text-sm font-medium">Detected cultural & dialect markers (trilingual)</p>
+      <p className="text-sm font-medium">{t("markersFound")}</p>
       {a.markers.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           {a.markers.map((m, i) => (
@@ -109,7 +115,7 @@ function Explanation({ result }: { result: CaptureResult }) {
           ))}
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">No dialect markers detected.</p>
+        <p className="text-sm text-muted-foreground">{t("noMarkers")}</p>
       )}
     </div>
   );
@@ -123,6 +129,7 @@ export const ResultPanel = memo(function ResultPanel({
   result: CaptureResult;
   groundTruth: string;
 }) {
+  const { t } = useT();
   const [view, setView] = useState<(typeof VIEWS)[number][0]>("overview");
   return (
     <div className="space-y-6">
@@ -134,7 +141,7 @@ export const ResultPanel = memo(function ResultPanel({
               onClick={() => setView(key)}
               className={`rounded-full px-4 py-1.5 text-sm ${view === key ? "bg-ink text-ink-foreground" : "border"}`}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>

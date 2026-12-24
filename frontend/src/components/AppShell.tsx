@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { T } from "@/lib/i18n";
 import { AccountMenu } from "./AccountMenu";
 import { AuthGate } from "./AuthGate";
 import { PendingBadge } from "./OutboxPanel";
-import { LangSwitch, NavLinks, OnlineBadge } from "./site-header";
+import { LangSwitch, MaaNotice, NavLinks, OnlineBadge } from "./site-header";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
@@ -17,7 +18,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span className="leading-tight">
               <span className="block font-display text-lg">Kinga Binti</span>
               <span className="hidden text-[11px] lg:block 2xl:hidden uppercase tracking-widest text-muted-foreground">
-                Community Narrative Monitor
+                <T k="tagline" />
               </span>
             </span>
           </Link>
@@ -38,11 +39,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         />
       </header>
       <main className="mx-auto max-w-7xl px-5 py-8">
+        <MaaNotice />
         <AuthGate>{children}</AuthGate>
       </main>
       <footer className="border-t py-6 text-center text-xs text-muted-foreground">
-        Narok & Kajiado Counties · Consent-first · Kenya DPA 2019 aligned · Research aid — human
-        review required
+        <T k="footer" />
       </footer>
     </div>
   );

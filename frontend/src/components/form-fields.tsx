@@ -24,10 +24,19 @@ interface SelectFieldProps {
   large?: boolean;
   value: string;
   options: readonly string[];
+  /** What to show for an option. The value stays the same. */
+  format?: (option: string) => string;
   onChange: (value: string) => void;
 }
 
-export function SelectField({ label, large = false, value, options, onChange }: SelectFieldProps) {
+export function SelectField({
+  label,
+  large = false,
+  value,
+  options,
+  format = (option) => option,
+  onChange,
+}: SelectFieldProps) {
   return (
     <Field label={label} large={large}>
       <select
@@ -37,7 +46,9 @@ export function SelectField({ label, large = false, value, options, onChange }: 
         onChange={(e) => onChange(e.target.value)}
       >
         {options.map((o) => (
-          <option key={o}>{o}</option>
+          <option key={o} value={o}>
+            {format(o)}
+          </option>
         ))}
       </select>
     </Field>

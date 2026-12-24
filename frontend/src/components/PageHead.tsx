@@ -1,7 +1,7 @@
 interface PageHeadProps {
-  eyebrow: string;
-  title: string;
-  desc?: string;
+  eyebrow: React.ReactNode;
+  title: React.ReactNode;
+  desc?: React.ReactNode;
   right?: React.ReactNode;
 }
 

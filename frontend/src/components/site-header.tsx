@@ -93,3 +93,14 @@ export function LangSwitch() {
     </div>
   );
 }
+
+/** Unchecked translations must not look like checked ones. */
+export function MaaNotice() {
+  const { lang, t } = useT();
+  if (lang !== "maa") return null;
+  return (
+    <p role="note" className="mb-6 rounded-xl border border-warning px-4 py-3 text-sm">
+      {t("maaNotice")}
+    </p>
+  );
+}

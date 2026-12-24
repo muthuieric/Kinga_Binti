@@ -33,7 +33,7 @@ Narratives can be entered in **English**, **Swahili (Kiswahili)** or **Maa**, ar
 
 ### Key capabilities
 
-- **Trilingual UI** — Fully localised interface in English, Swahili, and Maa.
+- **Interface languages** — Login, Dashboard, Capture and Explorer are in English and Kiswahili. The other pages are English, apart from the navigation. The Kiswahili texts are drafts by the developers. Maa has a few unchecked menu labels, marked as such on screen, and shows Kiswahili for the rest. See [Translating the interface](#translating-the-interface).
 - **Oral narrative capture** — In-browser recording with playback. Transcribed on your own server, never by the browser's speech recognition, which would send voices to a third party. Recordings are not kept.
 - **Explainable AI (XAI) token highlighter** — Token-level visual breakdown of dialect terms, semantic weights, and translations on the narrative.
 - **Field validation** — Automated comparison of NLP predictions against community annotations, with Cohen's Kappa and Macro F1.
@@ -88,6 +88,13 @@ If the server cannot be reached, a submitted narrative waits on the device. The 
 - **Withdrawn consent always wins.** The server refuses an ID whose consent was withdrawn (`410`), and the app then deletes its copy. Someone who withdraws consent before the narrative was sent only needs **Delete** in the list; if it may already have arrived, withdraw it in the archive too.
 - If the server refuses a narrative, it stays in the list with the reason until you delete it or send it again.
 - Clearing the browser's data, or uninstalling the phone app, deletes what is waiting.
+
+### Translating the interface
+
+The web app's texts are in `frontend/src/lib/messages/`: `en.ts`, `sw.ts` and `maa.ts`. The language is remembered in the browser. The server always receives the English form values, so records stay comparable. The phone app is in English only.
+
+- **Kiswahili** (`sw.ts`) is complete but was drafted by the developers. A Kiswahili speaker should check it, above all the texts about consent and withdrawal.
+- **Maa** (`maa.ts`) has only short menu labels, and no Maa speaker has checked them. The app says so while Maa is selected and shows Kiswahili for everything else. Texts about consent, withdrawal or deleting must not be added before a Maa speaker has written or confirmed them; a test enforces this. Change that test together with the confirmed texts.
 
 ---
 
@@ -162,7 +169,7 @@ If the server cannot be reached, a submitted narrative waits on the device. The 
     │   ├── proxy.ts                # Sends visitors without a session to /login
     │   ├── app/                    # One folder per page, see "Pages" above
     │   ├── components/             # AppShell, AuthGate, AccountMenu, forms
-    │   ├── lib/                    # Session, page access, offline storage, translations, analysis helpers
+    │   ├── lib/                    # Session, page access, offline storage, texts (messages/), analysis helpers
     │   └── shared/                 # API client, outbox, types and roles, also used by mobile/
     ├── Dockerfile
     ├── package.json

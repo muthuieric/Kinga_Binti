@@ -1,17 +1,18 @@
 import { memo } from "react";
 import { CatBadge } from "@/components/CatBadge";
+import { optionLabel, useT, type Key } from "@/lib/i18n";
 import { languageCode, toCategory, toPercent } from "@/shared/domain";
 import type { NarrativeRecord } from "@/shared/types";
 
-const COLUMNS = [
-  "Record",
-  "Narrative",
-  "Lang",
-  "Sub-county",
-  "Ground truth",
-  "NLP prediction",
-  "Conf.",
-  "Inspect",
+const COLUMNS: Key[] = [
+  "record",
+  "narrative",
+  "lang",
+  "subCounty",
+  "groundTruth",
+  "prediction",
+  "conf",
+  "inspect",
 ];
 
 function MessageRow({ children }: { children: React.ReactNode }) {
@@ -39,6 +40,7 @@ export const NarrativesTable = memo(function NarrativesTable({
   error,
   onInspect,
 }: NarrativesTableProps) {
+  const { t } = useT();
   return (
     <div className="card-soft overflow-x-auto">
       <table className="w-full text-sm">
@@ -46,17 +48,19 @@ export const NarrativesTable = memo(function NarrativesTable({
           <tr>
             {COLUMNS.map((h) => (
               <th key={h} className="px-4 py-3 font-semibold">
-                {h}
+                {t(h)}
               </th>
             ))}
           </tr>
         </thead>
         <tbody className="divide-y">
-          {loading && <MessageRow>Loading…</MessageRow>}
-          {error && <MessageRow>Could not load narratives: {error.message}</MessageRow>}
-          {!loading && !error && !rows.length && (
-            <MessageRow>No narratives match these filters.</MessageRow>
+          {loading && <MessageRow>{t("loading")}</MessageRow>}
+          {error && (
+            <MessageRow>
+              {t("couldNotLoad", { what: t("what_narratives") })} {error.message}
+            </MessageRow>
           )}
+          {!loading && !error && !rows.length && <MessageRow>{t("noMatches")}</MessageRow>}
           {rows.map((r) => (
             <tr key={r.narrative_id} className="hover:bg-muted/50">
               <td className="px-4 py-3 font-mono text-xs">
@@ -66,7 +70,7 @@ export const NarrativesTable = memo(function NarrativesTable({
               <td className="max-w-md px-4 py-3">{r.narrative}</td>
               <td className="px-4 py-3 uppercase text-xs font-bold">{languageCode(r.language)}</td>
               <td className="px-4 py-3">{r.sub_county}</td>
-              <td className="px-4 py-3">{r.label}</td>
+              <td className="px-4 py-3">{optionLabel(t, r.label)}</td>
               <td className="px-4 py-3">
                 <CatBadge c={toCategory(r.prediction_label)} />
               </td>
@@ -76,7 +80,7 @@ export const NarrativesTable = memo(function NarrativesTable({
                   onClick={() => onInspect(r)}
                   className="rounded-full border px-3 py-1 text-xs"
                 >
-                  Inspect
+                  {t("inspect")}
                 </button>
               </td>
             </tr>

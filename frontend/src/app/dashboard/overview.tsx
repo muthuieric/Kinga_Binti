@@ -7,6 +7,7 @@ import { PageHead } from "@/components/PageHead";
 import { QueryNotice } from "@/components/QueryNotice";
 import { useLatestNarratives, useStats, useValidationReport } from "@/hooks/use-queries";
 import { useCan } from "@/lib/auth";
+import { useT } from "@/lib/i18n";
 import { buildCountyData } from "@/lib/risk-map";
 import {
   BACKEND_LABEL,
@@ -28,30 +29,34 @@ function StatCard({ label, value, sub }: { label: string; value: string | number
 }
 
 function Stats() {
+  const { t } = useT();
   const stats = useStats();
   const mayReadReports = useCan("readReports");
   const report = useValidationReport(mayReadReports);
   const total = stats.data?.total_narratives ?? 0;
   const signal = (label: string) => {
     const count = stats.data?.by_category[label] ?? 0;
-    return { value: count, sub: total ? `${toPercent(count / total)}% of narratives` : "—" };
+    return {
+      value: count,
+      sub: total ? t("pctOfNarratives", { n: toPercent(count / total) }) : "—",
+    };
   };
   const evaluated = report.data?.total_evaluated ?? 0;
 
   return (
     <div className="mb-10 space-y-4">
-      <QueryNotice query={stats} what="statistics" />
-      {mayReadReports && <QueryNotice query={report} what="accuracy figures" />}
+      <QueryNotice query={stats} what={t("what_statistics")} />
+      {mayReadReports && <QueryNotice query={report} what={t("what_accuracy")} />}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.data && (
           <>
             <StatCard
-              label="Narratives stored"
+              label={t("narrativesStored")}
               value={total}
-              sub={`${Object.keys(stats.data.by_sub_county).length} sub-counties`}
+              sub={t("nSubCounties", { n: Object.keys(stats.data.by_sub_county).length })}
             />
-            <StatCard label="FGM signals" {...signal(BACKEND_LABEL.fgm)} />
-            <StatCard label="Child-marriage signals" {...signal(BACKEND_LABEL.child_marriage)} />
+            <StatCard label={t("fgmSignals")} {...signal(BACKEND_LABEL.fgm)} />
+            <StatCard label={t("childMarriageSignals")} {...signal(BACKEND_LABEL.child_marriage)} />
           </>
         )}
         {report.data && (
@@ -59,9 +64,7 @@ function Stats() {
             label="Macro F1"
             value={evaluated ? report.data.macro_f1.toFixed(2) : "—"}
             sub={
-              evaluated
-                ? `target ≥ ${MACRO_F1_TARGET} · ${evaluated} annotated`
-                : "No verified field narratives yet"
+              evaluated ? t("f1Target", { target: MACRO_F1_TARGET, n: evaluated }) : t("noVerified")
             }
           />
         )}
@@ -71,6 +74,7 @@ function Stats() {
 }
 
 function Activity() {
+  const { t } = useT();
   const narratives = useLatestNarratives(5);
   const rows = narratives.data;
   const signals = useStats().data?.signals_by_sub_county;
@@ -86,16 +90,16 @@ function Activity() {
 
   return (
     <div className="space-y-4">
-      <QueryNotice query={narratives} what="narratives" />
+      <QueryNotice query={narratives} what={t("what_narratives")} />
       {rows && (
         <div className="grid gap-6 lg:grid-cols-5">
           <div className="card-soft p-6 lg:col-span-3">
             <PageHead
-              eyebrow="Latest"
-              title="Recent narratives"
+              eyebrow={t("latest")}
+              title={t("recentNarratives")}
               right={
                 <Link href="/explorer" className="text-sm text-primary">
-                  See all →
+                  {t("seeAll")} →
                 </Link>
               }
             />
@@ -107,7 +111,7 @@ function Activity() {
                       {languageCode(n.language)}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate">{n.narrative || "Text unavailable"}</p>
+                      <p className="truncate">{n.narrative || t("textUnavailable")}</p>
                       <p className="text-xs text-muted-foreground">
                         {n.sub_county} · {pseudonym(n.narrative_id)} ·{" "}
                         {n.date_collected.slice(0, 10)}
@@ -118,11 +122,11 @@ function Activity() {
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted-foreground">No narratives recorded yet.</p>
+              <p className="text-sm text-muted-foreground">{t("noNarratives")}</p>
             )}
           </div>
           <div className="card-soft p-6 lg:col-span-2">
-            <PageHead eyebrow="Hotspots" title="Highest signal" />
+            <PageHead eyebrow={t("hotspots")} title={t("highestSignal")} />
             {hotspots.length ? (
               <div className="-mt-4 space-y-4">
                 {hotspots.map((s) => (
@@ -139,15 +143,15 @@ function Activity() {
                 ))}
                 <p className="flex gap-4 pt-1 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1.5">
-                    <i className="h-2 w-2 rounded-full bg-risk-4" /> FGM
+                    <i className="h-2 w-2 rounded-full bg-risk-4" /> {t("cat_fgm")}
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <i className="h-2 w-2 rounded-full bg-risk-2" /> Child marriage
+                    <i className="h-2 w-2 rounded-full bg-risk-2" /> {t("cat_child_marriage")}
                   </span>
                 </p>
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">No signals recorded yet.</p>
+              <p className="text-sm text-muted-foreground">{t("noSignals")}</p>
             )}
           </div>
         </div>

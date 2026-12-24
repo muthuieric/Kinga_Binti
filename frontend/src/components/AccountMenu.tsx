@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
-import { ROLE_LABEL } from "@/shared/auth";
+import { useT } from "@/lib/i18n";
 import { errorMessage } from "@/shared/http";
 import { ChangePassword } from "./ChangePassword";
 
@@ -10,6 +10,7 @@ const item = "whitespace-nowrap text-xs text-muted-foreground underline-offset-2
 
 export function AccountMenu() {
   const { user, logout } = useAuth();
+  const { t } = useT();
   const dialog = useRef<HTMLDialogElement>(null);
   // A new key empties the form each time it opens.
   const [opened, setOpened] = useState(0);
@@ -21,7 +22,7 @@ export function AccountMenu() {
     try {
       await logout();
     } catch (e) {
-      setError(`You are still logged in. ${errorMessage(e, "")}`);
+      setError(`${t("stillLoggedIn")} ${errorMessage(e, "")}`);
     }
   };
 
@@ -29,7 +30,7 @@ export function AccountMenu() {
     <div className="flex items-center gap-3">
       <span className="hidden text-right text-xs leading-tight sm:block">
         <b className="block max-w-40 truncate">{user.full_name}</b>
-        <span className="text-muted-foreground">{ROLE_LABEL[user.role]}</span>
+        <span className="text-muted-foreground">{t(`role_${user.role}`)}</span>
       </span>
       {!user.must_change_password && (
         <button
@@ -39,11 +40,11 @@ export function AccountMenu() {
             dialog.current?.showModal();
           }}
         >
-          Password
+          {t("password")}
         </button>
       )}
       <button className={item} onClick={leave}>
-        Log out
+        {t("logout")}
       </button>
       {error && (
         <span role="alert" className="text-xs text-destructive">
@@ -53,16 +54,16 @@ export function AccountMenu() {
       {!user.must_change_password && (
         <dialog
           ref={dialog}
-          aria-label="Change password"
+          aria-label={t("changePassword")}
           className="m-auto w-full max-w-md rounded-2xl bg-card p-6 text-foreground backdrop:bg-black/50"
         >
           <div className="mb-4 flex items-center justify-between">
-            <p className="font-display text-xl">Change password</p>
+            <p className="font-display text-xl">{t("changePassword")}</p>
             <button
               onClick={() => dialog.current?.close()}
               className="rounded-full border px-3 py-1 text-sm"
             >
-              Close
+              {t("close")}
             </button>
           </div>
           <ChangePassword key={opened} onDone={() => dialog.current?.close()} />

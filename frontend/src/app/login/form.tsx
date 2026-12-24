@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 import { Field, FormError, PasswordField, fieldClass, submitClass } from "@/components/form-fields";
 import { useAuth } from "@/lib/auth";
+import { useT } from "@/lib/i18n";
 import { nextPage, openPage } from "@/lib/pages";
 import { errorMessage } from "@/shared/http";
 
 export function LoginForm() {
   const { user, error: serverError, login } = useAuth();
+  const { t } = useT();
   // Before that, the browser would send the form itself, without these scripts.
   const ready = user !== undefined || !!serverError;
   const [email, setEmail] = useState("");
@@ -27,7 +29,7 @@ export function LoginForm() {
     try {
       await login(email, password);
     } catch (err) {
-      setError(errorMessage(err, "Login failed."));
+      setError(errorMessage(err, t("loginFailed")));
     } finally {
       setBusy(false);
     }
@@ -35,9 +37,9 @@ export function LoginForm() {
 
   return (
     <form method="post" onSubmit={submit} className="space-y-4">
-      <Field label="Email">
+      <Field label={t("email")}>
         <input
-          aria-label="Email"
+          aria-label={t("email")}
           type="email"
           required
           autoComplete="username"
@@ -47,14 +49,14 @@ export function LoginForm() {
         />
       </Field>
       <PasswordField
-        label="Password"
+        label={t("password")}
         value={password}
         onChange={setPassword}
         autoComplete="current-password"
       />
       <FormError>{error}</FormError>
       <button type="submit" disabled={busy || !ready} className={submitClass}>
-        {busy ? "Logging in…" : "Log in"}
+        {busy ? t("loggingIn") : t("login")}
       </button>
     </form>
   );
