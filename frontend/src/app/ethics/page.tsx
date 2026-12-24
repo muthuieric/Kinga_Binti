@@ -4,7 +4,7 @@ import { Ledger } from "./ledger";
 
 export const metadata = pageMetadata(
   "Ethics & consent ledger — Kinga Binti",
-  "SHA-256 fingerprinted consent records with right-to-be-forgotten withdrawal.",
+  "What the signed consent log shows for each narrative, and withdrawal of consent.",
 );
 
 const PRINCIPLES = [
@@ -20,7 +20,7 @@ export default function Ethics() {
       <PageHead
         eyebrow="Ubuntu governance"
         title="Ethics & consent ledger"
-        desc="Umuntu ngumuntu ngabantu — every record belongs to the community that shared it. Kenya DPA 2019 aligned."
+        desc="Umuntu ngumuntu ngabantu — every record belongs to the community that shared it. This page shows what was recorded. It is not proof of legal compliance."
       />
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {PRINCIPLES.map(([t, d]) => (

@@ -1,54 +1,41 @@
-import hashlib
 import logging
+
 from fastapi import APIRouter, HTTPException, status
-from ..database import StorageError, delete_narrative_record, get_consents, log_action
+
+from ..database import (
+    StorageError, check_consent_log, delete_narrative_record, get_consents, log_action,
+)
 from ..security import CurrentUser
 
 logger = logging.getLogger("ethics")
 
-router = APIRouter(prefix="/ethics", tags=["Ethics & Data Sovereignty"])
+router = APIRouter(prefix="/ethics", tags=["Consent"])
 
-def compute_consent_hash(narrative_id: str, consent_timestamp: str, source_org: str) -> str:
-    """Generates an immutable cryptographic SHA-256 fingerprint of the consent record."""
-    raw = f"{narrative_id}:{consent_timestamp}:{source_org}:UBUNTU_COMMUNAL_CONSENT"
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 @router.get("/audit-ledger")
 def get_consent_audit_ledger(user: CurrentUser):
     """
-    Returns an auditable ledger of all consent records.
-    Demonstrates Objective 3 compliance (Ubuntu Data Sovereignty, ACM FAccT 2025).
+    What the consent log says about each narrative of the user's organization. This is not a legal
+    assessment, and nobody has checked independently that a narrator consented.
     """
-    ledger = []
     log_action(user, "consent_ledger_read", "consent")
+    ledger = [
+        {**r, "pseudonymised_token": f"KB-NAR-{r['narrative_id'][:8].upper()}"}
+        for r in get_consents(user)
+    ]
+    return {"total_records": len(ledger), "audit_ledger": ledger}
 
-    for r in get_consents(user):
-        nid = r["narrative_id"]
-        ts = r["occurred_at"]
-        cbo = r["source_org"]
-        fingerprint = compute_consent_hash(nid, ts, cbo)
 
-        ledger.append({
-            "narrative_id": nid,
-            "pseudonymised_token": f"KB-NAR-{nid[:8].upper()}",
-            "consent_given": True,
-            "consent_timestamp": ts,
-            "custodian_cbo": cbo,
-            "source": r["source"],
-            "cryptographic_hash": fingerprint,
-            "framework_compliance": {
-                "ubuntu_communal_trust": "Verified",
-                "kenya_dpa_2019": "Compliant (Sec 32 - Explicit Consent)",
-                "acm_facct_2025": "Collective Data Sovereignty Observed"
-            }
-        })
+@router.get("/ledger-check")
+def check_ledger(user: CurrentUser):
+    """
+    Recalculates the signatures of the whole consent log. See consent_log.check for the statuses,
+    and for what a check cannot show.
+    """
+    log_action(user, "consent_log_checked", "consent")
+    # No numbers: the log is shared by all organizations.
+    return {"status": check_consent_log()["status"]}
 
-    return {
-        "total_audited_records": len(ledger),
-        "sovereignty_custodian": "Tareto Africa Trust",
-        "governance_model": "Ubuntu Communal Consent & Institutional Review Board (IRB)",
-        "audit_ledger": ledger
-    }
 
 @router.post("/withdraw-consent/{narrative_id}")
 def withdraw_consent(narrative_id: str, user: CurrentUser):
@@ -74,6 +61,5 @@ def withdraw_consent(narrative_id: str, user: CurrentUser):
 
     return {
         "status": "revoked",
-        "message": f"Consent revoked. Narrative {narrative_id} successfully purged from repository pursuant to communal data sovereignty rules."
+        "message": f"Consent withdrawn. Narrative {narrative_id} was deleted.",
     }
-

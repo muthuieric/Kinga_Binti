@@ -15,7 +15,7 @@ export const sw: Record<Key, string> = {
   offline: "Nje ya mtandao",
   tagline: "Ufuatiliaji wa Simulizi za Jamii",
   footer:
-    "Kaunti za Narok na Kajiado · Ridhaa kwanza · Inafuata DPA ya Kenya 2019 · Msaada wa utafiti — lazima ikaguliwe na binadamu",
+    "Kaunti za Narok na Kajiado · Ridhaa kwanza · Msaada wa utafiti — lazima ikaguliwe na binadamu",
   maaNotice:
     "Maneno ya Kimaa ni rasimu ambayo bado haijakaguliwa na mzungumzaji wa Kimaa. Mengine yote yako kwa Kiswahili.",
 
@@ -157,8 +157,11 @@ export const sw: Record<Key, string> = {
   origin_generated_sample: "Sampuli iliyotengenezwa",
   origin_automated_test: "Jaribio la kiotomatiki",
   consent: "Ridhaa",
-  consentAudited: "Imetolewa na kurekodiwa",
-  consentNotGiven: "Haikutolewa",
+  consent_granted: "Ilirekodiwa wakati wa kutuma",
+  consent_legacy_import: "Imetajwa kwenye faili za zamani, haijathibitishwa",
+  consent_synthetic: "Haihusiki (data ya mfano au ya majaribio)",
+  consent_withdrawn: "Imeondolewa",
+  consent_no_record: "Hakuna rekodi ya ridhaa",
   detectedMarkers: "Alama zilizotambuliwa",
   contextNotes: "Maelezo ya muktadha wa utamaduni",
   withdraw: "Ondoa ridhaa",

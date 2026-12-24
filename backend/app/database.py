@@ -19,6 +19,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool, PoolTimeout
 
+from . import consent_log
 from .config import settings
 
 logger = logging.getLogger("db_service")
@@ -174,6 +175,23 @@ _VISIBLE = """
 """
 
 
+# What the consent log says about a narrative. Needs `n`, and the events `g` and `w` joined below.
+_CONSENT_STATUS = """
+    CASE WHEN w.id IS NOT NULL THEN 'withdrawn'
+         WHEN g.id IS NULL THEN 'no_record'
+         WHEN n.is_synthetic THEN 'synthetic'  -- there is no narrator who could consent
+         WHEN g.source = 'legacy_import' THEN 'legacy_import'  -- as stated in the old files
+         ELSE 'granted' END
+"""
+
+
+def _consent_events(narrative_id: str) -> str:
+    return f"""
+        LEFT JOIN consent_events g ON g.narrative_id = {narrative_id} AND g.event = 'granted'
+        LEFT JOIN consent_events w ON w.narrative_id = {narrative_id} AND w.event = 'withdrawn'
+    """
+
+
 def insert_narrative(
     conn: psycopg.Connection,
     narrative_id: str,
@@ -194,7 +212,6 @@ def insert_narrative(
         **doc,
         "id": narrative_id,
         "origin": origin,
-        "source": source,
         "is_legacy": is_legacy,
         "org_id": org_id,
         "created_by": created_by,
@@ -222,12 +239,9 @@ def insert_narrative(
         """,
         row,
     )
-    conn.execute(
-        """
-        INSERT INTO consent_events (narrative_id, event, occurred_at, source)
-        VALUES (%(id)s, 'granted', COALESCE(%(collected_at)s, now()), %(source)s)
-        """,
-        row,
+    consent_log.add_event(
+        conn, narrative_id, consent_log.GRANTED, source=source, org_id=org_id,
+        occurred_at=collected_at,
     )
 
 
@@ -325,9 +339,8 @@ def delete_narrative_record(narrative_id: str, user: User) -> bool:
             (narrative_id, user.org_id, user.role, user.id),
         ).rowcount:
             return False
-        conn.execute(
-            "INSERT INTO consent_events (narrative_id, event, source) VALUES (%s, 'withdrawn', 'api')",
-            (narrative_id,),
+        consent_log.add_event(
+            conn, narrative_id, consent_log.WITHDRAWN, source="api", org_id=user.org_id
         )
         audit(conn, "consent_withdrawn", user, "narrative", narrative_id)
     return True
@@ -375,8 +388,10 @@ def get_records(
             SELECT n.id::text AS narrative_id, n.age_band, n.gender, n.sub_county, n.source_org,
                    n.origin, n.is_synthetic, n.collected_at, c.body AS narrative, c.language,
                    c.label, c.prediction_label, c.prediction_score,
-                   c.stance AS discourse_stance, c.analysis
+                   c.stance AS discourse_stance, c.analysis,
+                   """ + _CONSENT_STATUS + """ AS consent_status
             FROM narratives n JOIN narrative_contents c ON c.narrative_id = n.id
+            """ + _consent_events("n.id") + """
             WHERE n.origin = ANY(%(origins)s) AND """ + _VISIBLE + filters + """
             ORDER BY n.collected_at DESC, n.id
             LIMIT %(limit)s OFFSET %(offset)s
@@ -386,7 +401,7 @@ def get_records(
     for r in rows:
         analysis = r.pop("analysis")
         r["date_collected"] = r.pop("collected_at").isoformat()
-        r["consent_given"] = True  # withdrawing consent deletes the row
+        r["consent_given"] = r["consent_status"] in ("granted", "legacy_import")
         r["detected_markers"] = analysis.get("detected_markers", [])
         r["cultural_context_notes"] = analysis.get("cultural_context_notes", "")
     return rows
@@ -408,21 +423,35 @@ def get_narrative_text(narrative_id: str, user: User) -> Optional[Dict[str, Any]
 
 
 def get_consents(user: User) -> List[Dict[str, Any]]:
-    """The consent behind every narrative of the user's organization, newest first."""
+    """
+    The consent log for every narrative of the user's organization, newest first. Withdrawn
+    narratives are deleted, so only their ID and times are left. Events from before 0005 have no
+    organization of their own and are found through their narrative.
+    """
     with transaction() as conn:
         rows = conn.execute(
             """
-            SELECT n.id::text AS narrative_id, n.source_org, e.occurred_at, e.source
-            FROM narratives n
-            JOIN consent_events e ON e.narrative_id = n.id AND e.event = 'granted'
-            WHERE n.org_id = %s
-            ORDER BY e.occurred_at DESC, n.id
+            SELECT i.id::text AS narrative_id, """ + _CONSENT_STATUS + """ AS status,
+                   g.occurred_at AS consent_timestamp, w.occurred_at AS withdrawn_at,
+                   n.source_org AS custodian_cbo, COALESCE(w.source, g.source) AS source,
+                   CASE WHEN w.id IS NULL THEN g.signature ELSE w.signature END AS signature
+            FROM (SELECT id FROM narratives WHERE org_id = %(org_id)s
+                  UNION SELECT narrative_id FROM consent_events WHERE org_id = %(org_id)s) i
+            LEFT JOIN narratives n ON n.id = i.id
+            """ + _consent_events("i.id") + """
+            ORDER BY COALESCE(w.occurred_at, g.occurred_at) DESC NULLS LAST, i.id
             """,
-            (user.org_id,),
+            {"org_id": user.org_id},
         ).fetchall()
     for r in rows:
-        r["occurred_at"] = r["occurred_at"].isoformat()
+        for name in ("consent_timestamp", "withdrawn_at"):
+            r[name] = r[name].isoformat() if r[name] else None
     return rows
+
+
+def check_consent_log() -> Dict[str, Any]:
+    with transaction() as conn:
+        return consent_log.check(conn)
 
 
 def get_lexicon_terms() -> List[Dict[str, Any]]:

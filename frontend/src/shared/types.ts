@@ -40,6 +40,16 @@ export interface SubmitResponse {
   analysis: BackendAnalysis;
 }
 
+/**
+ * What the consent log says about a narrative:
+ * - granted: recorded when the narrative was submitted
+ * - legacy_import: stated in the files used before PostgreSQL, not verified
+ * - synthetic: generated or test data, without a narrator
+ * - withdrawn: the narrative was deleted
+ * - no_record: the log has no event for it
+ */
+export type ConsentStatus = "granted" | "legacy_import" | "synthetic" | "withdrawn" | "no_record";
+
 export interface NarrativeRecord {
   narrative_id: string;
   narrative: string;
@@ -50,6 +60,7 @@ export interface NarrativeRecord {
   gender: string;
   source_org: string;
   consent_given: boolean;
+  consent_status: ConsentStatus;
   date_collected: string;
   prediction_label: string;
   prediction_score: number;
@@ -86,7 +97,7 @@ export interface StatsResponse {
   by_sub_county: Record<string, number>;
   signals_by_sub_county: Record<string, SubCountySignals>;
   by_stance: Record<string, number>;
-  consent_compliance_rate: number;
+  by_consent: Partial<Record<ConsentStatus, number>>;
 }
 
 export interface ValidationReport {
@@ -107,11 +118,18 @@ export interface ValidationReport {
 export interface ConsentLedgerEntry {
   narrative_id: string;
   pseudonymised_token: string;
-  consent_given: boolean;
-  consent_timestamp: string;
-  custodian_cbo: string;
-  cryptographic_hash: string;
+  status: ConsentStatus;
+  consent_timestamp: string | null;
+  withdrawn_at: string | null;
+  /** Empty for withdrawn narratives, because their details are deleted. */
+  custodian_cbo: string | null;
+  source: string | null;
+  /** Made when the event was recorded. Empty for events from before signing was added. */
+  signature: string | null;
 }
+
+/** See backend/app/consent_log.py. */
+export type LedgerCheck = "intact" | "altered" | "other_key" | "unsigned";
 
 export type Role = "field_worker" | "reviewer" | "coordinator" | "admin";
 

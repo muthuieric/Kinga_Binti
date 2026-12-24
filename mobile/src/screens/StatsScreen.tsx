@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
-import { toPercent } from '@shared/domain';
 import { api } from '../api/client';
 import { Card, LoaderHeader, refreshControl, ui } from '../components/ui';
 import { useFocusLoader } from '../hooks/useFocusLoader';
@@ -36,7 +35,7 @@ export default function StatsScreen() {
         <>
           <View style={styles.heroRow}>
             <Metric label="Total narratives" value={stats.total_narratives} color={colors.ink} />
-            <Metric label="Consent compliance" value={`${toPercent(stats.consent_compliance_rate)}%`} color={colors.primary} />
+            <Metric label="Consent recorded at submission" value={stats.by_consent.granted ?? 0} color={colors.primary} />
           </View>
           <Section title="By language" data={stats.by_language} />
           <Section title="By category" data={stats.by_category} />

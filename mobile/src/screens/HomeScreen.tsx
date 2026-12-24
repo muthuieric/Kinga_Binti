@@ -120,7 +120,7 @@ export default function HomeScreen({ navigation }: BottomTabScreenProps<TabParam
         ))}
       </Card>
 
-      <Text style={styles.footer}>Narok & Kajiado Counties · Consent-first · Kenya DPA 2019 aligned</Text>
+      <Text style={styles.footer}>Narok & Kajiado Counties · Consent-first</Text>
     </ScrollView>
   );
 }

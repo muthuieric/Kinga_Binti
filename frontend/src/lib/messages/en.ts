@@ -13,8 +13,7 @@ export const en = {
   online: "Online",
   offline: "Offline",
   tagline: "Community Narrative Monitor",
-  footer:
-    "Narok & Kajiado Counties · Consent-first · Kenya DPA 2019 aligned · Research aid — human review required",
+  footer: "Narok & Kajiado Counties · Consent-first · Research aid — human review required",
   maaNotice:
     "The Maa texts are drafts that no Maa speaker has checked yet. Everything else is shown in Kiswahili.",
 
@@ -73,7 +72,7 @@ export const en = {
   captureEyebrow: "Step 1 · Capture",
   captureTitle: "Record a community narrative",
   captureDesc:
-    "Type or record a community narrative in English, Swahili or Maa. The backend classifies it and stores it with consent audit.",
+    "Type or record a community narrative in English, Swahili or Maa. The backend classifies it and stores it with a record of the consent.",
   narrativeLanguage: "Narrative language",
   narrative: "Narrative",
   narrativePlaceholder: "Type or record the narrative here…",
@@ -111,7 +110,7 @@ export const en = {
   confidence: "confidence",
   scoreBreakdown: "Confidence score breakdown",
   consentNotes: "Qualitative consent notes (XAI)",
-  consentRecorded: "Consent recorded and audited on the backend; narrative pseudonymised as {id}.",
+  consentRecorded: "Consent recorded on the server; narrative pseudonymised as {id}.",
   markersFound: "Detected cultural & dialect markers (trilingual)",
   noMarkers: "No dialect markers detected.",
 
@@ -161,8 +160,11 @@ export const en = {
   origin_generated_sample: "Generated sample",
   origin_automated_test: "Automated test",
   consent: "Consent",
-  consentAudited: "Given & audited",
-  consentNotGiven: "Not given",
+  consent_granted: "Recorded at submission",
+  consent_legacy_import: "Stated in the old files, not verified",
+  consent_synthetic: "Not applicable (generated or test data)",
+  consent_withdrawn: "Withdrawn",
+  consent_no_record: "No consent on record",
   detectedMarkers: "Detected markers",
   contextNotes: "Cultural context notes",
   withdraw: "Withdraw consent",

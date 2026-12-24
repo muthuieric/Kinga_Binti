@@ -144,6 +144,6 @@ def test_synthetic_and_unverified_records_are_filtered(owner):
     assert total("/stats", "total_narratives") == [2, 7]
     assert total("/narratives/validation-report", "total_evaluated") == [1, 6]
     # Consent can be withdrawn for anything stored, so the ledger lists everything.
-    assert client.get("/api/ethics/audit-ledger").json()["total_audited_records"] == 7
+    assert client.get("/api/ethics/audit-ledger").json()["total_records"] == 7
     origins = {r["origin"]: r["is_synthetic"] for r in client.get("/api/narratives?include_synthetic=true").json()}
     assert origins == {"field": False, "unverified": False, "generated_sample": True}

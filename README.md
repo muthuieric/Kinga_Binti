@@ -2,7 +2,7 @@
 
 A trilingual tool for capturing and analysing community narratives to surface early warning signals of harmful traditional practices — specifically **female genital mutilation (FGM)** (*ukeketaji* / *emuratare*) and **child marriage** (*ndoa za mapema* / *esiankiki*) — across **Narok and Kajiado Counties, Kenya**.
 
-Narratives can be entered in **English**, **Swahili (Kiswahili)** or **Maa**, are classified on the fly by a trilingual NLP engine, and are stored with a verifiable consent trail.
+Narratives can be entered in **English**, **Swahili (Kiswahili)** or **Maa**, are classified on the fly by a trilingual NLP engine, and are stored with a signed log of consent events.
 
 ---
 
@@ -37,7 +37,7 @@ Narratives can be entered in **English**, **Swahili (Kiswahili)** or **Maa**, ar
 - **Oral narrative capture** — In-browser recording with playback. Transcribed on your own server, never by the browser's speech recognition, which would send voices to a third party. Recordings are not kept.
 - **Explainable AI (XAI) token highlighter** — Token-level visual breakdown of dialect terms, semantic weights, and translations on the narrative.
 - **Field validation** — Automated comparison of NLP predictions against community annotations, with Cohen's Kappa and Macro F1.
-- **Narrative explorer & audit archive** — Searchable repository with sub-county filters and verifiable consent records.
+- **Narrative explorer & audit archive** — Searchable repository with sub-county filters and a signed consent log.
 - **Consent withdrawal** — Consent can be withdrawn from a narrative's record, which deletes the narrative.
 - **Logins and roles** — Everyone logs in, and sees only what their role and organization allow.
 
@@ -108,7 +108,7 @@ The web app's texts are in `frontend/src/lib/messages/`: `en.ts`, `sw.ts` and `m
 - **Storage:** PostgreSQL 16 only. There is no fallback: if it cannot be reached the API does not start, and requests answer `503`.
   - `narratives` — age band, gender, sub-county, organisation, date, and where the record came from (`origin`).
   - `narrative_contents` — the text and its analysis. PostgreSQL refuses one without the other.
-  - `consent_events` — when consent was given or withdrawn. Rows are only ever added, and stay after a narrative is deleted.
+  - `consent_events` — when consent was given or withdrawn. Rows are only ever added, are signed, and stay after a narrative is deleted.
   - `organizations`, `users`, `refresh_tokens` — accounts. Passwords are stored as Argon2id hashes and refresh tokens as SHA-256 hashes.
   - `jobs` — translations and transcriptions that are waiting or running, and results of the last hour. See [Background jobs](#background-jobs).
   - `lexicon_terms` — terms that admins added to the built-in lexicon.
@@ -189,8 +189,9 @@ The web app's texts are in `frontend/src/lib/messages/`: `en.ts`, `sw.ts` and `m
 | `GET` | `/api/narratives/lexicon-evaluation` | Scores the current keyword lexicon against human labels of field narratives, overall and in `groups` (2–10) to show the variation. No model is trained, so this is not cross-validation |
 | `GET` | `/api/narratives/geographic-heatmap` | Aggregated per-sub-county risk and practice prevalence |
 | `GET` | `/api/export` (alias: `/export`) | Data export as `format=csv` or `format=json` |
-| `GET` | `/api/stats` | Aggregated corpus statistics (languages, categories, sub-counties, signals per sub-county, consent compliance) |
+| `GET` | `/api/stats` | Aggregated corpus statistics (languages, categories, sub-counties, signals per sub-county, consent status) |
 | `GET` | `/api/ethics/audit-ledger` | Read-only ledger of consent records (coordinators and admins) |
+| `GET` | `/api/ethics/ledger-check` | Checks the signatures of the consent log (coordinators and admins) |
 | `POST` | `/api/ethics/withdraw-consent/{narrative_id}` | Withdraw consent and delete the associated narrative. Coordinators and admins for their organization, field workers for their own narratives (`404` if the ID is unknown, `503` if it could not be deleted) |
 | `GET` | `/api/lexicon` | Cultural and dialect lexicon used by the classifier |
 | `POST` | `/api/lexicon/term` | Add a term (admins). Stored in PostgreSQL and used for every later analysis, in all organizations |
@@ -274,7 +275,8 @@ template and generate a strong password:
 
 ```bash
 cp .env.example .env
-# then set POSTGRES_PASSWORD, POSTGRES_APP_PASSWORD and JWT_SECRET_KEY in .env, each generated with:
+# then set POSTGRES_PASSWORD, POSTGRES_APP_PASSWORD, JWT_SECRET_KEY and CONSENT_SIGNING_KEY in .env,
+# each generated with:
 python3 -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
@@ -506,8 +508,12 @@ weights cached locally), opt in explicitly:
 
 - **Consent is mandatory.** No narrative is stored or analysed without `consent_given: true`.
 - **Pseudonymisation.** Narrative text is separated from metadata; records receive a pseudonymised token (`KB-NAR-XXXXXXXX`).
-- **Consent audit ledger.** Coordinators and admins can see every consent record of their organization, with its SHA-256 fingerprint, at `/ethics`.
-- **Right to be forgotten.** Consent can be withdrawn via `/api/ethics/withdraw-consent/{narrative_id}`, which deletes the narrative, its details and its text together, and keeps only a random ID and the times consent was given and withdrawn. Database backups still contain the narrative until they are deleted; see [Backups](#11-backups-and-moving-from-the-old-files).
+- **Consent ledger.** At `/ethics`, coordinators and admins see what the consent log says about each narrative of their organization: recorded at submission, stated in the old files, withdrawn, or nothing. It does not claim legal compliance, or that anyone checked the consent independently.
+- **Signed consent log.** Each event is signed when it is written (HMAC-SHA256 with `CONSENT_SIGNING_KEY`), and each signature includes the one before it. **Check the log** on that page, or `python -m scripts.check_consent_log` in `backend/`, shows whether an event was changed, added or removed.
+  - Keep a copy of the key apart from the database backups, and never change it: events signed with another key can no longer be checked. Whoever has both the key and the database can rewrite the log.
+  - A check cannot see that the *newest* events are missing. Note the last signature that the script prints somewhere outside the server, and compare it later.
+  - Events from before migration `0005` stay unsigned. The first signature covers them, so later changes to them are noticed, but earlier ones are not.
+- **Right to be forgotten.** Consent can be withdrawn via `/api/ethics/withdraw-consent/{narrative_id}`, which deletes the narrative, its details and its text together, and keeps only a random ID and the organization and the times consent was given and withdrawn. Database backups still contain the narrative until they are deleted; see [Backups](#11-backups-and-moving-from-the-old-files).
 - **Logins.** Access tokens last 15 minutes and refresh tokens 14 days. The web keeps them in HttpOnly cookies, the phone app in the system's secure storage. Logging out, deactivating a user or changing a role takes effect at once.
 - **Network binding.** On a server only Caddy has open ports, and all traffic uses HTTPS. `docker-compose.dev.yml` opens PostgreSQL, the API and the web app over plain HTTP on `127.0.0.1` only; do not use it on a server.
 - **Secrets.** `.env` is gitignored. Rotate any credential that was previously committed.

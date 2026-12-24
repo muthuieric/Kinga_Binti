@@ -107,7 +107,7 @@ def test_stats_and_export():
     assert stats_res.status_code == 200
     stats = stats_res.json()
     assert stats["total_narratives"] >= 3
-    assert stats["consent_compliance_rate"] == 1.0
+    assert stats["by_consent"] == {"synthetic": stats["total_narratives"]}
 
     # JSON Export
     export_json = client.get("/api/export?format=json&include_synthetic=true")
@@ -219,28 +219,6 @@ def test_lexicon_evaluation():
     for key in ("accuracy", "macro_f1", "cohens_kappa"):
         assert data[key] == report[key]
     assert client.get("/api/narratives/kfold-benchmark").status_code in (403, 404)
-
-def test_ethics_audit_ledger_and_revocation():
-    """Objective 3: Test Ubuntu SHA-256 consent fingerprint audit ledger and right-to-be-forgotten."""
-    seed_corpus()
-    ledger_res = client.get("/api/ethics/audit-ledger")
-    assert ledger_res.status_code == 200
-    ledger_data = ledger_res.json()
-    assert ledger_data["total_audited_records"] > 0
-    first_record = ledger_data["audit_ledger"][0]
-    assert "cryptographic_hash" in first_record
-    assert len(first_record["cryptographic_hash"]) == 64  # SHA-256 hex length
-    assert "ubuntu_communal_trust" in first_record["framework_compliance"]
-
-    # Test consent revocation
-    nid = first_record["narrative_id"]
-    revoke_res = client.post(f"/api/ethics/withdraw-consent/{nid}")
-    assert revoke_res.status_code == 200
-    assert revoke_res.json()["status"] == "revoked"
-
-    remaining = client.get("/api/ethics/audit-ledger").json()["audit_ledger"]
-    assert len(remaining) == ledger_data["total_audited_records"] - 1
-    assert nid not in [r["narrative_id"] for r in remaining]
 
 def test_trilingual_lexicon_api():
     """Test lexicon retrieval and field dialect term registration."""

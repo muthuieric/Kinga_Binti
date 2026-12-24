@@ -64,6 +64,9 @@ class Settings(BaseModel):
     POSTGRES_APP_USER: str = _env_str("POSTGRES_APP_USER", "kingabinti_app")
     POSTGRES_APP_PASSWORD: str = _env_str("POSTGRES_APP_PASSWORD", "")
 
+    # Signs consent events when they are written (see consent_log.py).
+    CONSENT_SIGNING_KEY: str = _env_str("CONSENT_SIGNING_KEY", "")
+
     # Logins. The API does not start without a real secret (see security.check_settings).
     JWT_SECRET_KEY: str = _env_str("JWT_SECRET_KEY", "")
     ACCESS_TOKEN_MINUTES: int = _env_int("ACCESS_TOKEN_MINUTES", 15)

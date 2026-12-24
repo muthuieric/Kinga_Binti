@@ -13,13 +13,15 @@ from pathlib import Path
 
 import psycopg
 
+from app import consent_log
 from app.config import settings
 
 
 def export(conn: psycopg.Connection, path: Path) -> int:
     rows = conn.execute(
-        "SELECT narrative_id::text, occurred_at::text, source FROM consent_events"
-        " WHERE event = 'withdrawn' ORDER BY id"
+        # Through JSON, because databases before migration 0005 have no org_id here.
+        "SELECT narrative_id::text, occurred_at::text, source, to_jsonb(e) ->> 'org_id'"
+        " FROM consent_events e WHERE event = 'withdrawn' ORDER BY id"
     ).fetchall()
     path.write_text(json.dumps(rows, indent=2))
     return len(rows)
@@ -28,12 +30,20 @@ def export(conn: psycopg.Connection, path: Path) -> int:
 def apply(conn: psycopg.Connection, path: Path) -> int:
     """Deletes the listed narratives in one transaction. Returns how many were still stored."""
     deleted = 0
-    for narrative_id, occurred_at, source in json.loads(path.read_text()):
+    for narrative_id, occurred_at, source, *org in json.loads(path.read_text()):  # older files: no org
         deleted += conn.execute("DELETE FROM narratives WHERE id = %s", (narrative_id,)).rowcount
-        conn.execute(
-            "INSERT INTO consent_events (narrative_id, event, occurred_at, source)"
-            " VALUES (%s, 'withdrawn', %s, %s) ON CONFLICT DO NOTHING",
-            (narrative_id, occurred_at, source),
+        if conn.execute(
+            "SELECT 1 FROM consent_events WHERE narrative_id = %s AND event = 'withdrawn'",
+            (narrative_id,),
+        ).fetchone():
+            continue
+        # The restored database may be older than the organization.
+        known = conn.execute(
+            "SELECT id::text FROM organizations WHERE id = %s", (org[0] if org else None,)
+        ).fetchone()
+        consent_log.add_event(
+            conn, narrative_id, consent_log.WITHDRAWN, source=source, occurred_at=occurred_at,
+            org_id=known[0] if known else None,
         )
     return deleted
 

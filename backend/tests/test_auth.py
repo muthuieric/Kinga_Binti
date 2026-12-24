@@ -363,7 +363,7 @@ def test_users_only_reach_their_own_organization(make_user, other_org):
     assert stranger.get("/api/narratives/validation-report").json()["total_evaluated"] == 0
     points = stranger.get("/api/narratives/geographic-heatmap").json()["data_points"]
     assert sum(p["narrative_count"] for p in points) == 0
-    assert stranger.get("/api/ethics/audit-ledger").json()["total_audited_records"] == 0
+    assert stranger.get("/api/ethics/audit-ledger").json()["total_records"] == 0
     # The answer does not reveal that the record exists.
     assert stranger.post(f"/api/ethics/withdraw-consent/{nid}").status_code == 404
     assert seen(boss) == (1, 1)

@@ -63,6 +63,7 @@ ACCESS = {
     ("GET", "/api/export"): COORDINATORS,
     ("GET", "/export"): COORDINATORS,
     ("GET", "/api/ethics/audit-ledger"): COORDINATORS,
+    ("GET", "/api/ethics/ledger-check"): COORDINATORS,
     # Field workers: only for narratives they recorded (see database.py).
     ("POST", "/api/ethics/withdraw-consent/{narrative_id}"): {FIELD_WORKER, COORDINATOR, ADMIN},
     ("GET", "/api/lexicon"): EVERYONE,
@@ -89,6 +90,14 @@ def check_settings() -> None:
             f"JWT_SECRET_KEY must be set to at least {MIN_SECRET_LENGTH} random characters"
             " (see .env.example)."
         )
+    signing_key = settings.CONSENT_SIGNING_KEY
+    if len(signing_key) < MIN_SECRET_LENGTH or signing_key.startswith("change-me"):
+        raise RuntimeError(
+            f"CONSENT_SIGNING_KEY must be set to at least {MIN_SECRET_LENGTH} random characters"
+            " (see .env.example)."
+        )
+    if signing_key == secret:
+        raise RuntimeError("CONSENT_SIGNING_KEY and JWT_SECRET_KEY must be different.")
     if any("*" in origin for origin in settings.CORS_ORIGINS):
         raise RuntimeError("CORS_ORIGINS must list exact addresses, not '*'.")
     if settings.IS_PRODUCTION and not settings.COOKIE_SECURE:

@@ -80,7 +80,7 @@ export function RecordDialog({
     [t("groundTruth"), optionLabel(t, r.label)],
     [t("prediction"), `${optionLabel(t, r.prediction_label)} (${toPercent(r.prediction_score)}%)`],
     [t("stance"), r.discourse_stance],
-    [t("consent"), r.consent_given ? t("consentAudited") : t("consentNotGiven")],
+    [t("consent"), t(`consent_${r.consent_status}`)],
   ];
   return (
     // Radix keeps the focus inside, and closes on Escape or a click outside.

@@ -91,6 +91,7 @@ class NarrativeRecord(BaseModel):
     sub_county: str
     source_org: str
     consent_given: bool
+    consent_status: str
     date_collected: str
     narrative: str
     language: str
@@ -116,7 +117,7 @@ class StatsResponse(BaseModel):
     by_sub_county: Dict[str, int]
     by_stance: Dict[str, int]
     signals_by_sub_county: Dict[str, SubCountySignals]
-    consent_compliance_rate: float
+    by_consent: Dict[str, int]  # by status in the consent log, e.g. "granted" or "legacy_import"
 
 class BatchImportRequest(BaseModel):
     source_org: SourceOrg = Field(default="Tareto Africa Trust", description="Partner CBO name")

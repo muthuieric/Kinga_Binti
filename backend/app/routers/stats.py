@@ -31,14 +31,13 @@ def get_statistics(user: CurrentUser, include_synthetic: bool = False):
             by_sub_county={},
             by_stance={},
             signals_by_sub_county={},
-            consent_compliance_rate=1.0
+            by_consent={},
         )
 
     languages = Counter([r.get("language") or "Unknown" for r in records])
     categories = Counter([r.get("prediction_label") or "Unclassified" for r in records])
     sub_counties = Counter([r.get("sub_county") or "Unknown" for r in records])
     stances = Counter([r.get("discourse_stance") or "Unknown" for r in records])
-    consent_count = sum(1 for r in records if r.get("consent_given"))
 
     return StatsResponse(
         total_narratives=total,
@@ -47,6 +46,6 @@ def get_statistics(user: CurrentUser, include_synthetic: bool = False):
         by_sub_county=dict(sub_counties),
         by_stance=dict(stances),
         signals_by_sub_county={place: _signals(records, place) for place in sub_counties},
-        consent_compliance_rate=round(consent_count / total, 4) if total > 0 else 1.0
+        by_consent=dict(Counter(r["consent_status"] for r in records)),
     )
 

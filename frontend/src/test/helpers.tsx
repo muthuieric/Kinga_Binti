@@ -23,6 +23,7 @@ export const narrative = (over: Partial<NarrativeRecord> = {}): NarrativeRecord 
   gender: "Female",
   source_org: "Tareto Africa Trust",
   consent_given: true,
+  consent_status: "granted" as const,
   date_collected: "2026-10-24T10:00:00",
   prediction_label: "FGM",
   prediction_score: 0.84,

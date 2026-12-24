@@ -50,6 +50,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-narratives_meta}
       POSTGRES_APP_USER: ${POSTGRES_APP_USER:-kingabinti_app}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?}
+      CONSENT_SIGNING_KEY: ${CONSENT_SIGNING_KEY:?CONSENT_SIGNING_KEY is not set - see .env.example}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is not set - see .env.example}
       APP_ENV: ${APP_ENV:-production}
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-}

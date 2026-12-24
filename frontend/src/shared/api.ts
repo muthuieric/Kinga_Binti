@@ -1,6 +1,7 @@
 import { HttpError, NetworkError, type RequestFn } from "./http";
 import type {
   ConsentLedgerEntry,
+  LedgerCheck,
   HealthResponse,
   Job,
   NarrativeFilters,
@@ -116,6 +117,7 @@ export function createApi(request: RequestFn) {
       // Backend returns { audit_ledger: [...] }; accept a bare array too for safety.
       return Array.isArray(payload) ? payload : (payload.audit_ledger ?? []);
     },
+    checkLedger: () => request<{ status: LedgerCheck }>("/api/ethics/ledger-check"),
     withdrawConsent: (id: string) =>
       request<{ status: string }>(`/api/ethics/withdraw-consent/${id}`, post()),
     translate: (text: string, target_language = "maa", source_language = "english") =>

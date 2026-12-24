@@ -34,7 +34,7 @@ The schema is defined in `backend/app/migrations/versions/`:
 
 - `narratives`: one row per narrative with age band, gender, sub-county, organisation, collection date and `origin` (`field`, `unverified`, `generated_sample`, `automated_test`).
 - `narrative_contents`: the text, label, prediction, stance and analysis. Deleted together with its `narratives` row; neither can exist alone.
-- `consent_events`: `granted` and `withdrawn` events by narrative ID. Rows can only be added, and a withdrawn ID can never be stored again.
+- `consent_events`: `granted` and `withdrawn` events by narrative ID, signed when they are written. Rows can only be added, and a withdrawn ID can never be stored again.
 - `organizations`, `users`, `refresh_tokens`: accounts and sessions. Every narrative belongs to an organization, and field workers see only their own.
 - `audit_logs`: logins, reads, exports, withdrawals and user changes, without narrative text. Rows can only be added.
 
@@ -95,7 +95,7 @@ All of these need a login, except the health check. The README lists what each r
 - [x] **Phase 5: Academic Rigor, GIS Spatial Analytics & Ubuntu Governance**
   - Built interactive GIS Spatial Risk & Discourse Prevalence Map (`/map`) across all 11 sub-counties of Narok and Kajiado.
   - Implemented an evaluation of the keyword lexicon against human labels (`/api/narratives/lexicon-evaluation`) tracking the thesis target ($F_1 \ge 0.75$). It is not cross-validation: no model is trained.
-  - Developed Ubuntu Communal Consent & SHA-256 Cryptographic Audit Ledger (`/ethics`) with Kenya DPA 2019 compliance and Right-to-be-Forgotten consent revocation.
+  - Developed a consent ledger (`/ethics`) based on an append-only, signed event log, with Right-to-be-Forgotten consent withdrawal. Compliance with the Kenya DPA 2019 has not been assessed.
   - Implemented Oral Audio Interview Recording and transcription capture for field workers.
   - Integrated Interactive Explainable AI (XAI) Token Highlighter with dialect origin, weight, and qualitative translation tooltips.
   - Developed synthetic field narrative generator (`POST /api/narratives/seed-corpus`) supporting the 800+ benchmark narrative corpus.

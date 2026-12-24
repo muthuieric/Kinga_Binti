@@ -28,7 +28,7 @@ export PYTHONPATH="${ROOT_DIR}:${ROOT_DIR}/backend"
 cd "${ROOT_DIR}"
 
 # Passwords must be real before PostgreSQL starts, because it keeps the first one it is given.
-for name in POSTGRES_PASSWORD POSTGRES_APP_PASSWORD JWT_SECRET_KEY; do
+for name in POSTGRES_PASSWORD POSTGRES_APP_PASSWORD JWT_SECRET_KEY CONSENT_SIGNING_KEY; do
   if ! grep -qE "^${name}=.+" .env 2>/dev/null || grep -qE "^${name}=['\"]?change-me" .env; then
     echo "ERROR: set a generated ${name} in .env first (see .env.example)." >&2
     exit 1

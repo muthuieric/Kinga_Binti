@@ -25,6 +25,7 @@ from app.setup_database import connect_as_owner, setup_database  # noqa: E402
 TEST_DATABASE = os.environ.get("TEST_DATABASE", "kingabinti_test")
 settings.IS_PRODUCTION = False  # lets tests generate samples; test_auth.py covers production
 settings.JWT_SECRET_KEY = "only-for-tests-" * 3
+settings.CONSENT_SIGNING_KEY = "consent-tests-only-" * 3
 PASSWORD = "correct horse battery"
 _PASSWORD_HASH = security.hash_password(PASSWORD)
 

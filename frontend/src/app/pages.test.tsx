@@ -62,24 +62,32 @@ it("explorer shows why loading failed", async () => {
 const ledgerRow = {
   narrative_id: "n1",
   pseudonymised_token: "KB-NAR-N1",
-  cryptographic_hash: "ff",
+  status: "legacy_import",
+  consent_timestamp: "2026-10-08T12:30:00+00:00",
+  withdrawn_at: null,
+  custodian_cbo: "Tareto Africa Trust",
+  source: "legacy_import",
+  signature: null,
 };
+const withdrawnRow = { ...ledgerRow, status: "withdrawn", custodian_cbo: null };
 
 it("ledger shows a record as purged only after the server confirms", async () => {
   let confirm!: (r: Response) => void;
+  let stored: object = ledgerRow;
   vi.stubGlobal("fetch", (url: string) =>
     url.includes("withdraw-consent/n1")
       ? new Promise<Response>((resolve) => (confirm = resolve))
-      : Promise.resolve(jsonResponse([ledgerRow])),
+      : Promise.resolve(jsonResponse([stored])),
   );
   renderWithQuery(<Ledger />);
   fireEvent.click(await screen.findByRole("button", { name: "Withdraw consent" }));
   expect(await screen.findByRole("button", { name: "Withdrawing…" })).toBeDisabled();
   expect(screen.queryByText(/record purged/)).not.toBeInTheDocument();
 
+  stored = withdrawnRow;
   confirm(jsonResponse({ status: "revoked" }));
   expect(await screen.findByText(/record purged/)).toBeInTheDocument();
-  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /withdraw/i })).not.toBeInTheDocument();
 });
 
 it.each([
@@ -94,7 +102,8 @@ it.each([
   ],
 ])("ledger keeps the record and allows a retry after %s", async (_, fail, message) => {
   let reply: () => Response = fail;
-  stubFetch((url) => (url.includes("withdraw") ? reply() : jsonResponse([ledgerRow])));
+  let stored: object = ledgerRow;
+  stubFetch((url) => (url.includes("withdraw") ? reply() : jsonResponse([stored])));
   renderWithQuery(<Ledger />);
   fireEvent.click(await screen.findByRole("button", { name: "Withdraw consent" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(message);
@@ -102,6 +111,7 @@ it.each([
   expect(screen.queryByText(/record purged/)).not.toBeInTheDocument();
 
   reply = () => jsonResponse({ status: "revoked" });
+  stored = withdrawnRow;
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByText(/record purged/)).toBeInTheDocument();
 });
@@ -218,7 +228,7 @@ it("capture refuses to submit without consent, then submits and shows the result
 it("ledger clears a record that the server no longer has", async () => {
   let gone = false;
   stubFetch((url) => {
-    if (!url.includes("withdraw")) return jsonResponse(gone ? [] : [ledgerRow]);
+    if (!url.includes("withdraw")) return jsonResponse([gone ? withdrawnRow : ledgerRow]);
     // The first withdrawal worked, but its reply never arrived.
     if (gone) return jsonResponse({ detail: "No stored narrative has this ID." }, 404);
     gone = true;
@@ -231,6 +241,18 @@ it("ledger clears a record that the server no longer has", async () => {
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
+it("ledger shows what is on record and the result of a check", async () => {
+  stubFetch((url) =>
+    jsonResponse(url.endsWith("/ledger-check") ? { status: "altered" } : [ledgerRow]),
+  );
+  renderWithQuery(<Ledger />);
+  expect(await screen.findByText(/Stated in the old files, not verified/)).toBeInTheDocument();
+  expect(screen.getByText(/not signed/)).toBeInTheDocument();
+  expect(screen.queryByText("✓")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Check the log" }));
+  expect(await screen.findByText(/changed outside the app/)).toBeInTheDocument();
+});
+
 const EMPTY_STATS = {
   total_narratives: 0,
   by_language: {},
@@ -238,7 +260,7 @@ const EMPTY_STATS = {
   by_sub_county: {},
   by_stance: {},
   signals_by_sub_county: {},
-  consent_compliance_rate: 1,
+  by_consent: {},
 };
 const EMPTY_REPORT = {
   total_evaluated: 0,
