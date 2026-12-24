@@ -101,9 +101,11 @@ Go to `http://localhost:3000/validation` to see real-time agreement metrics acro
 - **Frontend:** Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, Lucide icons.
 - **Backend:** FastAPI (Python 3.12), Pydantic v2, Uvicorn async ASGI server.
 - **NLP engine:** Multilingual classification with domain-specific morphological lexicons for English, Swahili and Maa.
-- **Hybrid storage:**
-  - **PostgreSQL (SQL)** — Relational metadata (`age_band`, `gender`, `sub_county`, `source_org`, `consent_given`, `timestamp`). Falls back to SQLite if PostgreSQL is unavailable.
-  - **MongoDB (NoSQL)** — Narrative text, model predictions, confidence scores, detected dialect markers, discourse stance, cultural context notes. Falls back to local JSON if MongoDB is unavailable.
+- **Storage:** PostgreSQL 16 only. There is no fallback: if it cannot be reached the API does not start, and requests answer `503`.
+  - `narratives` — age band, gender, sub-county, organisation, date, and where the record came from (`origin`).
+  - `narrative_contents` — the text and its analysis. PostgreSQL refuses one without the other.
+  - `consent_events` — when consent was given or withdrawn. Rows are only ever added, and stay after a narrative is deleted.
+  - Records with `origin` `field` or `unverified` appear in the app. `generated_sample` and `automated_test` records are left out unless a request adds `include_synthetic=true`. Accuracy figures use `field` records only.
 - **Orchestration:** Docker Compose multi-container setup.
 
 ---
@@ -111,8 +113,9 @@ Go to `http://localhost:3000/validation` to see real-time agreement metrics acro
 ## 4. Project Structure
 
 ```
-├── docker-compose.yml              # Postgres, MongoDB, FastAPI, Next.js
-├── run-dev.sh                      # Local launcher (starts both servers)
+├── docker-compose.yml              # Postgres, migrations, FastAPI, Next.js
+├── docker-compose.dev.yml          # Local development: opens Postgres on 127.0.0.1:5433
+├── run-dev.sh                      # Local launcher (Postgres and both servers)
 ├── .env.example                    # Environment template (copy to .env)
 ├── .env                            # Local secrets — gitignored, never commit
 ├── README.md                       # This file
@@ -121,8 +124,10 @@ Go to `http://localhost:3000/validation` to see real-time agreement metrics acro
 ├── backend/
 │   ├── app/
 │   │   ├── main.py                 # FastAPI app, CORS, lifespan, legacy routes
-│   │   ├── config.py               # Settings and database connections
-│   │   ├── database.py             # Hybrid SQL + NoSQL repository with fallback
+│   │   ├── config.py               # Settings
+│   │   ├── database.py             # PostgreSQL connection pool and queries
+│   │   ├── setup_database.py       # Creates the database, app role and tables
+│   │   ├── migrations/             # Alembic migrations (plain SQL)
 │   │   ├── schemas.py              # Pydantic models for submissions and responses
 │   │   ├── nlp/
 │   │   │   ├── lexicon.py          # English, Swahili & Maa cultural markers and vocabulary
@@ -134,12 +139,10 @@ Go to `http://localhost:3000/validation` to see real-time agreement metrics acro
 │   │       ├── stats.py            # Aggregated corpus statistics
 │   │       ├── ethics.py           # Consent audit ledger and withdrawal
 │   │       └── lexicon_router.py   # Cultural & dialect lexicon access
-│   ├── tests/
-│   │   └── test_api.py             # API, consent-gate, and NLP tests
+│   ├── scripts/                    # Backup, import from the old files, rollback
+│   ├── tests/                      # Run on a separate kingabinti_test database
 │   ├── Dockerfile
-│   ├── requirements.txt
-│   ├── narratives_meta.db          # SQLite fallback database (local dev)
-│   └── narratives_docs.json        # JSON fallback document store (local dev)
+│   └── requirements.txt
 └── frontend/
     ├── src/
     │   ├── app/
@@ -189,7 +192,8 @@ Go to `http://localhost:3000/validation` to see real-time agreement metrics acro
 | `GET` | `/api/translate/status` | Whether English→Maasai translation is available (deps/weights) |
 | `POST` | `/api/translate` | Translate English text into Maasai (NLLB + LoRA adapter) |
 | `POST` | `/api/translate/batch` | Translate up to 20 English texts per request |
-| `GET` | `/api/health` (alias: `/health`) | System health check |
+| `GET` | `/api/health` (alias: `/health`) | The process is running (no database check) |
+| `GET` | `/api/health/ready` | The database answers too (`503` if not) |
 
 ### Limits and errors
 Languages, age bands, genders, sub-counties and labels must be one of the values in
@@ -217,11 +221,14 @@ template and generate a strong password:
 
 ```bash
 cp .env.example .env
-# then edit .env, or generate the password:
+# then set POSTGRES_PASSWORD and POSTGRES_APP_PASSWORD in .env, each generated with:
 python3 -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-`.env` is gitignored. Compose refuses to start if `POSTGRES_PASSWORD` is unset.
+`.env` is gitignored. Compose refuses to start if either password is unset. Set them before the
+first start: PostgreSQL keeps the owner password it was first given. The API uses only the limited
+`POSTGRES_APP_USER`, which can add, read and withdraw narratives but not change tables or edit the
+consent log.
 
 > **If a credential was previously committed, rotate it.** Removing it from the
 > working tree is not enough — the old value stays readable in every clone and
@@ -239,7 +246,7 @@ Then delete/revoke the old credential wherever else it was used.
 
 ### Option A: Docker Compose (recommended)
 
-Starts PostgreSQL, MongoDB, the FastAPI backend, and the Next.js frontend in one command:
+Starts PostgreSQL, applies migrations, then starts the FastAPI backend and the Next.js frontend:
 
 ```bash
 docker compose up --build
@@ -247,13 +254,19 @@ docker compose up --build
 
 ### Option B: Local development
 
-Start both servers with the bundled launcher:
+Start PostgreSQL (in Docker, on `127.0.0.1:5433`) and both servers with the bundled launcher:
 
 ```bash
 ./run-dev.sh
 ```
 
-Or start them manually in two terminals:
+Or start them manually:
+
+**0. PostgreSQL and its tables** (repeat `setup_database` after pulling new migrations):
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait db-postgres
+(cd backend && venv/bin/python -m app.setup_database)
+```
 
 **1. Backend (FastAPI):**
 ```bash
@@ -275,7 +288,7 @@ npm run dev
 | Web application | http://localhost:3000 |
 | Backend API | http://localhost:8000 |
 | Interactive API docs (Swagger) | http://localhost:8000/docs |
-| Health check | http://localhost:8000/api/health |
+| Health check | http://localhost:8000/api/health/ready |
 
 The frontend proxies all `/api/*` requests to the backend at `http://localhost:8000` (configurable via the `NEXT_PUBLIC_API_URL` environment variable), so only the frontend URL needs to be opened in a browser.
 
@@ -357,35 +370,18 @@ commercial products.
 
 ## 8. Running Tests
 
-Run the backend test suite, which covers health checks, consent-gate enforcement, Swahili FGM analysis, Maa child-marriage analysis, advocacy stance detection, stats aggregation, data export, and batch import with agreement metrics:
+The backend tests need a running PostgreSQL (step 0 above). They create and empty their own
+`kingabinti_test` database and never open the app's:
+
 ```bash
-PYTHONPATH=backend/site-packages:. python3 -c "
-from backend.tests.test_api import (
-    test_health_check,
-    test_consent_gate_enforcement,
-    test_swahili_fgm_submission,
-    test_maa_child_marriage_submission,
-    test_advocacy_stance_detection,
-    test_stats_and_export,
-    test_backward_compatible_paper_routes,
-    test_batch_import_and_cohens_kappa
-)
-test_health_check()
-test_consent_gate_enforcement()
-test_swahili_fgm_submission()
-test_maa_child_marriage_submission()
-test_advocacy_stance_detection()
-test_stats_and_export()
-test_backward_compatible_paper_routes()
-test_batch_import_and_cohens_kappa()
-print('All 8 backend & validation tests passed!')
-"
+cd backend
+venv/bin/python -m pytest tests
 ```
 
 ### Translation tests
 
 ```bash
-PYTHONPATH=backend/site-packages:. python3 -m backend.tests.test_translate
+(cd backend && venv/bin/python -m pytest tests/test_translate.py)
 ```
 
 These verify routing, the graceful `503` when `torch`/`transformers`/`peft` are
@@ -394,7 +390,7 @@ downloading the model. To exercise a real translation (requires the ~3.5 GB
 weights cached locally), opt in explicitly:
 
 ```bash
-RUN_MODEL_TESTS=1 PYTHONPATH=backend/site-packages:. python3 -m backend.tests.test_translate
+(cd backend && RUN_MODEL_TESTS=1 venv/bin/python -m pytest tests/test_translate.py)
 ```
 
 ---
@@ -414,9 +410,9 @@ RUN_MODEL_TESTS=1 PYTHONPATH=backend/site-packages:. python3 -m backend.tests.te
 | Python runtime | Python | 3.12 |
 | NLP / ML | transformers, torch | 4.38.x / 2.2.x |
 | Translation adapter | PEFT (LoRA) | 0.19.x |
-| SQL database | PostgreSQL (with SQLite fallback) | 16 |
-| NoSQL database | MongoDB (with JSON fallback) | 7 |
-| Container orchestration | Docker Compose | 3.8 |
+| Database | PostgreSQL | 16 |
+| Database driver / migrations | psycopg, Alembic | 3.x / 1.x |
+| Container orchestration | Docker Compose | 2.x |
 
 ---
 
@@ -425,8 +421,40 @@ RUN_MODEL_TESTS=1 PYTHONPATH=backend/site-packages:. python3 -m backend.tests.te
 - **Consent is mandatory.** No narrative is stored or analysed without `consent_given: true`.
 - **Pseudonymisation.** Narrative text is separated from metadata; records receive a pseudonymised token (`KB-NAR-XXXXXXXX`).
 - **Consent audit ledger.** Every consent record is cryptographically fingerprinted (SHA-256) and auditable via `/api/ethics/audit-ledger`.
-- **Right to be forgotten.** Consent can be withdrawn via `/api/ethics/withdraw-consent/{narrative_id}`, which purges the record.
-- **Network binding.** In Docker Compose, PostgreSQL, MongoDB and the backend API bind to `127.0.0.1` only. The API has no login yet, so do not expose it to a network you do not fully trust.
+- **Right to be forgotten.** Consent can be withdrawn via `/api/ethics/withdraw-consent/{narrative_id}`, which deletes the narrative, its details and its text together, and keeps only a random ID and the times consent was given and withdrawn. Database backups still contain the narrative until they are deleted; see [Backups](#11-backups-and-moving-from-the-old-files).
+- **Network binding.** In Docker Compose, PostgreSQL has no port outside the containers (`127.0.0.1:5433` with the development file) and the backend API binds to `127.0.0.1` only. The API has no login yet, so do not expose it to a network you do not fully trust.
 - **Secrets.** `.env` is gitignored. Rotate any credential that was previously committed.
+
+---
+
+## 11. Backups and moving from the old files
+
+Run these from `backend/`, with `venv/bin/python`. Keep backups encrypted and outside the repo.
+
+**Back up PostgreSQL.** Save the withdrawals next to every dump:
+```bash
+docker exec kingabinti_postgres pg_dump -U kingabinti_admin -Fc narratives_meta \
+  | gpg --symmetric --cipher-algo AES256 -o ~/kinga-binti-backups/narratives.dump.gpg
+python -m scripts.withdrawals export ~/kinga-binti-backups/withdrawals.json
+```
+An older dump brings back narratives that were withdrawn after it was made. Export the withdrawals
+again just before restoring, and before starting the API run
+`python -m scripts.withdrawals apply FILE`.
+
+**Import the old SQLite and JSON files** (once, with the backend stopped):
+```bash
+python -m scripts.backup_legacy --output-dir ~/kinga-binti-backups   # encrypted, and restore-tested
+# Decrypt that backup into a private folder and use the copies:
+python -m app.setup_database --database narratives_dryrun
+python -m scripts.migrate_legacy --sqlite COPY.db --json COPY.json \
+  --database narratives_dryrun --report report.json                  # changes nothing
+# Only after the report has been reviewed:
+python -m scripts.migrate_legacy --sqlite COPY.db --json COPY.json \
+  --database narratives_meta --apply --approved-report report.json
+```
+
+**Go back to the old files:** `python -m scripts.export_to_legacy` builds them from the backup,
+without withdrawn narratives and with everything recorded since. Run the earlier version of the code
+(commit `427338c`) on the result.
 
 # Kinga-Binti

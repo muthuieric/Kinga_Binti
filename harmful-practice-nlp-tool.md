@@ -23,52 +23,18 @@ Replacing the paper's initial vanilla HTML/CSS/JS and Flask prototypes with mode
 | **Offline Cache** | Planned (not built yet) | Offline-first narrative entry for rural Narok/Kajiado with automatic synchronization when network is restored |
 | **Backend API** | Python FastAPI, Pydantic v2, Uvicorn | Async performance, strict data validation, auto-generated OpenAPI documentation, CORS support |
 | **NLP Pipeline** | English/Swahili/Maa keyword lexicon | Rule-based matching; a fine-tuned transformer (e.g. AfroXLMR) is planned once human-labelled data exists |
-| **Structured Store** | PostgreSQL (Docker Compose / Neon / SQLite fallback) | Stores demographic, sub-county, source organisation, and consent audit logs |
-| **Unstructured Store** | MongoDB (Docker Compose / TinyDB-JSON document fallback) | Stores raw narrative text, tokens, embeddings, model predictions, and confidence scores |
-| **Containerization** | Docker Compose | Single-command orchestration for PostgreSQL, MongoDB, FastAPI backend, and Next.js frontend |
+| **Database** | PostgreSQL 16 | Demographic details, narrative text with its analysis, and an add-only consent log, in three linked tables |
+| **Containerization** | Docker Compose | Single-command orchestration for PostgreSQL, FastAPI backend, and Next.js frontend |
 
 ---
 
 ## 3. Data Schema & Architecture
 
-### 3.1 PostgreSQL Schema (`narrative_metadata`)
-```sql
-CREATE TABLE IF NOT EXISTS narrative_metadata (
-    id SERIAL PRIMARY KEY,
-    narrative_id VARCHAR(64) UNIQUE NOT NULL,
-    age_band VARCHAR(20) NOT NULL,
-    gender VARCHAR(20) NOT NULL,
-    sub_county VARCHAR(50) NOT NULL,
-    source_org VARCHAR(100) NOT NULL,
-    consent_given BOOLEAN NOT NULL,
-    consent_timestamp TIMESTAMP NOT NULL DEFAULT NOW(),
-    date_collected TIMESTAMP DEFAULT NOW()
-);
-CREATE INDEX IF NOT EXISTS idx_sub_county ON narrative_metadata(sub_county);
-CREATE INDEX IF NOT EXISTS idx_source_org ON narrative_metadata(source_org);
-```
+The schema is defined in `backend/app/migrations/versions/`:
 
-### 3.2 MongoDB Document Schema (`narratives`)
-```json
-{
-  "_id": "ObjectId(...)",
-  "narrative_id": "uuid4_string",
-  "narrative": "Text in Swahili or Maa...",
-  "language": "Swahili | Maa",
-  "label": "FGM | Child marriage | Other | None",
-  "prediction_label": "FGM | Child marriage | Other | None",
-  "prediction_score": 0.942,
-  "confidence_breakdown": {
-    "FGM": 0.942,
-    "Child marriage": 0.031,
-    "Other": 0.018,
-    "None": 0.009
-  },
-  "keywords_detected": ["enkipaata", "kutahiri", "emuratare"],
-  "model_version": "v1.0.0-trilingual",
-  "created_at": "ISO-8601-timestamp"
-}
-```
+- `narratives`: one row per narrative with age band, gender, sub-county, organisation, collection date and `origin` (`field`, `unverified`, `generated_sample`, `automated_test`).
+- `narrative_contents`: the text, label, prediction, stance and analysis. Deleted together with its `narratives` row; neither can exist alone.
+- `consent_events`: `granted` and `withdrawn` events by narrative ID. Rows can only be added, and a withdrawn ID can never be stored again.
 
 ---
 
@@ -78,8 +44,7 @@ CREATE INDEX IF NOT EXISTS idx_source_org ON narrative_metadata(source_org);
    - Enforces `consent_given == True` (HTTP 400 rejection if False).
    - Generates unique pseudonymised `narrative_id`.
    - Runs NLP inference (Swahili/Maa transformer + lexical analysis).
-   - Stores narrative document in MongoDB.
-   - Stores structured metadata in PostgreSQL.
+   - Stores the details, the text and the consent event in PostgreSQL in one transaction.
    - Returns classification results, confidence, and storage confirmation.
 
 2. `GET /api/narratives`:
@@ -98,10 +63,10 @@ CREATE INDEX IF NOT EXISTS idx_source_org ON narrative_metadata(source_org);
 
 ## 5. Implementation Roadmap (Step-by-Step)
 
-- [x] **Phase 1: Project Scaffolding & Hybrid Storage Infrastructure**
+- [x] **Phase 1: Project Scaffolding & Storage Infrastructure**
   - Created directory structure (`backend/` and `frontend/`).
-  - Configured `docker-compose.yml` for PostgreSQL, MongoDB, FastAPI, and Next.js.
-  - Implemented FastAPI backend with database connections and graceful SQLite/JSON offline fallback.
+  - Configured `docker-compose.yml` for PostgreSQL, FastAPI, and Next.js.
+  - Implemented FastAPI backend with a PostgreSQL connection pool; it does not start without the database.
 
 - [x] **Phase 2: Bilingual NLP Engine & API Development**
   - Implemented the Swahili & Maa classification pipeline with domain-specific lexicons (FGM, Child Marriage terms in Maa and Swahili).
