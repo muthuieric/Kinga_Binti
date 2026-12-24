@@ -1,15 +1,21 @@
+import { PageHead } from "@/components/PageHead";
+import { pageMetadata } from "@/lib/metadata";
 import CaptureClient from "./client";
 
-export const metadata = {
-  title: "Capture a narrative — Kinga Binti",
-  description: "Record a consented Swahili or Maa narrative and get an explainable classification.",
-  openGraph: {
-    title: "Capture a narrative — Kinga Binti",
-    description:
-      "Record a consented Swahili or Maa narrative and get an explainable classification.",
-  },
-};
+export const metadata = pageMetadata(
+  "Capture a narrative — Kinga Binti",
+  "Record a consented Swahili or Maa narrative and get an explainable classification.",
+);
 
 export default function Capture() {
-  return <CaptureClient />;
+  return (
+    <>
+      <PageHead
+        eyebrow="Step 1 · Capture"
+        title="Record a community narrative"
+        desc="Type or record a community narrative in English, Swahili or Maa. The backend classifies it and stores it with consent audit."
+      />
+      <CaptureClient />
+    </>
+  );
 }

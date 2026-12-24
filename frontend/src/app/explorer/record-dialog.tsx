@@ -1,0 +1,81 @@
+import { pseudonym, toPercent } from "@/shared/domain";
+import type { NarrativeRecord } from "@/shared/types";
+
+function Section({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <p className="text-xs text-muted-foreground">{label}</p>
+      {children}
+    </div>
+  );
+}
+
+export function RecordDialog({
+  record: r,
+  onClose,
+}: {
+  record: NarrativeRecord;
+  onClose: () => void;
+}) {
+  const details: [string, string][] = [
+    ["Language", r.language],
+    ["Sub-county", r.sub_county],
+    ["Age band", r.age_band],
+    ["Gender", r.gender],
+    ["Source org", r.source_org],
+    ["Date collected", r.date_collected],
+    ["Ground truth", r.label],
+    ["NLP prediction", `${r.prediction_label} (${toPercent(r.prediction_score)}%)`],
+    ["Discourse stance", r.discourse_stance],
+    ["Consent", r.consent_given ? "Given & audited" : "Not given"],
+  ];
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onClick={onClose}>
+      <div
+        className="max-h-[85vh] w-full max-w-2xl overflow-auto rounded-2xl bg-card p-6"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <p className="font-display text-xl">Record details</p>
+          <button onClick={onClose} className="rounded-full border px-3 py-1 text-sm">
+            Close
+          </button>
+        </div>
+        <div className="space-y-3 text-sm">
+          <div className="grid grid-cols-2 gap-3">
+            <Section label="Record">
+              <p className="font-mono">{r.narrative_id}</p>
+            </Section>
+            <Section label="Pseudonym">
+              <p className="font-mono">{pseudonym(r.narrative_id)}</p>
+            </Section>
+            {details.map(([label, value]) => (
+              <Section key={label} label={label}>
+                <p>{value}</p>
+              </Section>
+            ))}
+          </div>
+          <Section label="Narrative">
+            <p className="mt-1 rounded-xl bg-muted p-3">{r.narrative}</p>
+          </Section>
+          {r.detected_markers?.length > 0 && (
+            <Section label="Detected markers">
+              <div className="mt-1 flex flex-wrap gap-2">
+                {r.detected_markers.map((m, i) => (
+                  <span key={i} className="rounded-full border px-3 py-1 text-xs">
+                    <b>{m.term}</b> · {m.meaning} · w {m.weight}
+                  </span>
+                ))}
+              </div>
+            </Section>
+          )}
+          {r.cultural_context_notes && (
+            <Section label="Cultural context notes">
+              <p className="mt-1 rounded-xl bg-muted p-3 text-sm">{r.cultural_context_notes}</p>
+            </Section>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

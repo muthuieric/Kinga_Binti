@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 const ROLES = [
@@ -54,12 +55,13 @@ export default function Home() {
   return (
     <>
       <section className="relative -mt-2 mb-14 overflow-hidden rounded-3xl">
-        <img
+        <Image
           src="/hero-savanna.jpg"
           alt="Maa people walking across the savanna at sunset near Narok"
-          width={1920}
-          height={1088}
-          className="absolute inset-0 h-full w-full object-cover"
+          fill
+          preload
+          sizes="(max-width: 1280px) 100vw, 1240px"
+          className="object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/70 to-ink/30" />
         <div className="relative px-8 py-16 text-ink-foreground md:px-14 md:py-24">
@@ -127,7 +129,6 @@ export default function Home() {
         <ul className="space-y-2 text-sm">
           {[
             "Permission comes first — always",
-            "Works without internet, syncs later",
             "Shows why it flagged something",
             "A helper for people, never a replacement",
           ].map((x) => (

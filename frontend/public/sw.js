@@ -1,31 +1,31 @@
 // Kinga Binti Offline PWA Service Worker
-const CACHE_NAME = 'kinga-binti-v1';
+const CACHE_NAME = "kinga-binti-v1";
 
 const STATIC_ROUTES = [
-  '/',
-  '/capture',
-  '/translate',
-  '/dashboard',
-  '/explorer',
-  '/map',
-  '/validation',
-  '/ethics',
-  '/manifest.json',
-  '/icon.svg',
+  "/",
+  "/capture",
+  "/translate",
+  "/dashboard",
+  "/explorer",
+  "/map",
+  "/validation",
+  "/ethics",
+  "/manifest.json",
+  "/icon.svg",
 ];
 
-self.addEventListener('install', (event) => {
+self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(STATIC_ROUTES).catch((err) => {
-        console.warn('Pre-cache non-blocking notice:', err);
+        console.warn("Pre-cache non-blocking notice:", err);
       });
-    })
+    }),
   );
   self.skipWaiting();
 });
 
-self.addEventListener('activate', (event) => {
+self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
@@ -33,18 +33,18 @@ self.addEventListener('activate', (event) => {
           if (key !== CACHE_NAME) {
             return caches.delete(key);
           }
-        })
-      )
-    )
+        }),
+      ),
+    ),
   );
   self.clients.claim();
 });
 
-self.addEventListener('fetch', (event) => {
+self.addEventListener("fetch", (event) => {
   const { request } = event;
 
   // Never intercept non-GET requests or backend API queries
-  if (request.method !== 'GET' || request.url.includes('/api/')) {
+  if (request.method !== "GET" || request.url.includes("/api/")) {
     return;
   }
 
@@ -52,7 +52,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(request)
       .then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+        if (networkResponse && networkResponse.status === 200 && networkResponse.type === "basic") {
           const responseClone = networkResponse.clone();
           caches.open(CACHE_NAME).then((cache) => {
             cache.put(request, responseClone);
@@ -68,16 +68,16 @@ self.addEventListener('fetch', (event) => {
         }
 
         // If navigating to an HTML route while offline, fallback to root or capture
-        if (request.mode === 'navigate') {
-          const fallback = await caches.match('/capture') || await caches.match('/');
+        if (request.mode === "navigate") {
+          const fallback = (await caches.match("/capture")) || (await caches.match("/"));
           if (fallback) return fallback;
         }
 
-        return new Response('Offline mode: content not cached yet.', {
+        return new Response("Offline mode: content not cached yet.", {
           status: 503,
-          statusText: 'Service Unavailable',
-          headers: new Headers({ 'Content-Type': 'text/plain' }),
+          statusText: "Service Unavailable",
+          headers: new Headers({ "Content-Type": "text/plain" }),
         });
-      })
+      }),
   );
 });

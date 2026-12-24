@@ -1,0 +1,221 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { jsonResponse, narrative, renderWithQuery, stubFetch } from "@/test/helpers";
+import CaptureClient from "./capture/client";
+import { Overview } from "./dashboard/overview";
+import { Ledger } from "./ethics/ledger";
+import ExplorerClient from "./explorer/client";
+import MapClient from "./map/client";
+import { Report } from "./validation/report";
+
+it("explorer debounces search and opens record details", async () => {
+  const fetch = stubFetch(() => jsonResponse([narrative()]));
+  renderWithQuery(<ExplorerClient />);
+  fireEvent.click(await screen.findByRole("button", { name: "Inspect" }));
+  expect(screen.getByText("KB-NAR-ABCDEF12")).toBeInTheDocument();
+
+  const box = screen.getByPlaceholderText(/Search text/);
+  for (const value of ["m", "ma", "mah"]) fireEvent.change(box, { target: { value } });
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  expect(fetch.mock.calls[1]![0]).toContain("search=mah");
+});
+
+it("explorer shows why loading failed", async () => {
+  stubFetch(() => jsonResponse({ detail: "db down" }, 500));
+  renderWithQuery(<ExplorerClient />);
+  expect(await screen.findByText(/db down/)).toBeInTheDocument();
+});
+
+const ledgerRow = {
+  narrative_id: "n1",
+  pseudonymised_token: "KB-NAR-N1",
+  cryptographic_hash: "ff",
+};
+
+it("ledger shows a record as purged only after the server confirms", async () => {
+  let confirm!: (r: Response) => void;
+  vi.stubGlobal("fetch", (url: string) =>
+    url.includes("withdraw-consent/n1")
+      ? new Promise<Response>((resolve) => (confirm = resolve))
+      : Promise.resolve(jsonResponse([ledgerRow])),
+  );
+  renderWithQuery(<Ledger />);
+  fireEvent.click(await screen.findByRole("button", { name: "Withdraw consent" }));
+  expect(await screen.findByRole("button", { name: "Withdrawing…" })).toBeDisabled();
+  expect(screen.queryByText(/record purged/)).not.toBeInTheDocument();
+
+  confirm(jsonResponse({ status: "revoked" }));
+  expect(await screen.findByText(/record purged/)).toBeInTheDocument();
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+
+it.each([
+  ["a server error", () => jsonResponse({ detail: "db down" }, 500), /db down/],
+  ["an unconfirmed reply", () => jsonResponse({}), /did not confirm/],
+  [
+    "a network failure",
+    () => {
+      throw new TypeError("Failed to fetch");
+    },
+    /Failed to fetch/,
+  ],
+])("ledger keeps the record and allows a retry after %s", async (_, fail, message) => {
+  let reply: () => Response = fail;
+  stubFetch((url) => (url.includes("withdraw") ? reply() : jsonResponse([ledgerRow])));
+  renderWithQuery(<Ledger />);
+  fireEvent.click(await screen.findByRole("button", { name: "Withdraw consent" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  expect(screen.getByText("KB-NAR-N1")).toBeInTheDocument();
+  expect(screen.queryByText(/record purged/)).not.toBeInTheDocument();
+
+  reply = () => jsonResponse({ status: "revoked" });
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText(/record purged/)).toBeInTheDocument();
+});
+
+it.each(["", "Maneno halisi ya msimulizi"])(
+  "a microphone failure leaves the narrative %j untouched",
+  async (typed) => {
+    const getUserMedia = () => Promise.reject(new DOMException("denied", "NotAllowedError"));
+    vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia } });
+    renderWithQuery(<CaptureClient />);
+    fireEvent.change(screen.getByLabelText("Narrative"), { target: { value: typed } });
+    fireEvent.click(screen.getByRole("button", { name: "Oral capture" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Microphone access denied/);
+    // The old fallback filled the box 1.2 s after the failure.
+    await new Promise((r) => setTimeout(r, 1300));
+    expect(screen.getByLabelText("Narrative")).toHaveValue(typed);
+    expect(screen.queryByText(/Transcribed/)).not.toBeInTheDocument();
+  },
+);
+
+it("capture refuses to submit without consent, then submits and shows the result", async () => {
+  const fetch = stubFetch(() =>
+    jsonResponse({
+      message: "ok",
+      narrative_id: "abcdef12-1",
+      analysis: {
+        prediction_label: "FGM",
+        prediction_score: 0.9,
+        confidence_breakdown: { FGM: 0.9 },
+        detected_markers: [],
+        discourse_stance: "Descriptive",
+        cultural_context_notes: "note from backend",
+      },
+    }),
+  );
+  renderWithQuery(<CaptureClient />);
+  const text = "Wazee wanasema ukeketaji";
+  fireEvent.change(screen.getByLabelText("Narrative"), { target: { value: `  ${text}\n` } });
+  fireEvent.click(screen.getByRole("button", { name: "Kiswahili" }));
+  fireEvent.click(screen.getByRole("button", { name: "Analyse narrative" }));
+  expect(screen.getByText(/Consent required/)).toBeInTheDocument();
+  expect(fetch).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button", { name: "Analyse narrative" }));
+  expect(await screen.findByText("note from backend")).toBeInTheDocument();
+  expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string)).toEqual({
+    narrative: text,
+    language: "Swahili",
+    age_band: "26–35",
+    gender: "Female",
+    sub_county: "Narok North",
+    source_org: "Tareto Africa Trust",
+    label: "FGM",
+    consent_given: true,
+  });
+});
+
+it("ledger clears a record that the server no longer has", async () => {
+  let gone = false;
+  stubFetch((url) => {
+    if (!url.includes("withdraw")) return jsonResponse(gone ? [] : [ledgerRow]);
+    // The first withdrawal worked, but its reply never arrived.
+    if (gone) return jsonResponse({ detail: "No stored narrative has this ID." }, 404);
+    gone = true;
+    throw new TypeError("Failed to fetch");
+  });
+  renderWithQuery(<Ledger />);
+  fireEvent.click(await screen.findByRole("button", { name: "Withdraw consent" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  expect(await screen.findByText(/record purged/)).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+const EMPTY_STATS = {
+  total_narratives: 0,
+  by_language: {},
+  by_category: {},
+  by_sub_county: {},
+  by_stance: {},
+  consent_compliance_rate: 1,
+};
+const EMPTY_REPORT = {
+  total_evaluated: 0,
+  accuracy: 0,
+  macro_f1: 0,
+  cohens_kappa: 0,
+  per_class: {},
+  confusion_matrix: {},
+};
+const backend =
+  (stats: object, report: object, rows: object[]) =>
+  (url: string): Response => {
+    if (url.endsWith("/api/stats")) return jsonResponse(stats);
+    return jsonResponse(url.endsWith("/validation-report") ? report : rows);
+  };
+
+it.each([
+  ["dashboard", <Overview key="d" />, 3],
+  ["validation", <Report key="v" />, 1],
+  ["map", <MapClient key="m" />, 1],
+  ["ledger", <Ledger key="l" />, 1],
+])("%s shows an error and no figures when the backend fails", async (_, page, alerts) => {
+  stubFetch(() => jsonResponse({ detail: "db down" }, 503));
+  const { container } = renderWithQuery(page);
+  await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(alerts));
+  for (const alert of screen.getAllByRole("alert")) {
+    expect(alert).toHaveTextContent("db down");
+  }
+  expect(container).not.toHaveTextContent(/\d/);
+});
+
+it("dashboard shows the backend's figures", async () => {
+  const stats = { ...EMPTY_STATS, total_narratives: 8, by_category: { FGM: 6 } };
+  const report = { ...EMPTY_REPORT, total_evaluated: 7, macro_f1: 0.6981 };
+  stubFetch(backend(stats, report, [narrative()]));
+  renderWithQuery(<Overview />);
+  expect(await screen.findByText("75% of narratives")).toBeInTheDocument();
+  expect(await screen.findByText("0.70")).toBeInTheDocument();
+  expect(await screen.findByText("Mfano wa simulizi")).toBeInTheDocument();
+  expect(screen.getByText("0% of narratives")).toBeInTheDocument();
+});
+
+it("dashboard, validation and map have empty states", async () => {
+  stubFetch(backend(EMPTY_STATS, EMPTY_REPORT, []));
+  renderWithQuery(<Overview />);
+  expect(await screen.findByText("No annotated narratives yet")).toBeInTheDocument();
+  expect(await screen.findByText("No signals recorded yet.")).toBeInTheDocument();
+  renderWithQuery(<Report />);
+  expect(await screen.findByText(/nothing to evaluate/)).toBeInTheDocument();
+  renderWithQuery(<MapClient />);
+  expect(await screen.findAllByText("No data")).toHaveLength(11);
+});
+
+it("validation shows the backend's report", async () => {
+  const report = {
+    ...EMPTY_REPORT,
+    total_evaluated: 5,
+    macro_f1: 0.4,
+    kappa_interpretation: "Moderate Agreement",
+    per_class: { FGM: { precision: 0.9, recall: 0.8, f1_score: 0.85, support: 5 } },
+    confusion_matrix: { FGM: { FGM: 4, None: 1 } },
+  };
+  stubFetch(() => jsonResponse(report));
+  renderWithQuery(<Report />);
+  expect(await screen.findByText("Moderate Agreement")).toBeInTheDocument();
+  const [matrix] = screen.getAllByRole("table");
+  const cells = [...matrix!.querySelectorAll("td")].map((c) => c.textContent);
+  expect(cells.slice(0, 4)).toEqual(["4", "0", "0", "1"]);
+});

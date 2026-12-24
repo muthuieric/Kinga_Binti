@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 
-import ClientLayout from "./client-layout";
+import "../styles.css";
+import { AppShell } from "@/components/AppShell";
+import { Providers } from "./providers";
 
 export const metadata: Metadata = {
   title: "Kinga Binti — Community Narrative Monitor",
@@ -27,9 +29,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <head />
       <body>
-        <ClientLayout>{children}</ClientLayout>
+        <Providers>
+          <AppShell>{children}</AppShell>
+        </Providers>
       </body>
     </html>
   );

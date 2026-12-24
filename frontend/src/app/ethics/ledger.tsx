@@ -1,0 +1,122 @@
+"use client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { QueryNotice } from "@/components/QueryNotice";
+import { queryKeys, useEthicsLedger } from "@/hooks/use-queries";
+import { api } from "@/lib/api";
+import { HttpError, errorMessage } from "@/shared/http";
+import type { ConsentLedgerEntry } from "@/shared/types";
+
+interface LedgerRowProps {
+  entry: ConsentLedgerEntry;
+  /** Called only once the server has confirmed the withdrawal. */
+  onWithdrawn: (entry: ConsentLedgerEntry) => Promise<void>;
+  /** Called when the server has no such record, e.g. an earlier reply was lost. */
+  onNotFound: () => void;
+}
+
+function LedgerRow({ entry, onWithdrawn, onNotFound }: LedgerRowProps) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const withdraw = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const { status } = await api.withdrawConsent(entry.narrative_id);
+      if (status !== "revoked") throw new Error("the server did not confirm it");
+      await onWithdrawn(entry);
+    } catch (e) {
+      setError(errorMessage(e, "unknown error"));
+      if (e instanceof HttpError && e.status === 404) onNotFound();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-4 p-4">
+      <span className="grid h-9 w-9 place-items-center rounded-full bg-success/15 text-success">
+        ✓
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="font-mono text-sm break-all">{entry.pseudonymised_token}</p>
+        <p className="font-mono text-xs text-muted-foreground break-all">
+          sha256 {String(entry.cryptographic_hash).slice(0, 16)}… · consent{" "}
+          {entry.consent_timestamp} · {entry.custodian_cbo}
+        </p>
+      </div>
+      <button
+        onClick={withdraw}
+        disabled={busy}
+        className="rounded-full border border-destructive/40 px-4 py-1.5 text-sm text-destructive transition hover:bg-destructive hover:text-destructive-foreground disabled:pointer-events-none disabled:opacity-50"
+      >
+        {busy ? "Withdrawing…" : error ? "Try again" : "Withdraw consent"}
+      </button>
+      {error && (
+        <p
+          role="alert"
+          className="w-full rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          <b>Withdrawal not completed.</b> This record may still be stored. Please try again.
+          Reason: {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function Ledger() {
+  const queryClient = useQueryClient();
+  const ledger = useEthicsLedger();
+  const rows = ledger.data ?? [];
+  const [purged, setPurged] = useState<string[]>([]);
+
+  const handleWithdrawn = async (entry: ConsentLedgerEntry) => {
+    // Stop any refresh in flight from bringing the withdrawn row back.
+    await queryClient.cancelQueries({ queryKey: queryKeys.ethicsLedger });
+    queryClient.setQueryData<ConsentLedgerEntry[]>(queryKeys.ethicsLedger, (current) =>
+      current?.filter((x) => x.narrative_id !== entry.narrative_id),
+    );
+    setPurged((p) => [entry.pseudonymised_token || entry.narrative_id, ...p]);
+    // A withdrawn narrative must not stay in the caches used by the other pages.
+    queryClient.removeQueries({ queryKey: queryKeys.narratives });
+    queryClient.removeQueries({ queryKey: queryKeys.stats });
+    queryClient.removeQueries({ queryKey: queryKeys.validationReport });
+  };
+
+  const handleNotFound = async (entry: ConsentLedgerEntry) => {
+    // Only a fresh ledger without the record proves that it is gone.
+    const { data, isSuccess } = await ledger.refetch();
+    if (isSuccess && !data.some((x) => x.narrative_id === entry.narrative_id)) {
+      await handleWithdrawn(entry);
+    }
+  };
+
+  return (
+    <div className="card-soft divide-y">
+      <QueryNotice query={ledger} what="the consent ledger" />
+      {ledger.isSuccess && !rows.length && !purged.length && (
+        <p className="p-4 text-sm text-muted-foreground">No consent records yet.</p>
+      )}
+      {rows.map((n) => (
+        <LedgerRow
+          key={n.narrative_id}
+          entry={n}
+          onWithdrawn={handleWithdrawn}
+          onNotFound={() => handleNotFound(n)}
+        />
+      ))}
+      {purged.map((id) => (
+        <div
+          key={id}
+          className="flex items-center gap-4 bg-muted/50 p-4 text-sm text-muted-foreground"
+        >
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-muted">∅</span>
+          <span className="font-mono">{id}</span> — consent withdrawn, record purged
+        </div>
+      ))}
+    </div>
+  );
+}

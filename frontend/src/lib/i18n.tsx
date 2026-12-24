@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 
 export type UiLang = "en" | "sw" | "maa";
 const DICT = {
@@ -54,6 +54,8 @@ const Ctx = createContext<{ lang: UiLang; setLang: (l: UiLang) => void; t: (k: K
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLang] = useState<UiLang>("en");
-  return <Ctx.Provider value={{ lang, setLang, t: (k) => DICT[lang][k] }}>{children}</Ctx.Provider>;
+  const t = useCallback((k: Key) => DICT[lang][k], [lang]);
+  const value = useMemo(() => ({ lang, setLang, t }), [lang, t]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 export const useT = () => useContext(Ctx);

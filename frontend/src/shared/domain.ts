@@ -1,0 +1,73 @@
+export type Category = "fgm" | "child_marriage" | "other" | "none";
+
+export const CATEGORY_LABEL: Record<Category, string> = {
+  fgm: "FGM",
+  child_marriage: "Child marriage",
+  other: "Other harmful norm",
+  none: "No signal",
+};
+
+/** Category names as the backend spells them in `label` and `prediction_label`. */
+export const BACKEND_LABEL: Record<Category, string> = {
+  fgm: "FGM",
+  child_marriage: "Child marriage",
+  other: "Other",
+  none: "None",
+};
+
+export const LABELS = Object.values(BACKEND_LABEL);
+
+/** Maps any backend label or breakdown key to a category; unknown values become "none". */
+export function toCategory(label: string | undefined): Category {
+  const l = (label ?? "").toLowerCase();
+  if (l.includes("fgm")) return "fgm";
+  if (l.includes("child")) return "child_marriage";
+  if (l.includes("other")) return "other";
+  return "none";
+}
+
+/** True when the backend's stance text describes challenging or resisting a practice. */
+export function isOpposingStance(stance: string | undefined): boolean {
+  const s = (stance ?? "").toLowerCase();
+  return s.includes("challeng") || s.includes("resist");
+}
+
+// The API rejects anything outside these lists and limits; keep them equal to
+// backend/app/schemas.py (backend/tests/test_validation.py compares the two).
+export const NARRATIVE_MAX_CHARS = 10_000;
+export const SOURCE_ORG_MAX_CHARS = 100;
+export const TRANSLATE_MAX_CHARS = 2_000;
+export const AGE_BANDS = ["Under 18", "18–25", "26–35", "36–50", "50+"] as const;
+/** Macro F1 the project aims for before the classifier is relied on. */
+export const MACRO_F1_TARGET = 0.75;
+export const GENDERS = ["Female", "Male", "Other", "Prefer not to say"] as const;
+export const NARRATIVE_LANGUAGES = ["English", "Swahili", "Maa"] as const;
+export type NarrativeLanguage = (typeof NARRATIVE_LANGUAGES)[number];
+/** Exact names the backend stores and aggregates by; other spellings drop out of its heatmap. */
+export const SUB_COUNTY_NAMES = [
+  "Narok North",
+  "Narok South",
+  "Narok East",
+  "Narok West",
+  "Trans Mara West",
+  "Trans Mara East",
+  "Kajiado Central",
+  "Kajiado North",
+  "Kajiado South",
+  "Kajiado East",
+  "Kajiado West",
+] as const;
+export type SubCountyName = (typeof SUB_COUNTY_NAMES)[number];
+
+const LANGUAGE_CODE: Record<string, string> = { english: "en", swahili: "sw", maa: "maa" };
+
+/** Short code for a backend language name; unknown languages are shown as they are. */
+export const languageCode = (language: string | undefined) =>
+  LANGUAGE_CODE[(language ?? "").toLowerCase()] ?? (language || "—");
+
+export const DEFAULT_SOURCE_ORG = "Tareto Africa Trust";
+
+export const pseudonym = (narrativeId: string) => `KB-NAR-${narrativeId.slice(0, 8).toUpperCase()}`;
+
+/** 0.873 → 87 */
+export const toPercent = (ratio: number | undefined) => Math.round((ratio || 0) * 100);

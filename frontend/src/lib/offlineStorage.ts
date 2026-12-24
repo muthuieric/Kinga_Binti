@@ -1,3 +1,5 @@
+import { readErrorDetail } from "@/shared/http";
+
 export interface QueuedNarrative {
   id?: number;
   narrative: string;
@@ -131,27 +133,6 @@ async function updateItemDiagnostics(
     });
   } catch {
     // diagnostics are best-effort; ignore
-  }
-}
-
-// Extract a readable message from a failed submit response.
-async function readErrorDetail(res: Response): Promise<string> {
-  try {
-    const body = await res.json();
-    if (typeof body?.detail === "string") return body.detail;
-    if (Array.isArray(body?.detail)) {
-      // Pydantic validation errors: [{type, loc, msg, ...}]
-      return body.detail
-        .map((d: unknown) => {
-          const obj = d as Record<string, unknown>;
-          const loc = obj["loc"] as unknown[] | undefined;
-          return `${loc?.[loc.length - 1] ?? "field"}: ${obj["msg"]}`;
-        })
-        .join("; ");
-    }
-    return JSON.stringify(body);
-  } catch {
-    return `HTTP ${res.status}`;
   }
 }
 

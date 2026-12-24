@@ -1,59 +1,29 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
-import { api } from "@/lib/api";
-import { PageHead } from "@/components/AppShell";
+import { useState } from "react";
 import {
   Languages,
   Loader2,
   Copy,
   Check,
-  Sparkles,
   ArrowRight,
   Mic,
   MicOff,
   Square,
   AudioLines,
 } from "lucide-react";
-
-const GLOSS: [string, string][] = [
-  ["female genital mutilation", "emuratare oo ntoyie"],
-  ["circumcision", "emuratare"],
-  ["child marriage", "enkiyieu e nkera"],
-  ["early marriage", "enkiyieu e nkera"],
-  ["girls", "intoyie"],
-  ["girl", "entito"],
-  ["children", "inkera"],
-  ["child", "enkerai"],
-  ["school", "osukul"],
-  ["education", "enkisoma"],
-  ["protect", "aring'are"],
-  ["community", "olosho"],
-  ["mother", "yieyio"],
-  ["father", "papa"],
-  ["elders", "ilpayiani"],
-  ["health", "eseriani"],
-  ["stop", "aitoki"],
-  ["future", "enkata naaponu"],
-  ["thank you", "ashe oleng"],
-  ["we", "iyiook"],
-  ["our", "lang"],
-  ["and", "o"],
-  ["is", "ena"],
-  ["the", ""],
-  ["must", "keyielo"],
-  ["go to", "nilo"],
-  ["harmful", "torrono"],
-  ["love", "anyor"],
-  ["peace", "eserian"],
-  ["help", "aretoo"],
-];
-
-const EXAMPLES_EN = [
-  "Protect our girls and send them to school.",
-  "Stop child marriage — every girl deserves a future.",
-  "Elders and mothers, thank you for protecting our children.",
-];
+import { PageHead } from "@/components/PageHead";
+import { microphoneErrorMessage, useMediaRecorder } from "@/hooks/use-media-recorder";
+import { api } from "@/lib/api";
+import { ruleBasedGlossary } from "@/lib/glossary";
+import { TRANSLATE_MAX_CHARS } from "@/shared/domain";
+import { errorMessage } from "@/shared/http";
+import {
+  EXAMPLES_EN,
+  TRANSLATION_MODES,
+  TRANSLATION_MODE_KEYS,
+  type TranslationMode,
+} from "@/shared/translation";
 
 const EXAMPLES_SWH = [
   "Komesha ukeketaji wa wasichana na ndoa za utotoni katika jamii yetu.",
@@ -61,140 +31,77 @@ const EXAMPLES_SWH = [
   "Wazee na wazazi wanakataa tohara ya wasichana kwa mustakabali mwema.",
 ];
 
-type TranslationMode = "en_to_maa" | "en_to_swh" | "swh_to_en";
-
-function ruleBasedGlossary(text: string) {
-  let out = text.toLowerCase();
-  const used: [string, string][] = [];
-  for (const [en, maa] of GLOSS) {
-    const re = new RegExp(`\\b${en}\\b`, "g");
-    if (re.test(out)) {
-      used.push([en, maa]);
-      out = out.replace(re, maa);
-    }
-  }
-  out = out.replace(/\s+/g, " ").trim();
-  return {
-    out: out.charAt(0).toUpperCase() + out.slice(1),
-    used,
-  };
-}
+const MODE_STYLE: Record<
+  TranslationMode,
+  { name: string; hint: string; tag: string; engine: string }
+> = {
+  en_to_maa: {
+    name: "EN → Maa",
+    hint: "English to Maa",
+    tag: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+    engine: "bg-amber-500/10 text-amber-700 border-amber-500/20 dark:text-amber-300",
+  },
+  en_to_swh: {
+    name: "EN → Swahili",
+    hint: "English to Kiswahili",
+    tag: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+    engine: "bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:text-emerald-300",
+  },
+  swh_to_en: {
+    name: "Swahili → EN",
+    hint: "Swahili to English",
+    tag: "bg-blue-500/10 text-blue-700 dark:text-blue-400",
+    engine: "bg-blue-500/10 text-blue-700 border-blue-500/20 dark:text-blue-300",
+  },
+};
 
 export default function TranslateClient() {
   const [text, setText] = useState("");
   const [mode, setMode] = useState<TranslationMode>("en_to_maa");
-  const [res, setRes] = useState<{ out: string; used: [string, string][]; source?: string } | null>(
-    null,
-  );
+  const [res, setRes] = useState<{ out: string; used: [string, string][] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  // ── Recording state ──────────────────────────────────────────────────────
-  const [recording, setRecording] = useState(false);
+  const { recording, start, stop: stopRecording } = useMediaRecorder();
   const [transcribing, setTranscribing] = useState(false);
   const [recError, setRecError] = useState<string | null>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-  const streamRef = useRef<MediaStream | null>(null);
 
-  const sourceLang = mode === "swh_to_en" ? "swahili" : "english";
-  const targetLang = mode === "en_to_maa" ? "maa" : mode === "en_to_swh" ? "swahili" : "english";
+  const { source, target, sourceLabel, targetLabel, title, engine, placeholder } =
+    TRANSLATION_MODES[mode];
+  const activeExamples = source === "swahili" ? EXAMPLES_SWH : EXAMPLES_EN;
 
-  // Language to send to Whisper for the current mode
-  const whisperLang = mode === "swh_to_en" ? "swahili" : "english";
+  const transcribe = async (recording: Blob) => {
+    if (recording.size === 0) return;
+    setTranscribing(true);
+    try {
+      const { transcript } = await api.transcribeAudio(recording, source);
+      if (transcript) setText((prev) => (prev ? prev + " " + transcript : transcript));
+    } catch (e) {
+      setRecError(errorMessage(e, "Transcription failed — is the backend running?"));
+    } finally {
+      setTranscribing(false);
+    }
+  };
 
-  const startRecording = useCallback(async () => {
+  const startRecording = async () => {
     setRecError(null);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-
-      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-        ? "audio/webm;codecs=opus"
-        : MediaRecorder.isTypeSupported("audio/webm")
-        ? "audio/webm"
-        : MediaRecorder.isTypeSupported("audio/ogg")
-        ? "audio/ogg"
-        : "";
-
-      const mr = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
-      mediaRecorderRef.current = mr;
-      chunksRef.current = [];
-
-      mr.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data);
-      };
-
-      mr.onstop = async () => {
-        // Stop microphone tracks
-        streamRef.current?.getTracks().forEach((t) => t.stop());
-        streamRef.current = null;
-
-        if (chunksRef.current.length === 0) return;
-        const blob = new Blob(chunksRef.current, {
-          type: mimeType || "audio/webm",
-        });
-        chunksRef.current = [];
-
-        // Send to Whisper backend
-        setTranscribing(true);
-        try {
-          const r = await api.transcribeAudio(blob, whisperLang);
-          if (r.transcript) {
-            setText((prev) => (prev ? prev + " " + r.transcript : r.transcript));
-          }
-        } catch (e) {
-          setRecError(
-            e instanceof Error ? e.message : "Transcription failed — is the backend running?",
-          );
-        } finally {
-          setTranscribing(false);
-        }
-      };
-
-      mr.start(1000); // collect in 1 s chunks
-      setRecording(true);
+      await start({ timesliceMs: 1000, onStop: transcribe });
     } catch (e) {
-      if (e instanceof DOMException && e.name === "NotAllowedError") {
-        setRecError("Microphone access denied. Please allow mic access in your browser.");
-      } else {
-        setRecError(e instanceof Error ? e.message : "Could not start recording.");
-      }
+      setRecError(microphoneErrorMessage(e));
     }
-  }, [whisperLang]);
-
-  const stopRecording = useCallback(() => {
-    mediaRecorderRef.current?.stop();
-    setRecording(false);
-  }, []);
-
-  const modeTitle =
-    mode === "en_to_maa"
-      ? "English → Maa"
-      : mode === "en_to_swh"
-        ? "English → Swahili"
-        : "Swahili → English";
-
-  const targetLabel =
-    mode === "en_to_maa"
-      ? "Maa"
-      : mode === "en_to_swh"
-        ? "Swahili"
-        : "English";
-
-  const activeExamples = mode === "swh_to_en" ? EXAMPLES_SWH : EXAMPLES_EN;
+  };
 
   const go = async () => {
     if (!text.trim() || busy) return;
     setBusy(true);
     setCopied(false);
     try {
-      const r = await api.translate(text, targetLang, sourceLang);
+      const r = await api.translate(text, target, source);
       const glossaryMatches = mode === "en_to_maa" ? ruleBasedGlossary(text).used : [];
       setRes({
         out: r.translated_text || r.translation || "",
         used: glossaryMatches,
-        source: mode === "en_to_maa" ? "NLLB-200 + LoRA" : "NLLB-200 Native",
       });
     } catch (e) {
       if (mode === "en_to_maa") {
@@ -203,12 +110,11 @@ export default function TranslateClient() {
           setRes({
             out: fallback.out,
             used: fallback.used,
-            source: "Dialect Glossary Fallback",
           });
           return;
         }
       }
-      const message = e instanceof Error ? e.message : "connection error";
+      const message = errorMessage(e, "connection error");
       setRes({
         out: `Translation service unavailable: ${message}. Please ensure the backend is running.`,
         used: [],
@@ -233,7 +139,7 @@ export default function TranslateClient() {
     <>
       <PageHead
         eyebrow="Role 02 · Outreach Translator"
-        title={modeTitle}
+        title={title}
         desc={
           mode === "swh_to_en"
             ? "Translate Swahili field notes and community reports into English."
@@ -246,19 +152,18 @@ export default function TranslateClient() {
             htmlFor="source-input"
             className="mb-2 text-sm font-medium flex items-center justify-between"
           >
-            <span>{sourceLang === "swahili" ? "Swahili" : "English"} source message</span>
-            <span className="text-xs text-muted-foreground">{text.length} chars</span>
+            <span>{sourceLabel} source message</span>
+            <span className="text-xs text-muted-foreground">
+              {text.length} / {TRANSLATE_MAX_CHARS} chars
+            </span>
           </label>
           <textarea
             id="source-input"
             rows={7}
+            maxLength={TRANSLATE_MAX_CHARS}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={
-              sourceLang === "swahili"
-                ? "mfano: Komesha ukeketaji wa wasichana na ndoa za utotoni..."
-                : "e.g. Protect our girls and send them to school."
-            }
+            placeholder={placeholder}
             className="w-full flex-1 rounded-xl border bg-card px-4 py-3 text-base outline-none focus:ring-2 focus:ring-ring transition"
           />
 
@@ -269,7 +174,7 @@ export default function TranslateClient() {
                 type="button"
                 onClick={startRecording}
                 disabled={transcribing}
-                title={`Record ${sourceLang === "swahili" ? "Swahili" : "English"} speech (Whisper STT)`}
+                title={`Record ${sourceLabel} speech (Whisper STT)`}
                 className="inline-flex items-center gap-2 rounded-full border bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-red-50 hover:border-red-300 hover:text-red-600 dark:hover:bg-red-950 dark:hover:text-red-400 active:scale-95 transition disabled:opacity-50 disabled:cursor-not-allowed shadow-xs cursor-pointer"
               >
                 {transcribing ? (
@@ -330,74 +235,33 @@ export default function TranslateClient() {
               Translation Mode & Pair
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("en_to_maa");
-                  setRes(null);
-                }}
-                className={`flex flex-col items-start rounded-xl border p-2.5 text-left transition cursor-pointer ${
-                  mode === "en_to_maa"
-                    ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary shadow-xs"
-                    : "border-border bg-card text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-                }`}
-              >
-                <div className="flex w-full items-center justify-between">
-                  <span className="font-semibold text-xs">EN → Maa</span>
-                  <span className="rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-medium text-amber-700 dark:text-amber-400">
-                    LoRA
+              {TRANSLATION_MODE_KEYS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setMode(key);
+                    setRes(null);
+                  }}
+                  className={`flex flex-col items-start rounded-xl border p-2.5 text-left transition cursor-pointer ${
+                    mode === key
+                      ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary shadow-xs"
+                      : "border-border bg-card text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                  }`}
+                >
+                  <div className="flex w-full items-center justify-between">
+                    <span className="font-semibold text-xs">{MODE_STYLE[key].name}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[9px] font-medium ${MODE_STYLE[key].tag}`}
+                    >
+                      {TRANSLATION_MODES[key].badge}
+                    </span>
+                  </div>
+                  <span className="mt-1 text-[11px] text-muted-foreground">
+                    {MODE_STYLE[key].hint}
                   </span>
-                </div>
-                <span className="mt-1 text-[11px] text-muted-foreground">
-                  English to Maa
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("en_to_swh");
-                  setRes(null);
-                }}
-                className={`flex flex-col items-start rounded-xl border p-2.5 text-left transition cursor-pointer ${
-                  mode === "en_to_swh"
-                    ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary shadow-xs"
-                    : "border-border bg-card text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-                }`}
-              >
-                <div className="flex w-full items-center justify-between">
-                  <span className="font-semibold text-xs">EN → Swahili</span>
-                  <span className="rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-medium text-emerald-700 dark:text-emerald-400">
-                    Native
-                  </span>
-                </div>
-                <span className="mt-1 text-[11px] text-muted-foreground">
-                  English to Kiswahili
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("swh_to_en");
-                  setRes(null);
-                }}
-                className={`flex flex-col items-start rounded-xl border p-2.5 text-left transition cursor-pointer ${
-                  mode === "swh_to_en"
-                    ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary shadow-xs"
-                    : "border-border bg-card text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-                }`}
-              >
-                <div className="flex w-full items-center justify-between">
-                  <span className="font-semibold text-xs">Swahili → EN</span>
-                  <span className="rounded-full bg-blue-500/10 px-1.5 py-0.5 text-[9px] font-medium text-blue-700 dark:text-blue-400">
-                    Native
-                  </span>
-                </div>
-                <span className="mt-1 text-[11px] text-muted-foreground">
-                  Swahili to English
-                </span>
-              </button>
+                </button>
+              ))}
             </div>
           </div>
 
@@ -431,15 +295,9 @@ export default function TranslateClient() {
           <div className="mb-2 flex items-center justify-between">
             <p className="text-sm font-medium">{targetLabel} translation</p>
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium border ${
-                mode === "en_to_maa"
-                  ? "bg-amber-500/10 text-amber-700 border-amber-500/20 dark:text-amber-300"
-                  : mode === "en_to_swh"
-                    ? "bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:text-emerald-300"
-                    : "bg-blue-500/10 text-blue-700 border-blue-500/20 dark:text-blue-300"
-              }`}
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium border ${MODE_STYLE[mode].engine}`}
             >
-              {mode === "en_to_maa" ? "NLLB-200 + LoRA" : "NLLB-200 Native"}
+              {engine}
             </span>
           </div>
           <div className="flex-1 rounded-xl bg-muted/70 border p-4.5 min-h-[160px] flex items-center">

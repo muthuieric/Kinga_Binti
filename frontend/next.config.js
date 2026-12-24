@@ -1,30 +1,20 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Self-contained server in .next/standalone, which the Dockerfile copies.
+  output: "standalone",
   experimental: {
     // Optimise package imports to reduce JS bundle size
     optimizePackageImports: ["lucide-react", "recharts", "@radix-ui/react-icons"],
     // Security upgrade agent
     agentUpgrade: "security",
   },
-  // Explicit cache headers for static assets — avoids localhost stale-cache issues
+  // During local dev, never serve from browser cache (avoids stale JS/CSS on localhost).
+  // In production Next.js already caches hashed assets forever and revalidates HTML,
+  // so no override is needed there.
   async headers() {
-    return [
-      {
-        source: "/(.*)",
-        headers: [
-          // During local dev, never serve from browser cache (fixes the
-          // "localhost browser cache issue" where stale JS/CSS is served)
-          {
-            key: "Cache-Control",
-            value:
-              process.env.NODE_ENV === "production"
-                ? "public, max-age=31536000, immutable"
-                : "no-store",
-          },
-        ],
-      },
-    ];
+    if (process.env.NODE_ENV === "production") return [];
+    return [{ source: "/(.*)", headers: [{ key: "Cache-Control", value: "no-store" }] }];
   },
 };
 

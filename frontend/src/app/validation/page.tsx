@@ -1,15 +1,22 @@
-import ValidationClient from "./client";
+import { PageHead } from "@/components/PageHead";
+import { pageMetadata } from "@/lib/metadata";
+import { Report } from "./report";
 
-export const metadata = {
-  title: "Field validation — Kinga Binti",
-  description:
-    "Model predictions compared against community annotations: Cohen's Kappa, Macro F1 and confusion matrix.",
-  openGraph: {
-    title: "Field validation — Kinga Binti",
-    description: "Model predictions compared against community annotations.",
-  },
-};
+export const metadata = pageMetadata(
+  "Field validation — Kinga Binti",
+  "Model predictions compared against community annotations: Cohen's Kappa, Macro F1 and confusion matrix.",
+  "Model predictions compared against community annotations.",
+);
 
 export default function Validation() {
-  return <ValidationClient />;
+  return (
+    <>
+      <PageHead
+        eyebrow="Step 5 · Review"
+        title="Field validation"
+        desc="NLP predictions vs. human ground-truth annotations."
+      />
+      <Report />
+    </>
+  );
 }
