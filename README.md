@@ -34,7 +34,7 @@ Narratives can be entered in **English**, **Swahili (Kiswahili)** or **Maa**, ar
 ### Key capabilities
 
 - **Trilingual UI** — Fully localised interface in English, Swahili, and Maa.
-- **Oral narrative capture** — In-browser Web Audio / MediaRecorder recording with playback and transcription preview.
+- **Oral narrative capture** — In-browser recording with playback. Transcribed on your own server, never by the browser's speech recognition, which would send voices to a third party. Recordings are not kept.
 - **Explainable AI (XAI) token highlighter** — Token-level visual breakdown of dialect terms, semantic weights, and translations on the narrative.
 - **Field validation** — Automated comparison of NLP predictions against community annotations, with Cohen's Kappa and Macro F1.
 - **Narrative explorer & audit archive** — Searchable repository with sub-county filters and verifiable consent records.
@@ -132,7 +132,9 @@ If the network drops, submissions fail with an error and are not queued. Keep th
 │   ├── scripts/                    # First admin, backup, import from the old files, rollback
 │   ├── tests/                      # Run on a separate kingabinti_test database
 │   ├── Dockerfile
-│   └── requirements.txt
+│   ├── requirements.in         # Direct dependencies, and how to upgrade them
+│   ├── requirements.txt        # Exact versions of all packages, made from requirements.in
+│   └── requirements-dev.txt    # The same plus pytest
 ├── mobile/                         # Expo app (Android, iOS)
 └── frontend/
     ├── src/
@@ -156,6 +158,7 @@ If the network drops, submissions fail with an error and are not queued. Keep th
 | `GET` | `/api/narratives` | One page of narratives, newest first. Filter with `language`, `sub_county`, `category` and `search` (text or ID); page with `limit` (50, at most 200) and `offset`. Fewer than `limit` means there are no more |
 | `POST` | `/api/narratives/batch-import` | Bulk import of annotated records for validation |
 | `GET` | `/api/narratives/validation-report` | Agreement metrics (Cohen's Kappa, Macro F1, confusion matrix) |
+| `GET` | `/api/narratives/lexicon-evaluation` | Scores the current keyword lexicon against human labels of field narratives, overall and in `groups` (2–10) to show the variation. No model is trained, so this is not cross-validation |
 | `GET` | `/api/narratives/geographic-heatmap` | Aggregated per-sub-county risk and practice prevalence |
 | `GET` | `/api/export` (alias: `/export`) | Data export as `format=csv` or `format=json` |
 | `GET` | `/api/stats` | Aggregated corpus statistics (languages, categories, sub-counties, signals per sub-county, consent compliance) |
@@ -259,6 +262,7 @@ Then delete/revoke the old credential wherever else it was used.
 3. Start it, then create the first admin:
 
 ```bash
+mkdir -p backend/models   # before Docker creates it as root: the API runs as user 1000
 docker compose up --build -d
 docker compose exec backend python -m scripts.create_admin
 ```
@@ -266,7 +270,8 @@ docker compose exec backend python -m scripts.create_admin
 This starts PostgreSQL, applies the migrations, then starts the API, the web app and Caddy. Caddy gets
 and renews the Let's Encrypt certificate and redirects HTTP to HTTPS. Keep the `caddy_data` volume: it
 holds the certificates. With `DOMAIN=localhost`, Caddy uses its own certificate, which browsers warn
-about.
+about. If your user ID on the server is not 1000 (`id -u`), also run
+`sudo chown -R 1000 backend/models`, or model downloads fail.
 
 If the database already holds narratives, [back it up](#11-backups-and-moving-from-the-old-files)
 before starting a version with new migrations.
@@ -334,7 +339,7 @@ The translation stack is optional and **lazy**: the API boots fine without it, a
 the model is only downloaded on the first translate request.
 
 ```bash
-pip install -r backend/requirements.txt   # adds peft, safetensors, sentencepiece
+backend/venv/bin/pip install -r backend/requirements.txt
 ```
 
 Then log in and open `/translate`. The page says whether translation is available, which does not
@@ -384,6 +389,7 @@ The backend tests need a running PostgreSQL (step 0 above). They create and empt
 
 ```bash
 cd backend
+venv/bin/pip install -r requirements-dev.txt   # once
 venv/bin/python -m pytest tests
 ```
 

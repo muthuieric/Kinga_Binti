@@ -1,0 +1,27 @@
+# The packages the backend uses directly. requirements.txt pins these and everything they need.
+# After a change here, or to upgrade one package (all of them: --upgrade), run in this folder:
+#   uv pip compile requirements.in -o requirements.txt --python-version 3.12 \
+#     --python-platform x86_64-manylinux_2_28 --index-strategy unsafe-best-match --emit-index-url --upgrade-package NAME
+# (Without that strategy uv takes old versions from the PyTorch index.)
+# Then check for known vulnerabilities: uvx pip-audit -r requirements.txt --no-deps --disable-pip
+# The CPU build of torch is several GB smaller; nothing here needs a GPU.
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+fastapi
+uvicorn[standard]
+pydantic
+python-multipart
+pandas
+psycopg[binary,pool]
+alembic
+argon2-cffi
+PyJWT
+transformers
+torch
+# English -> Maasai translation (LoRA adapter on facebook/nllb-200-distilled-600M)
+peft
+safetensors
+sentencepiece
+# Speech-to-text (faster-whisper CTranslate2 INT8)
+faster-whisper
+numpy
