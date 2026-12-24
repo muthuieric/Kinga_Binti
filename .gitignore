@@ -1,8 +1,10 @@
+/venv/
 backend/venv/
 backend/site-packages/
 node_modules/
 frontend/node_modules/
 .next/
+*.tsbuildinfo
 *.pyc
 __pycache__/
 
