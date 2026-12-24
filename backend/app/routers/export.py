@@ -8,6 +8,13 @@ from ..security import CurrentUser
 
 router = APIRouter(prefix="/export", tags=["Export"])
 
+def _csv_text(value):
+    """Stops spreadsheets from running a cell as a formula: a leading apostrophe makes it text."""
+    if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
+
+
 @router.get("")
 def export_data(
     user: CurrentUser,
@@ -29,7 +36,7 @@ def export_data(
             item = dict(r)
             markers = item.get("detected_markers", [])
             item["detected_markers"] = "; ".join([f"{m.get('term')} ({m.get('category')})" for m in markers])
-            flattened.append(item)
+            flattened.append({key: _csv_text(value) for key, value in item.items()})
 
         df = pd.DataFrame(flattened)
         output = io.StringIO()

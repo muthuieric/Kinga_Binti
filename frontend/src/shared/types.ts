@@ -59,6 +59,18 @@ export interface NarrativeFilters {
   sub_county?: string;
   category?: string;
   search?: string;
+  /** At most 200; the server sends 50 if left out. */
+  limit?: number;
+  /** Narratives to skip. */
+  offset?: number;
+}
+
+/** Counts of what the classifier found in one sub-county. */
+export interface SubCountySignals {
+  total: number;
+  fgm: number;
+  child_marriage: number;
+  advocacy: number;
 }
 
 export interface StatsResponse {
@@ -66,6 +78,7 @@ export interface StatsResponse {
   by_language: Record<string, number>;
   by_category: Record<string, number>;
   by_sub_county: Record<string, number>;
+  signals_by_sub_county: Record<string, SubCountySignals>;
   by_stance: Record<string, number>;
   consent_compliance_rate: number;
 }

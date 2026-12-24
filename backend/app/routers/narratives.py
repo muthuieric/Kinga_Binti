@@ -1,12 +1,15 @@
 from fastapi import APIRouter, HTTPException, Query, status
-from typing import List, Optional, Dict, Any
+from typing import Annotated, List, Optional, Dict, Any
+
+from pydantic import AfterValidator
 
 from ..schemas import (
     NarrativeSubmission,
     SubmitResponse,
     NarrativeRecord,
     BatchImportRequest,
-    BatchImportResponse
+    BatchImportResponse,
+    no_null_characters,
 )
 from ..config import settings
 from ..nlp.classifier import classifier_engine
@@ -23,6 +26,7 @@ from ..database import (
 from ..security import CurrentUser
 
 router = APIRouter(prefix="/narratives", tags=["Narratives"])
+NoNull = Annotated[str, AfterValidator(no_null_characters)]
 
 @router.post("/submit", response_model=SubmitResponse, status_code=status.HTTP_201_CREATED)
 def submit_narrative(submission: NarrativeSubmission, user: CurrentUser):
@@ -333,23 +337,22 @@ def run_kfold_cross_validation(
 @router.get("", response_model=List[NarrativeRecord])
 def list_narratives(
     user: CurrentUser,
-    language: Optional[str] = Query(None, description="Filter by language (Swahili or Maa)"),
-    sub_county: Optional[str] = Query(None, description="Filter by sub-county"),
-    category: Optional[str] = Query(None, description="Filter by category (FGM, Child marriage, etc.)"),
-    search: Optional[str] = Query(None, max_length=200, description="Keyword search in narrative text"),
-    include_synthetic: bool = Query(False, description="Also return generated samples and test records")
+    language: Optional[NoNull] = Query(None, description="Filter by language (Swahili or Maa)"),
+    sub_county: Optional[NoNull] = Query(None, description="Filter by sub-county"),
+    category: Optional[NoNull] = Query(None, description="Filter by category (FGM, Child marriage, etc.)"),
+    search: Optional[NoNull] = Query(None, max_length=200, description="Part of the narrative text or ID"),
+    include_synthetic: bool = Query(False, description="Also return generated samples and test records"),
+    limit: int = Query(50, ge=1, le=200, description="Narratives per page"),
+    offset: int = Query(0, ge=0, le=1_000_000, description="Narratives to skip"),
 ):
-    """Lists stored narratives with optional filters for field validation (Objective 2)."""
+    """
+    Lists stored narratives, newest first, with optional filters for field validation (Objective 2).
+    Returns one page; fewer narratives than `limit` means there are no more.
+    """
     # This is the only way to read narrative texts besides the export, so it covers every read.
     log_action(user, "narratives_read", "narrative")
-    records = get_records(user, SHOWN + SYNTHETIC if include_synthetic else SHOWN)
-    if language:
-        records = [r for r in records if r["language"].lower() == language.lower()]
-    if sub_county:
-        records = [r for r in records if r["sub_county"].lower() == sub_county.lower()]
-    if category:
-        records = [r for r in records if r["prediction_label"].lower() == category.lower()]
-    if search:
-        s = search.lower()
-        records = [r for r in records if s in r["narrative"].lower()]
-    return records
+    return get_records(
+        user, SHOWN + SYNTHETIC if include_synthetic else SHOWN,
+        language=language, sub_county=sub_county, category=category, search=search,
+        limit=limit, offset=offset,
+    )

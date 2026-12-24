@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { CatBadge } from "@/components/CatBadge";
 import { PageHead } from "@/components/PageHead";
 import { QueryNotice } from "@/components/QueryNotice";
-import { useNarratives, useStats, useValidationReport } from "@/hooks/use-queries";
+import { useLatestNarratives, useStats, useValidationReport } from "@/hooks/use-queries";
 import { useCan } from "@/lib/auth";
 import { buildCountyData } from "@/lib/risk-map";
 import {
@@ -71,15 +71,16 @@ function Stats() {
 }
 
 function Activity() {
-  const narratives = useNarratives();
+  const narratives = useLatestNarratives(5);
   const rows = narratives.data;
+  const signals = useStats().data?.signals_by_sub_county;
   const hotspots = useMemo(
     () =>
-      buildCountyData(rows ?? [])
+      buildCountyData(signals ?? {})
         .filter((c) => c.fgm + c.cm > 0)
         .sort((a, b) => b.fgm + b.cm - (a.fgm + a.cm))
         .slice(0, 5),
-    [rows],
+    [signals],
   );
   const max = hotspots[0] ? hotspots[0].fgm + hotspots[0].cm : 1;
 
@@ -100,7 +101,7 @@ function Activity() {
             />
             {rows.length ? (
               <ul className="-mt-4 divide-y">
-                {rows.slice(0, 5).map((n) => (
+                {rows.map((n) => (
                   <li key={n.narrative_id} className="flex items-start gap-4 py-3.5">
                     <span className="mt-0.5 rounded-md bg-muted px-2 py-0.5 text-[11px] font-bold uppercase">
                       {languageCode(n.language)}

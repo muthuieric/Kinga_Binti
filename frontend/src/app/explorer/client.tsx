@@ -52,6 +52,9 @@ export default function ExplorerClient() {
     data: rows = NO_ROWS,
     isPending,
     error,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
   } = useNarratives({
     language,
     sub_county: subCounty,
@@ -134,6 +137,17 @@ export default function ExplorerClient() {
         </select>
       </div>
       <NarrativesTable rows={rows} loading={isPending} error={error} onInspect={setInspect} />
+      {hasNextPage && (
+        <div className="mt-4 text-center">
+          <button
+            onClick={() => fetchNextPage()}
+            disabled={isFetchingNextPage}
+            className="rounded-full border px-5 py-2 text-sm disabled:opacity-50"
+          >
+            {isFetchingNextPage ? "Loading…" : "Load more"}
+          </button>
+        </div>
+      )}
       {inspect && (
         <RecordDialog
           record={inspect}

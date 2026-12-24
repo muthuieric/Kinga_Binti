@@ -140,3 +140,17 @@ SWAHILI_LEXICON = {
     ]
 }
 
+_BUILT_IN = {"english": ENGLISH_LEXICON, "maa": MAA_LEXICON, "swahili": SWAHILI_LEXICON}
+
+
+def build_lexicon(added_terms=()):
+    """{language: {category: [terms]}}: the built-in terms above, then those that admins added."""
+    lexicon = {
+        language: {category: list(terms) for category, terms in categories.items()}
+        for language, categories in _BUILT_IN.items()
+    }
+    for t in added_terms:
+        lexicon[t["language"]][t["category"]].append(
+            {"term": t["term"], "meaning": t["meaning"], "weight": t["weight"]}
+        )
+    return lexicon

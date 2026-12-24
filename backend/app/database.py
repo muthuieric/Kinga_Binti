@@ -7,6 +7,7 @@ or none of it does. See migrations/versions/0001_initial.py for the rules the da
 """
 
 import logging
+import re
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -82,7 +83,7 @@ def open_pool() -> None:
         pool.open()
         pool.wait(timeout=STARTUP_TIMEOUT_SECONDS)
         with pool.connection() as conn:
-            conn.execute("SELECT 1 FROM narratives, users LIMIT 1")
+            conn.execute("SELECT 1 FROM narratives, users, lexicon_terms LIMIT 1")
     except PoolTimeout as exc:
         pool.close()
         raise StorageError(f"PostgreSQL at {where} is not reachable") from exc
@@ -279,8 +280,42 @@ def delete_narrative_record(narrative_id: str, user: User) -> bool:
     return True
 
 
-def get_records(user: User, origins: Sequence[str] = SHOWN) -> List[Dict[str, Any]]:
-    """Narratives of the given origins that the user may see, newest first."""
+def _contains(text: str) -> str:
+    """An ILIKE pattern for the literal text."""
+    return "%" + re.sub(r"([\\%_])", r"\\\1", text) + "%"
+
+
+def get_records(
+    user: User,
+    origins: Sequence[str] = SHOWN,
+    *,
+    language: Optional[str] = None,
+    sub_county: Optional[str] = None,
+    category: Optional[str] = None,
+    search: Optional[str] = None,
+    limit: Optional[int] = None,
+    offset: int = 0,
+) -> List[Dict[str, Any]]:
+    """
+    Narratives of the given origins that the user may see, newest first.
+
+    `search` looks for a piece of the text or of the ID, with or without "KB-NAR-".
+    """
+    params: Dict[str, Any] = {
+        "origins": list(origins), "org_id": user.org_id, "role": user.role, "id": user.id,
+        "limit": limit, "offset": offset,
+    }
+    filters = ""
+    for column, value in (
+        ("c.language", language), ("n.sub_county", sub_county), ("c.prediction_label", category)
+    ):
+        if value:
+            name = column.split(".")[1]
+            filters += f" AND lower({column}) = lower(%({name})s)"
+            params[name] = value
+    if search:
+        filters += " AND (c.body ILIKE %(search)s OR 'KB-NAR-' || n.id::text ILIKE %(search)s)"
+        params["search"] = _contains(search)
     with transaction() as conn:
         rows = conn.execute(
             """
@@ -289,10 +324,11 @@ def get_records(user: User, origins: Sequence[str] = SHOWN) -> List[Dict[str, An
                    c.label, c.prediction_label, c.prediction_score,
                    c.stance AS discourse_stance, c.analysis
             FROM narratives n JOIN narrative_contents c ON c.narrative_id = n.id
-            WHERE n.origin = ANY(%(origins)s) AND """ + _VISIBLE + """
+            WHERE n.origin = ANY(%(origins)s) AND """ + _VISIBLE + filters + """
             ORDER BY n.collected_at DESC, n.id
+            LIMIT %(limit)s OFFSET %(offset)s
             """,
-            {"origins": list(origins), "org_id": user.org_id, "role": user.role, "id": user.id},
+            params,
         ).fetchall()
     for r in rows:
         analysis = r.pop("analysis")
@@ -319,3 +355,27 @@ def get_consents(user: User) -> List[Dict[str, Any]]:
     for r in rows:
         r["occurred_at"] = r["occurred_at"].isoformat()
     return rows
+
+
+def get_lexicon_terms() -> List[Dict[str, Any]]:
+    """The terms that admins added, oldest first."""
+    with transaction() as conn:
+        return conn.execute(
+            "SELECT language, category, term, meaning, weight FROM lexicon_terms ORDER BY id"
+        ).fetchall()
+
+
+def add_lexicon_term(term: Dict[str, Any], user: User) -> bool:
+    """False if an admin already added this term."""
+    with transaction() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO lexicon_terms (language, category, term, meaning, weight, added_by_user_id)
+            VALUES (%(language)s, %(category)s, %(term)s, %(meaning)s, %(weight)s, %(user_id)s)
+            ON CONFLICT (language, category, lower(term)) DO NOTHING RETURNING id::text
+            """,
+            {**term, "user_id": user.id},
+        ).fetchone()
+        if row:
+            audit(conn, "lexicon_term_added", user, "lexicon", row["id"])
+    return row is not None

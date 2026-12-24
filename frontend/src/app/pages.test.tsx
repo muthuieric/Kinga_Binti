@@ -20,6 +20,24 @@ it("explorer debounces search and opens record details", async () => {
   expect(fetch.mock.calls[1]![0]).toContain("search=mah");
 });
 
+it("explorer loads further pages, then stops", async () => {
+  const all = Array.from({ length: 51 }, (_, i) => narrative({ narrative_id: `id-${i}` }));
+  const fetch = stubFetch((url) => {
+    // Something was recorded in between, so the second page repeats a row.
+    const offset = Number(new URL(url, "http://x").searchParams.get("offset") ?? 0);
+    return jsonResponse(offset ? all.slice(49) : all.slice(0, 50));
+  });
+  renderWithQuery(<ExplorerClient />);
+  fireEvent.click(await screen.findByRole("button", { name: "Load more" }));
+  expect(await screen.findByText("id-50")).toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: "Inspect" })).toHaveLength(51);
+  expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
+  expect(fetch.mock.calls.map(([url]) => url.split("?")[1])).toEqual([
+    "limit=50",
+    "limit=50&offset=50",
+  ]);
+});
+
 it("explorer shows why loading failed", async () => {
   stubFetch(() => jsonResponse({ detail: "db down" }, 500));
   renderWithQuery(<ExplorerClient />);
@@ -149,6 +167,7 @@ const EMPTY_STATS = {
   by_category: {},
   by_sub_county: {},
   by_stance: {},
+  signals_by_sub_county: {},
   consent_compliance_rate: 1,
 };
 const EMPTY_REPORT = {
@@ -179,6 +198,16 @@ it.each([
     expect(alert).toHaveTextContent("db down");
   }
   expect(container).not.toHaveTextContent(/\d/);
+});
+
+it("map and hotspots use the server's counts of all narratives", async () => {
+  const signals = { total: 90, fgm: 60, child_marriage: 7, advocacy: 3 };
+  const stats = { ...EMPTY_STATS, signals_by_sub_county: { "Narok West": signals } };
+  stubFetch(backend(stats, EMPTY_REPORT, [narrative()]));
+  renderWithQuery(<MapClient />);
+  expect(await screen.findByText("90")).toBeInTheDocument();
+  renderWithQuery(<Overview />);
+  expect(await screen.findByText("67")).toBeInTheDocument();
 });
 
 it("dashboard shows the backend's figures", async () => {

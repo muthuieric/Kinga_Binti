@@ -16,9 +16,13 @@ import type {
   ValidationReport,
 } from "./types";
 
+/** Narratives loaded at a time. A shorter page is the last one. */
+export const PAGE_SIZE = 50;
+
 const STATUS_TIMEOUT_MS = 8_000;
 // The first translation loads a multi-GB model on CPU.
 const TRANSLATE_TIMEOUT_MS = 180_000;
+const EXPORT_TIMEOUT_MS = 120_000;
 
 const send = (method: "POST" | "PATCH", body?: unknown): RequestInit => ({
   method,
@@ -58,9 +62,11 @@ export function createApi(request: RequestFn) {
       request<UserProfile>(`/api/auth/users/${id}`, send("PATCH", changes)),
     submit: (body: NarrativeSubmission) =>
       request<SubmitResponse>("/api/narratives/submit", post(body)),
+    /** One page, newest first. */
     narratives: (filters: NarrativeFilters = {}) =>
       request<NarrativeRecord[]>(`/api/narratives${toQuery(filters)}`),
-    exportNarratives: () => request<NarrativeRecord[]>("/api/export?format=json"),
+    exportNarratives: () =>
+      request<NarrativeRecord[]>("/api/export?format=json", undefined, EXPORT_TIMEOUT_MS),
     stats: () => request<StatsResponse>("/api/stats"),
     validationReport: () => request<ValidationReport>("/api/narratives/validation-report"),
     ethicsLedger: async () => {

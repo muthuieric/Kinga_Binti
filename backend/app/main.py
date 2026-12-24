@@ -18,6 +18,7 @@ async def lifespan(app: FastAPI):
     logger.info("Initializing Kinga Binti Narrative Detection API...")
     check_settings()
     open_pool()
+    lexicon_router.load_added_terms()
     yield
     close_pool()
     logger.info("Shutting down API services.")

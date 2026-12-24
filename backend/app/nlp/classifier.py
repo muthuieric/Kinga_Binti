@@ -7,14 +7,19 @@ offsets for explainability, and Cohen's Kappa validation metrics.
 
 from typing import Dict, Any, List, Optional
 import re
-from .lexicon import ENGLISH_LEXICON, MAA_LEXICON, SWAHILI_LEXICON
+from .lexicon import build_lexicon
 
 class HarmfulPracticeClassifier:
     def __init__(self):
-        self._compiled_patterns = self._compile_lexicon_patterns()
+        self.use_added_terms([])
+
+    def use_added_terms(self, added_terms: List[Dict[str, Any]]) -> None:
+        """Replaces the terms that admins added. Analyses that are already running finish as before."""
+        self.lexicon = build_lexicon(added_terms)
+        self._compiled_patterns = self._compile_lexicon_patterns(self.lexicon)
 
     @staticmethod
-    def _compile_lexicon_patterns():
+    def _compile_lexicon_patterns(lexicons):
         def compile_set(lexicon, lang_tag):
             compiled = []
             for cat_name, key in (("FGM", "fgm"), ("Child marriage", "child_marriage"), ("Advocacy/Resistance", "advocacy_challenge")):
@@ -23,15 +28,15 @@ class HarmfulPracticeClassifier:
                     if not term:
                         continue
                     try:
-                        pat = re.compile(r'\b' + re.escape(term) + r'\b', re.IGNORECASE)
+                        pat = re.compile(r'(?<!\w)' + re.escape(term) + r'(?!\w)', re.IGNORECASE)
                     except re.error:
                         continue
                     compiled.append((cat_name, lang_tag, term_info, pat))
             return compiled
         return {
-            "english": compile_set(ENGLISH_LEXICON, "English"),
-            "swahili": compile_set(SWAHILI_LEXICON, "Swahili"),
-            "maa": compile_set(MAA_LEXICON, "Maa"),
+            "english": compile_set(lexicons["english"], "English"),
+            "swahili": compile_set(lexicons["swahili"], "Swahili"),
+            "maa": compile_set(lexicons["maa"], "Maa"),
         }
 
     def analyze_text(self, text: str, language: str = "Swahili") -> Dict[str, Any]:
@@ -52,9 +57,10 @@ class HarmfulPracticeClassifier:
         elif "swahili" in lang_lower or "kiswahili" in lang_lower or lang_lower == "sw":
             lang_normalized = "swahili"
 
-        primary = self._compiled_patterns[lang_normalized]
+        patterns = self._compiled_patterns
+        primary = patterns[lang_normalized]
         # For cross-lingual code-switching detection, check other languages
-        alt_langs = [k for k in self._compiled_patterns.keys() if k != lang_normalized]
+        alt_langs = [k for k in patterns if k != lang_normalized]
 
         fgm_score = 0.0
         child_marriage_score = 0.0
@@ -92,7 +98,7 @@ class HarmfulPracticeClassifier:
         # Check code-switching (alternative lexicons)
         for alt_lang in alt_langs:
             alt_display = alt_lang.title()
-            match_terms(self._compiled_patterns[alt_lang], f"Code-switched ({alt_display})", 0.9)
+            match_terms(patterns[alt_lang], f"Code-switched ({alt_display})", 0.9)
 
         # Deduplicate markers by span
         seen_spans = set()

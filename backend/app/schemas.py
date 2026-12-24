@@ -90,12 +90,19 @@ class NarrativeRecord(BaseModel):
     origin: str
     is_synthetic: bool
 
+class SubCountySignals(BaseModel):
+    total: int
+    fgm: int
+    child_marriage: int
+    advocacy: int
+
 class StatsResponse(BaseModel):
     total_narratives: int
     by_language: Dict[str, int]
     by_category: Dict[str, int]
     by_sub_county: Dict[str, int]
     by_stance: Dict[str, int]
+    signals_by_sub_county: Dict[str, SubCountySignals]
     consent_compliance_rate: float
 
 class BatchImportRequest(BaseModel):

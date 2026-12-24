@@ -39,7 +39,15 @@ async function refresh(): Promise<boolean> {
 }
 
 // The login is in HttpOnly cookies, which scripts on the page cannot read.
-const connection = { baseUrl: apiBase(), credentials: "include" as const };
+const connection = {
+  baseUrl: apiBase(),
+  credentials: "include" as const,
+  defaultTimeoutMs: 30_000,
+  timeoutMessage:
+    "The server did not answer in time. If you were saving something, check whether it was saved before you try again.",
+};
+// A 10-minute recording takes minutes on a CPU, and the first one downloads the model.
+const TRANSCRIBE_TIMEOUT_MS = 15 * 60_000;
 const sessionApi = createApi(createRequest(connection));
 const request = createRequest({
   ...connection,
@@ -59,6 +67,10 @@ export const api = {
     const form = new FormData();
     form.append("audio", blob, "recording.webm");
     form.append("language", language);
-    return request<TranscribeResponse>("/api/transcribe", { method: "POST", body: form });
+    return request<TranscribeResponse>(
+      "/api/transcribe",
+      { method: "POST", body: form },
+      TRANSCRIBE_TIMEOUT_MS,
+    );
   },
 };

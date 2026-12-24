@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { PageHead } from "@/components/PageHead";
 import { QueryNotice } from "@/components/QueryNotice";
-import { useNarratives } from "@/hooks/use-queries";
+import { useStats } from "@/hooks/use-queries";
 import { buildCountyData, riskLevel, type MapMetric } from "@/lib/risk-map";
 
 const TONE = [
@@ -27,9 +27,9 @@ const COUNTIES = ["Narok", "Kajiado"];
 export default function MapClient() {
   const [metric, setMetric] = useState<MapMetric>("risk");
   const [sel, setSel] = useState("narok-west");
-  const query = useNarratives();
-  const narratives = query.data;
-  const data = useMemo(() => buildCountyData(narratives ?? []), [narratives]);
+  const query = useStats();
+  const signals = query.data?.signals_by_sub_county;
+  const data = useMemo(() => buildCountyData(signals ?? {}), [signals]);
   const s = data.find((x) => x.id === sel) ?? data[0]!;
   const selectedRisk = riskLevel(s, "risk");
   const tiles: [string, number][] = [
@@ -59,7 +59,7 @@ export default function MapClient() {
         }
       />
       <QueryNotice query={query} what="narratives" />
-      {narratives && (
+      {signals && (
         <div className="mt-4 grid gap-6 lg:grid-cols-3">
           <div className="card-soft space-y-8 p-6 lg:col-span-2">
             {COUNTIES.map((county) => (

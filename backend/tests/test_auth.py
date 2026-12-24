@@ -477,6 +477,8 @@ def test_the_app_role_has_only_the_rights_it_needs(owner):
         "UPDATE refresh_tokens SET expires_at = now()",
         "DELETE FROM refresh_tokens",
         "UPDATE narratives SET org_id = NULL",
+        "UPDATE lexicon_terms SET weight = 1",
+        "DELETE FROM lexicon_terms",
         "INSERT INTO organizations (name, slug) VALUES ('X', 'x')",
         "CREATE TABLE x ()",
         "ALTER TABLE users ADD x int",

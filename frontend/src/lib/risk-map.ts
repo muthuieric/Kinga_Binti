@@ -1,6 +1,5 @@
 import { SUB_COUNTIES, type SubCounty } from "@/lib/kingabinti";
-import { isOpposingStance, toCategory } from "@/shared/domain";
-import type { NarrativeRecord } from "@/shared/types";
+import type { SubCountySignals } from "@/shared/types";
 
 export type MapMetric = "risk" | "fgm" | "cm" | "adv";
 
@@ -11,20 +10,12 @@ export interface CountyData extends SubCounty {
   total: number;
 }
 
-/** Counts per sub-county, taken only from the given narratives. */
-export function buildCountyData(narratives: NarrativeRecord[]): CountyData[] {
-  const data = SUB_COUNTIES.map((s) => ({ ...s, fgm: 0, cm: 0, advocacy: 0, total: 0 }));
-  const byName = new Map<string, CountyData>(data.map((c) => [c.name, c]));
-  for (const r of narratives) {
-    const c = byName.get(r.sub_county);
-    if (!c) continue;
-    c.total++;
-    const category = toCategory(r.prediction_label);
-    if (category === "fgm") c.fgm++;
-    if (category === "child_marriage") c.cm++;
-    if (isOpposingStance(r.discourse_stance)) c.advocacy++;
-  }
-  return data;
+/** Every sub-county with the server's counts, or zeros where nothing was recorded. */
+export function buildCountyData(signals: Record<string, SubCountySignals>): CountyData[] {
+  return SUB_COUNTIES.map((s) => {
+    const { total = 0, fgm = 0, child_marriage: cm = 0, advocacy = 0 } = signals[s.name] ?? {};
+    return { ...s, total, fgm, cm, advocacy };
+  });
 }
 
 const SCORE: Record<MapMetric, (x: CountyData) => number> = {

@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from app import accounts, database, security  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402, F401 (loaded with production settings)
+from app.nlp.classifier import classifier_engine  # noqa: E402
 from app.setup_database import connect_as_owner, setup_database  # noqa: E402
 
 TEST_DATABASE = "kingabinti_test"
@@ -47,9 +48,10 @@ def empty_database(owner):
     with owner.transaction():
         # Only a superuser can switch off the trigger that keeps consent_events append-only.
         owner.execute("SET LOCAL session_replication_role = replica")
-        owner.execute("TRUNCATE narratives, narrative_contents, consent_events, users, refresh_tokens, audit_logs")
+        owner.execute("TRUNCATE narratives, narrative_contents, consent_events, users, refresh_tokens, audit_logs, lexicon_terms")
         owner.execute("DELETE FROM organizations WHERE slug <> 'default'")
     security.login_limiter.reset()
+    classifier_engine.use_added_terms([])
     if database._pool is None:
         database.open_pool()
 

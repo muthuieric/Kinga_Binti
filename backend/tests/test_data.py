@@ -1,0 +1,173 @@
+"""Paging and filters, spreadsheet-safe exports, and lexicon terms that admins add."""
+
+import csv
+import io
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.nlp.classifier import classifier_engine
+from app.routers.lexicon_router import load_added_terms
+from test_storage import SUBMISSION
+
+client = TestClient(app)
+
+
+def submit(**changes):
+    res = client.post("/api/narratives/submit", json={**SUBMISSION, **changes})
+    assert res.status_code == 201, res.text
+    return res.json()["narrative_id"]
+
+
+def texts(**params):
+    res = client.get("/api/narratives", params=params)
+    assert res.status_code == 200, res.text
+    return [r["narrative"] for r in res.json()]
+
+
+# --- Narrative list ------------------------------------------------------------------------------
+
+
+def test_pages_cover_every_narrative_once():
+    expected = [f"Simulizi {i}" for i in range(55)][::-1]
+    for text in expected[::-1]:
+        submit(narrative=text)
+    assert texts() == expected[:50]
+    assert texts(offset=50) == expected[50:]
+    assert texts(limit=2, offset=1) == expected[1:3]
+    assert texts(offset=55) == []
+    # Aggregates count all of them, not one page.
+    stats = client.get("/api/stats").json()
+    assert stats["total_narratives"] == 55
+    assert stats["signals_by_sub_county"]["Narok North"]["total"] == 55
+    assert len(client.get("/api/export").json()) == 55
+
+
+@pytest.mark.parametrize("params", [{"limit": 0}, {"limit": 201}, {"offset": -1}, {"search": "a\0b"}])
+def test_impossible_pages_are_refused(params):
+    assert client.get("/api/narratives", params=params).status_code == 422
+
+
+def test_filters_run_before_paging():
+    submit(narrative="Ukeketaji 100% mbaya", sub_county="Kajiado East")
+    maa = submit(narrative="Emuratare_e nkoitoi", language="Maa")
+    for _ in range(3):
+        submit()
+    assert texts(limit=1, language="maa") == ["Emuratare_e nkoitoi"]
+    assert texts(limit=1, sub_county="kajiado east") == ["Ukeketaji 100% mbaya"]
+    assert texts(limit=1, category="fgm", language="Swahili") == ["Ukeketaji 100% mbaya"]
+    assert texts(search="UKEKET") == ["Ukeketaji 100% mbaya"]
+    # Wildcards are ordinary characters.
+    assert texts(search="100%") == ["Ukeketaji 100% mbaya"]
+    assert texts(search="e_e") == ["Emuratare_e nkoitoi"]
+    assert texts(search="\\") == []
+    assert texts(search="' OR 1=1 --") == []
+    for wanted in (maa, f"kb-nar-{maa[:8]}"):
+        assert texts(search=wanted) == ["Emuratare_e nkoitoi"]
+
+
+def test_signals_per_sub_county():
+    submit(narrative="Ukeketaji umefanyika")
+    submit(narrative="Komesha ukeketaji, tetea elimu kwa wasichana na haki za watoto")
+    submit(sub_county="Kajiado West")
+    listed = client.get("/api/narratives").json()
+    signals = client.get("/api/stats").json()["signals_by_sub_county"]
+    assert set(signals) == {"Narok North", "Kajiado West"}
+    for place, counts in signals.items():
+        here = [r for r in listed if r["sub_county"] == place]
+        assert counts == {
+            "total": len(here),
+            "fgm": sum(r["prediction_label"] == "FGM" for r in here),
+            "child_marriage": sum(r["prediction_label"] == "Child marriage" for r in here),
+            "advocacy": sum("Challenging" in r["discourse_stance"] for r in here),
+        }
+    assert signals["Narok North"]["fgm"] == 2
+
+
+# --- Export --------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("start", ["=", "+", "-", "@", "\t=", " ="])
+def test_exported_text_is_never_a_formula(start):
+    text = f'x{start}HYPERLINK("http://x","a"),\nend'[1:]
+    org = "=1+1"
+    submit(narrative=text, source_org=org)
+    stored = client.get("/api/export").json()[0]["narrative"]  # JSON keeps the text as it is
+    assert stored == text.strip()
+    [row] = csv.DictReader(io.StringIO(client.get("/api/export?format=csv").text, newline=""))
+    assert row["narrative"] == "'" + stored
+    assert row["source_org"] == "'=1+1"
+    assert float(row["prediction_score"]) > 0
+
+
+# --- Lexicon -------------------------------------------------------------------------------------
+
+TERM = {
+    "language": "Maa", "category": "fgm", "term": " Enkipoloo ", "meaning": "Transition rite",
+    "weight": 0.9,
+}
+
+
+def add(**changes):
+    return client.post("/api/lexicon/term", json={**TERM, **changes})
+
+
+def analyse(text, language="Maa"):
+    return classifier_engine.analyze_text(text, language)["prediction_label"]
+
+
+def test_added_terms_are_used_at_once_and_after_a_restart(owner):
+    before = client.get("/api/lexicon").json()["maa"]["total_terms"]
+    assert analyse("Etii enkipoloo taata") == "None"
+    assert add().json()["status"] == "created"
+    assert analyse("Etii enkipoloo taata") == "FGM"
+    assert analyse("Etii enkipolooi taata") == "None"  # whole words only
+
+    classifier_engine.use_added_terms([])  # what a restart forgets
+    assert analyse("Etii enkipoloo taata") == "None"
+    load_added_terms()
+    assert analyse("Etii enkipoloo taata") == "FGM"
+    lexicon = client.get("/api/lexicon").json()["maa"]
+    assert lexicon["total_terms"] == before + 1
+    assert lexicon["categories"]["fgm"][-1] == {
+        "term": "Enkipoloo", "meaning": "Transition rite", "weight": 0.9
+    }
+
+
+def test_the_app_loads_added_terms_when_it_starts(monkeypatch):
+    add()
+    classifier_engine.use_added_terms([])
+    monkeypatch.setattr("app.main.open_pool", lambda: None)
+    monkeypatch.setattr("app.main.close_pool", lambda: None)
+    with client:
+        assert analyse("Etii enkipoloo taata") == "FGM"
+
+
+def test_terms_are_added_once_and_logged(owner):
+    add()
+    assert add(term="ENKIPOLOO").json()["status"] == "already_exists"
+    assert add(language="English", term="FGM").json()["status"] == "already_exists"  # built in
+    assert add(category="child_marriage").json()["status"] == "created"
+    assert owner.execute("SELECT count(*) FROM lexicon_terms").fetchone() == (2,)
+    logged = owner.execute("SELECT resource_id FROM audit_logs WHERE action = 'lexicon_term_added'")
+    ids = owner.execute("SELECT id::text FROM lexicon_terms ORDER BY id").fetchall()
+    assert logged.fetchall() == ids
+
+
+@pytest.mark.parametrize(
+    "changes, status",
+    [
+        ({"language": "French"}, 422), ({"category": "x"}, 400), ({"term": " a "}, 422),
+        ({"term": "a\0b"}, 422), ({"weight": 2}, 422),
+    ],
+)
+def test_invalid_terms_are_refused(changes, status, owner):
+    assert add(**changes).status_code == status
+    assert owner.execute("SELECT count(*) FROM lexicon_terms").fetchone() == (0,)
+
+
+def test_a_term_that_was_not_saved_is_not_used(break_step):
+    break_step("INSERT", "lexicon_terms")
+    assert add().status_code == 503
+    assert analyse("Etii enkipoloo taata") == "None"

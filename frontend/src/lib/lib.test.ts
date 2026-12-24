@@ -1,5 +1,5 @@
-import { expect, it } from "vitest";
-import { narrative } from "@/test/helpers";
+import { expect, it, vi } from "vitest";
+import { api } from "./api";
 import { toAnalysis } from "./analysis";
 import { SUB_COUNTY_NAMES } from "@/shared/domain";
 import { toCsv } from "./csv";
@@ -45,16 +45,16 @@ it("drafts from the glossary, longest phrases first, repeatably", () => {
 });
 
 it("counts only real narratives on the risk map", () => {
-  const empty = buildCountyData([]);
+  const empty = buildCountyData({});
   expect(empty).toHaveLength(11);
   for (const c of empty) {
     expect(c).toMatchObject({ fgm: 0, cm: 0, total: 0, advocacy: 0 });
     expect(riskLevel(c, "risk")).toBe(0);
   }
-  const live = buildCountyData([
-    narrative(),
-    narrative({ prediction_label: "None", discourse_stance: "Challenging" }),
-  ]).find((c) => c.name === "Narok North")!;
+  const live = buildCountyData({
+    "Narok North": { total: 2, fgm: 1, child_marriage: 0, advocacy: 1 },
+    Elsewhere: { total: 9, fgm: 9, child_marriage: 0, advocacy: 0 },
+  }).find((c) => c.name === "Narok North")!;
   expect(live).toMatchObject({ fgm: 1, cm: 0, total: 2, advocacy: 1 });
   expect(riskLevel(live, "adv")).toBe(1);
   expect(riskLevel(live, "risk")).toBe(1);
@@ -73,6 +73,49 @@ it("puts each CSV record on its own line", () => {
   ).toBe("id,n\na,1\nb,2");
 });
 
+it("quotes CSV cells and never exports a formula", () => {
+  const rows = [
+    ["a,b", 'say "x"', "two\nlines"],
+    ["=1+1", "+254", "-x"],
+    ["@a", '\t=HYPERLINK("x")', -5],
+  ];
+  expect(toCsv(["h,1", "b", "c"], rows)).toBe(
+    [
+      '"h,1",b,c',
+      '"a,b","say ""x""","two\nlines"',
+      "'=1+1,'+254,'-x",
+      `'@a,"'\t=HYPERLINK(""x"")",-5`,
+    ].join("\n"),
+  );
+});
+
 it("has a risk-map entry for every backend sub-county", () => {
   expect(SUB_COUNTIES.map((s) => s.name).sort()).toEqual([...SUB_COUNTY_NAMES].sort());
+});
+
+it("gives up on a server that never answers, but leaves time for a long recording", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.stubGlobal("fetch", (_: string, init: RequestInit) => {
+      return new Promise((_resolve, reject) =>
+        init.signal!.addEventListener("abort", () =>
+          reject(new DOMException("aborted", "AbortError")),
+        ),
+      );
+    });
+    const outcome = (request: Promise<unknown>) => {
+      const seen = { message: "" };
+      request.catch((e: Error) => (seen.message = e.message));
+      return seen;
+    };
+    const stats = outcome(api.stats());
+    const audio = outcome(api.transcribeAudio(new Blob(["x"])));
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(stats.message).toMatch(/did not answer in time/);
+    expect(audio.message).toBe("");
+    await vi.advanceTimersByTimeAsync(15 * 60_000);
+    expect(audio.message).toMatch(/did not answer in time/);
+  } finally {
+    vi.useRealTimers();
+  }
 });

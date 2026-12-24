@@ -1,18 +1,19 @@
-import React, { memo, useCallback } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, ListRenderItem, Platform, Alert } from 'react-native';
+import { PAGE_SIZE } from '@shared/api';
 import { can } from '@shared/auth';
 import { pseudonym, toPercent } from '@shared/domain';
 import { errorMessage } from '@shared/http';
 import type { NarrativeRecord } from '@shared/types';
 import { api } from '../api/client';
 import { useAuth } from '../auth';
-import { Card, LoaderHeader, refreshControl, ui } from '../components/ui';
+import { Card, ErrorText, LoaderHeader, PrimaryButton, refreshControl, ui } from '../components/ui';
 import { useFocusLoader } from '../hooks/useFocusLoader';
 import { colors } from '../theme';
 
 const catTone: Record<string, string> = { FGM: colors.risk4, 'Child marriage': colors.risk3, Other: colors.risk2, None: colors.mutedForeground };
 
-const loadNarratives = () => api.narratives();
+const loadNarratives = () => api.narratives({ limit: PAGE_SIZE });
 const keyExtractor = (r: NarrativeRecord, i: number) => r.narrative_id || String(i);
 
 const Badge = ({ label }: { label: string }) => (
@@ -38,8 +39,41 @@ const NarrativeCard = memo(function NarrativeCard({ r, onWithdraw }: {
   );
 });
 
+/** The pages after the first one. Starts again whenever the first page is reloaded. */
+function useOlderNarratives(first: NarrativeRecord[] | null) {
+  const [pages, setPages] = useState<NarrativeRecord[][]>([]);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState('');
+  const current = useRef(first);
+  useEffect(() => {
+    current.current = first;
+    setPages([]);
+    setLoadingMore(false);
+    setMoreError('');
+  }, [first]);
+
+  const loadMore = async () => {
+    setLoadingMore(true);
+    setMoreError('');
+    try {
+      const page = await api.narratives({ limit: PAGE_SIZE, offset: (pages.length + 1) * PAGE_SIZE });
+      if (current.current === first) setPages((p) => [...p, page]);
+    } catch (e) {
+      if (current.current === first) setMoreError(errorMessage(e, 'Failed to load more'));
+    } finally {
+      if (current.current === first) setLoadingMore(false);
+    }
+  };
+
+  const older = useMemo(() => pages.flat(), [pages]);
+  const last = pages.length ? pages[pages.length - 1] : first;
+  return { older, hasMore: last?.length === PAGE_SIZE, loadingMore, moreError, loadMore };
+}
+
 export default function NarrativesScreen() {
   const { data, error, loading, refreshing, reload, refresh } = useFocusLoader(loadNarratives, 'Failed to load narratives');
+  const { older, hasMore, loadingMore, moreError, loadMore } = useOlderNarratives(data);
+  const rows = useMemo(() => data ? [...new Map([...data, ...older].map((r) => [r.narrative_id, r])).values()] : [], [data, older]);
   const mayWithdraw = can(useAuth().user?.role, 'withdrawConsent');
 
   const withdraw = useCallback((r: NarrativeRecord) => {
@@ -66,7 +100,7 @@ export default function NarrativesScreen() {
     <FlatList
       style={ui.screen}
       contentContainerStyle={ui.container}
-      data={data ?? undefined}
+      data={rows}
       keyExtractor={keyExtractor}
       renderItem={renderItem}
       initialNumToRender={8}
@@ -74,6 +108,12 @@ export default function NarrativesScreen() {
       windowSize={7}
       removeClippedSubviews={Platform.OS === 'android'}
       refreshControl={refreshControl(refreshing, refresh)}
+      ListFooterComponent={hasMore ? (
+        <View style={styles.header}>
+          <ErrorText>{moreError}</ErrorText>
+          <PrimaryButton label="Load more" busy={loadingMore} onPress={loadMore} />
+        </View>
+      ) : undefined}
       ListHeaderComponent={
         <View style={styles.header}>
           <LoaderHeader eyebrow="Archive" title="Narratives" loading={loading} error={error} onReload={reload} />
