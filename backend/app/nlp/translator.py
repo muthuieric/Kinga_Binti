@@ -11,8 +11,9 @@ Design notes
   first call to get_translator(). This keeps the API bootable on machines that
   have not provisioned the model (and on CI).
 - CPU friendly: inference is synchronous and can take seconds on CPU, so callers
-  must run it in a worker thread (see routers/translate.py) to avoid blocking
-  the event loop.
+  must run it in a worker thread (see ai_worker.py) to avoid blocking the event loop.
+- One translation at a time: the source language is set on the shared tokenizer and
+  the Maa adapter is switched on the shared model, so a lock covers each translation.
 - Availability reporting: check_availability() returns a structured report so the
   API can answer "why is translation unavailable?" without raising.
 - Non-commercial license: the adapter is cc-by-nc-4.0.
@@ -20,9 +21,11 @@ Design notes
 
 from __future__ import annotations
 
+import importlib.util
 import logging
 import os
 import threading
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from ..config import settings
@@ -32,6 +35,24 @@ logger = logging.getLogger("nlp_translator")
 # Lock guards lazy initialisation so concurrent requests do not load the model twice.
 _load_lock = threading.Lock()
 _translator_instance: Optional["MaaTranslator"] = None
+
+
+def _local_snapshot(model_name: str, cache_dir: str) -> Optional[str]:
+    """The downloaded copy of a model that Hugging Face would load, or None if it is incomplete.
+
+    The cache looks like models--ORG--NAME/{refs/main, snapshots/<commit>/<files>}. Files appear in
+    a snapshot only once they are downloaded; weights are .safetensors or, for NLLB, .bin.
+    """
+    root = Path(cache_dir) / ("models--" + model_name.replace("/", "--"))
+    try:
+        snapshot = root / "snapshots" / (root / "refs" / "main").read_text().strip()
+        # exists() follows the cache's links, so a link to a deleted file does not count.
+        files = [f.name for f in snapshot.iterdir() if f.exists()]
+    except OSError:
+        return None
+    has_config = any(f in ("config.json", "adapter_config.json") for f in files)
+    has_weights = any(f.endswith((".safetensors", ".bin")) for f in files)
+    return str(snapshot) if has_config and has_weights else None
 
 
 class MaaTranslator:
@@ -62,6 +83,7 @@ class MaaTranslator:
         self.tokenizer = None
         self.model = None
         self._loaded = False
+        self._inference_lock = threading.Lock()
 
     # ---------------------------------------------------------------- loading
 
@@ -112,10 +134,9 @@ class MaaTranslator:
         # Check if model is already downloaded locally. If so, enforce local_files_only=True
         # and HF_HUB_OFFLINE=1 to prevent PEFT/Hugging Face Hub from attempting network
         # requests, checking remote file_exists metadata, and retry loops that freeze the app.
-        base_dir_name = "models--" + self.base_model.replace("/", "--")
-        adapter_dir_name = "models--" + self.adapter_model.replace("/", "--")
-        local_base = os.path.isdir(os.path.join(self.cache_dir, base_dir_name, "snapshots"))
-        local_adapter = os.path.isdir(os.path.join(self.cache_dir, adapter_dir_name, "snapshots"))
+        local_base = _local_snapshot(self.base_model, self.cache_dir) is not None
+        adapter_snapshot = _local_snapshot(self.adapter_model, self.cache_dir)
+        local_adapter = adapter_snapshot is not None
 
         if local_base and local_adapter:
             os.environ["HF_HUB_OFFLINE"] = "1"
@@ -142,21 +163,8 @@ class MaaTranslator:
         # Fix vocabulary size mismatch from KnoxDevelopers adapter training
         model.resize_token_embeddings(256205)
 
-        adapter_load_path = self.adapter_model
-        if local_adapter:
-            snapshots_dir = os.path.join(self.cache_dir, adapter_dir_name, "snapshots")
-            try:
-                snapshots = [
-                    os.path.join(snapshots_dir, s)
-                    for s in os.listdir(snapshots_dir)
-                    if os.path.isdir(os.path.join(snapshots_dir, s))
-                ]
-                if snapshots:
-                    # Pass the exact local filesystem path to PeftModel so it completely
-                    # skips remote Hugging Face API checks and connection timeouts.
-                    adapter_load_path = snapshots[0]
-            except Exception:
-                pass
+        # An exact local path makes PeftModel skip remote Hugging Face checks and timeouts.
+        adapter_load_path = adapter_snapshot or self.adapter_model
 
         logger.info("Applying LoRA adapter '%s'...", adapter_load_path)
         model = PeftModel.from_pretrained(
@@ -193,16 +201,27 @@ class MaaTranslator:
         max_new_tokens: Optional[int] = None,
         source_lang: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Translates a string across supported language pairs:
+        """Translates a string, after any translation that is already running.
+
+        Supported language pairs:
         - English -> Maa (via NLLB-200 + KnoxDevelopers LoRA adapter)
         - English -> Swahili (via NLLB-200 native)
         - Swahili -> English (via NLLB-200 native)
 
         Returns the translated text plus language codes and engine metadata.
         """
-        if not self._loaded:
-            self.load()
+        with self._inference_lock:
+            if not self._loaded:
+                self.load()
+            return self._translate(text, target_lang, max_new_tokens, source_lang)
 
+    def _translate(
+        self,
+        text: str,
+        target_lang: Optional[str],
+        max_new_tokens: Optional[int],
+        source_lang: Optional[str],
+    ) -> Dict[str, Any]:
         import contextlib
         import torch
 
@@ -321,12 +340,12 @@ def check_availability() -> Dict[str, Any]:
         report["reason"] = "Translation disabled via TRANSLATOR_ENABLED=false."
         return report
 
-    missing: List[str] = []
-    for module_name in ("torch", "transformers", "peft", "safetensors"):
-        try:
-            __import__(module_name)
-        except ImportError:
-            missing.append(module_name)
+    # find_spec does not import the packages, which would take seconds.
+    missing = [
+        name
+        for name in ("torch", "transformers", "peft", "safetensors")
+        if importlib.util.find_spec(name) is None
+    ]
     report["missing_dependencies"] = missing
 
     if missing:
@@ -337,20 +356,9 @@ def check_availability() -> Dict[str, Any]:
         )
         return report
 
-    # Look for a locally cached snapshot so we can say whether a download is pending.
-    cache_dir = settings.TRANSLATION_CACHE_DIR
-    try:
-        entries = os.listdir(cache_dir)
-    except OSError:
-        entries = []
-
-    weights_present = any(
-        os.path.isdir(os.path.join(cache_dir, entry))
-        and any(
-            f.endswith(".safetensors")
-            for f in os.listdir(os.path.join(cache_dir, entry))
-        )
-        for entry in entries
+    weights_present = all(
+        _local_snapshot(name, settings.TRANSLATION_CACHE_DIR)
+        for name in (settings.TRANSLATION_BASE_MODEL, settings.TRANSLATION_ADAPTER_MODEL)
     )
     report["weights_present"] = weights_present
 

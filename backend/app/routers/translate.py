@@ -2,18 +2,40 @@
 English -> Maa translation endpoints backed by NLLB-200 + LoRA adapter.
 
 The model is heavy (~3.5 GB on first download) and CPU inference is synchronous,
-so translation runs in a thread pool and the model is loaded lazily on first use.
+so translation runs in a worker thread and the model is loaded lazily on first use.
 """
+
+import logging
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field, StringConstraints
-from typing import Annotated, Any, Dict, List, Optional
+from typing import Annotated, Any, Callable, Dict, List, Optional
 
-from starlette.concurrency import run_in_threadpool
+from ..ai_worker import AIWorker
+from ..nlp.translator import MaaTranslator, check_availability, get_translator
 
-from ..nlp.translator import check_availability, get_translator
-
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/translate", tags=["English to Maa Translation"])
+_worker = AIWorker("translator")
+
+
+async def _run(job: Callable[[MaaTranslator], Any]) -> Any:
+    """Runs a translation in the worker thread, loading (or downloading) the model first."""
+    try:
+        return await _worker.run(lambda: job(get_translator()))
+    except ImportError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except Exception:
+        logger.exception("Translation error")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Translation failed. Please try again.",
+        )
 
 
 TRANSLATE_MAX_CHARS = 2_000  # same as in frontend/src/shared/domain.ts
@@ -53,7 +75,7 @@ class BatchTranslationRequest(BaseModel):
 
 
 @router.get("/status")
-async def translation_status() -> Dict[str, Any]:
+def translation_status() -> Dict[str, Any]:
     """
     Reports whether the English->Maa translator is usable in this deployment,
     including missing dependencies or a pending weights download.
@@ -78,31 +100,14 @@ async def translate_text(request: TranslationRequest) -> Dict[str, Any]:
     standard orthography, so it should be reviewed by a Maa speaker before it is
     relied on for anything community-facing.
     """
-    try:
-        # get_translator() triggers a multi-GB download on first use, so it must
-        # not run on the event loop.
-        translator = await run_in_threadpool(get_translator)
-        result = await run_in_threadpool(
-            translator.translate,
+    result = await _run(
+        lambda translator: translator.translate(
             request.text,
             request.target_language,
             request.max_new_tokens,
             request.source_language,
         )
-    except ImportError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc),
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Translation failed: {exc}",
-        )
+    )
 
     if result.get("target_language") == "Maa":
         result["license"] = "cc-by-nc-4.0 (non-commercial use only)"
@@ -116,26 +121,11 @@ async def translate_text(request: TranslationRequest) -> Dict[str, Any]:
 @router.post("/batch")
 async def translate_batch(request: BatchTranslationRequest) -> Dict[str, Any]:
     """Translates several short texts across supported language pairs."""
-    try:
-        translator = await run_in_threadpool(get_translator)
-        results = await run_in_threadpool(
-            translator.translate_batch,
-            request.texts,
-            request.target_language,
-            request.source_language,
+    results = await _run(
+        lambda translator: translator.translate_batch(
+            request.texts, request.target_language, request.source_language
         )
-    except ImportError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc),
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Translation failed: {exc}",
-        )
+    )
 
     return {
         "count": len(results),
