@@ -33,6 +33,8 @@ def submit(**changes):
         {"source_org": "   "},
         {"source_org": "x" * 101},
         {"label": "zzz"},
+        {"narrative": "Simulizi \0 mbaya"},
+        {"source_org": "CBO\0"},
     ],
     ids=str,
 )

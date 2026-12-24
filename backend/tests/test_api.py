@@ -103,19 +103,19 @@ def test_stats_and_export():
     seed_corpus()
 
     # Stats
-    stats_res = client.get("/api/stats")
+    stats_res = client.get("/api/stats?include_synthetic=true")
     assert stats_res.status_code == 200
     stats = stats_res.json()
     assert stats["total_narratives"] >= 3
     assert stats["consent_compliance_rate"] == 1.0
 
     # JSON Export
-    export_json = client.get("/api/export?format=json")
+    export_json = client.get("/api/export?format=json&include_synthetic=true")
     assert export_json.status_code == 200
     assert len(export_json.json()) >= 3
 
     # CSV Export
-    export_csv = client.get("/api/export?format=csv")
+    export_csv = client.get("/api/export?format=csv&include_synthetic=true")
     assert export_csv.status_code == 200
     assert "text/csv" in export_csv.headers["content-type"]
     assert "narrative_id" in export_csv.text
@@ -205,7 +205,7 @@ def test_corpus_seeder_and_heatmap():
 def test_kfold_cross_validation():
     """Objective 1 & 2: Test Stratified 5-Fold Cross Validation."""
     seed_corpus()
-    kfold_res = client.get("/api/narratives/kfold-benchmark?k=5")
+    kfold_res = client.get("/api/narratives/kfold-benchmark?k=5&include_synthetic=true")
     assert kfold_res.status_code == 200
     data = kfold_res.json()
     assert data["status"] == "completed"

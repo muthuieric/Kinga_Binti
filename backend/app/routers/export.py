@@ -3,17 +3,20 @@ import json
 from fastapi import APIRouter, Query, Response
 import pandas as pd
 
-from ..database import get_all_records
+from ..database import SHOWN, SYNTHETIC, get_records
 
 router = APIRouter(prefix="/export", tags=["Export"])
 
 @router.get("")
-async def export_data(format: str = Query("json", pattern="^(json|csv)$")):
+def export_data(
+    format: str = Query("json", pattern="^(json|csv)$"),
+    include_synthetic: bool = False,
+):
     """
     Exports combined narrative analysis and metadata in CSV or JSON.
     Enables offline research evaluation and cross-validation against CBO records (Objective 2).
     """
-    records = get_all_records()
+    records = get_records(SHOWN + SYNTHETIC if include_synthetic else SHOWN)
 
     if format == "csv":
         # Flatten detected markers into a readable comma-separated string for CSV export

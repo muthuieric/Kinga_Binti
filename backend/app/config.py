@@ -22,14 +22,9 @@ def _load_dotenv(path: Path) -> None:
             os.environ[key] = value
 
 
-# Repo-root .env (two levels up from backend/app/), if present.
+# Repo-root .env (three levels up from this file), if present.
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _load_dotenv(_REPO_ROOT / ".env")
-
-# Absolute fallback storage paths, anchored at the repo root so the backend
-# finds the same data files no matter which CWD uvicorn starts from.
-_SQLITE_DEFAULT = str(_REPO_ROOT / "backend" / "narratives_meta.db")
-_JSON_DEFAULT = str(_REPO_ROOT / "backend" / "narratives_docs.json")
 
 
 def _env_str(name: str, default: str) -> str:
@@ -59,26 +54,15 @@ class Settings(BaseModel):
     VERSION: str = "1.0.0"
     API_V1_STR: str = "/api"
 
-    # PostgreSQL Configuration
+    # PostgreSQL. The app connects with the limited POSTGRES_APP_USER role; the owner
+    # (POSTGRES_USER) is only used by app/setup_database.py. Passwords have no default.
     POSTGRES_HOST: str = _env_str("POSTGRES_HOST", "localhost")
     POSTGRES_PORT: int = _env_int("POSTGRES_PORT", 5432)
     POSTGRES_DB: str = _env_str("POSTGRES_DB", "narratives_meta")
     POSTGRES_USER: str = _env_str("POSTGRES_USER", "kingabinti_admin")
-    # No default password: credentials come from the environment / .env file.
-    # If unset, the PostgreSQL connection fails and storage falls back to SQLite.
     POSTGRES_PASSWORD: str = _env_str("POSTGRES_PASSWORD", "")
-
-
-    # MongoDB Configuration
-    MONGO_URI: str = _env_str("MONGO_URI", "mongodb://localhost:27017/narratives_db")
-    MONGO_DB: str = _env_str("MONGO_DB", "narratives_db")
-
-    # Local fallback storage paths (when live external DB servers are unavailable).
-    # Absolute (anchored at repo root) so the backend finds the same files no
-    # matter which working directory uvicorn is started from. Env overrides may
-    # still be relative — those resolve against the process CWD as before.
-    SQLITE_PATH: str = _env_str("SQLITE_PATH", _SQLITE_DEFAULT)
-    JSON_DOCS_PATH: str = _env_str("JSON_DOCS_PATH", _JSON_DEFAULT)
+    POSTGRES_APP_USER: str = _env_str("POSTGRES_APP_USER", "kingabinti_app")
+    POSTGRES_APP_PASSWORD: str = _env_str("POSTGRES_APP_PASSWORD", "")
 
     # Ethical Consent Requirement
     ENFORCE_STRICT_CONSENT: bool = True

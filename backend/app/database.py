@@ -1,433 +1,236 @@
-import json
-import os
-import sqlite3
-import tempfile
-import uuid
-from copy import deepcopy
-from datetime import datetime, timezone
-from typing import Dict, Any, List, Optional
+"""
+PostgreSQL storage for narratives and consent events.
+
+A narrative is one row in `narratives` (who and where) and one in `narrative_contents` (text and
+analysis). Every save and every withdrawal is a single transaction, so either all of it happens
+or none of it does. See migrations/versions/0001_initial.py for the rules the database enforces.
+"""
+
 import logging
+import uuid
+from contextlib import contextmanager
+from datetime import datetime
+from typing import Any, Dict, Iterator, List, Optional, Sequence
+
+import psycopg
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+from psycopg_pool import ConnectionPool, PoolTimeout
 
 from .config import settings
 
 logger = logging.getLogger("db_service")
 
+STARTUP_TIMEOUT_SECONDS = 30
+REQUEST_TIMEOUT_SECONDS = 5
+
+FIELD = "field"
+UNVERIFIED = "unverified"
+GENERATED_SAMPLE = "generated_sample"
+AUTOMATED_TEST = "automated_test"
+SYNTHETIC = (GENERATED_SAMPLE, AUTOMATED_TEST)
+# Nobody has confirmed what unverified records are, so they are shown but never evaluated.
+SHOWN = (FIELD, UNVERIFIED)
+EVALUATED = (FIELD,)
+
+# Parts of an analysis that are only displayed, never filtered on.
+_ANALYSIS_KEYS = ("confidence_breakdown", "detected_markers", "cultural_context_notes")
+
+_pool: Optional[ConnectionPool] = None
+
 
 class StorageError(RuntimeError):
-    """Stored data could not be read. The API answers 503 (see main.py)."""
+    """PostgreSQL is unavailable or refused the operation. The API answers 503 (see main.py)."""
 
 
-# Verdict written by earlier versions for any keyword match, including survivor testimony.
-# Stored records keep it; readers see "Needs review" instead.
-_LEGACY_STANCE = "Perpetuating / Cultural Affirmation"
-
-
-# Global states
-_use_sqlite_fallback = True
-_use_json_fallback = True
-_pg_pool = None
-_mongo_client = None
-_initialized = False
-_records_cache: Optional[List[Dict[str, Any]]] = None
-
-
-def _invalidate_records_cache():
-    global _records_cache
-    _records_cache = None
-
-
-def _ensure_initialized():
-    if not _initialized:
-        init_databases()
-
-
-def init_databases():
-    """Initializes SQL and NoSQL storage with automatic fallback."""
-    global _use_sqlite_fallback, _use_json_fallback, _pg_pool, _mongo_client, _initialized
-
-    # 1. SQL Initialization (PostgreSQL or SQLite fallback)
+def open_pool() -> None:
+    """Connects to PostgreSQL. Raises StorageError if it is not usable within 30 seconds."""
+    global _pool
+    pool = ConnectionPool(
+        kwargs={
+            "host": settings.POSTGRES_HOST,
+            "port": settings.POSTGRES_PORT,
+            "dbname": settings.POSTGRES_DB,
+            "user": settings.POSTGRES_APP_USER,
+            "password": settings.POSTGRES_APP_PASSWORD,
+            "connect_timeout": REQUEST_TIMEOUT_SECONDS,
+            "options": "-c timezone=UTC -c statement_timeout=30s",
+            "row_factory": dict_row,
+        },
+        min_size=1,
+        max_size=10,
+        timeout=REQUEST_TIMEOUT_SECONDS,
+        # Replaces connections that died, e.g. after a PostgreSQL restart.
+        check=ConnectionPool.check_connection,
+        open=False,
+    )
+    where = f"{settings.POSTGRES_HOST}:{settings.POSTGRES_PORT}/{settings.POSTGRES_DB}"
     try:
-        import psycopg2
-        conn = psycopg2.connect(
-            host=settings.POSTGRES_HOST,
-            port=settings.POSTGRES_PORT,
-            dbname=settings.POSTGRES_DB,
-            user=settings.POSTGRES_USER,
-            password=settings.POSTGRES_PASSWORD,
-            connect_timeout=3
-        )
-        with conn.cursor() as cur:
-            cur.execute("""
-                CREATE TABLE IF NOT EXISTS narrative_metadata (
-                    id SERIAL PRIMARY KEY,
-                    narrative_id VARCHAR(64) UNIQUE NOT NULL,
-                    age_band VARCHAR(20) NOT NULL,
-                    gender VARCHAR(20) NOT NULL,
-                    sub_county VARCHAR(50) NOT NULL,
-                    source_org VARCHAR(100) NOT NULL,
-                    consent_given BOOLEAN NOT NULL,
-                    consent_timestamp TIMESTAMP NOT NULL DEFAULT NOW(),
-                    date_collected TIMESTAMP DEFAULT NOW()
-                );
-            """)
-            conn.commit()
-        conn.close()
-        _use_sqlite_fallback = False
-        logger.info("Connected to PostgreSQL successfully.")
-    except Exception as e:
-        logger.warning(f"PostgreSQL connection failed ({e}). Using SQLite fallback.")
-        _use_sqlite_fallback = True
-        # Never create an empty DB in a stray CWD: resolve to absolute first so
-        # a misconfigured SQLITE_PATH can't silently hide the real data file.
-        sqlite_path = os.path.abspath(settings.SQLITE_PATH)
-        parent = os.path.dirname(sqlite_path)
-        if parent:
-            os.makedirs(parent, exist_ok=True)
-        if sqlite_path != os.path.abspath(settings.SQLITE_PATH):
-            logger.info(f"Resolved SQLite path to {sqlite_path}")
-        conn = sqlite3.connect(sqlite_path)
-        with conn:
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS narrative_metadata (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    narrative_id TEXT UNIQUE NOT NULL,
-                    age_band TEXT NOT NULL,
-                    gender TEXT NOT NULL,
-                    sub_county TEXT NOT NULL,
-                    source_org TEXT NOT NULL,
-                    consent_given INTEGER NOT NULL,
-                    consent_timestamp TEXT NOT NULL,
-                    date_collected TEXT NOT NULL
-                );
-            """)
-        conn.close()
+        pool.open()
+        pool.wait(timeout=STARTUP_TIMEOUT_SECONDS)
+        with pool.connection() as conn:
+            conn.execute("SELECT 1 FROM narratives LIMIT 1")
+    except PoolTimeout as exc:
+        pool.close()
+        raise StorageError(f"PostgreSQL at {where} is not reachable") from exc
+    except psycopg.Error as exc:
+        pool.close()
+        raise StorageError(
+            f"PostgreSQL at {where} is not set up ({exc}). Run: python -m app.setup_database"
+        ) from exc
+    _pool = pool
+    logger.info("Connected to PostgreSQL at %s.", where)
 
-    # 2. NoSQL Initialization (MongoDB or JSON documents fallback)
+
+def close_pool() -> None:
+    global _pool
+    if _pool is not None:
+        _pool.close()
+        _pool = None
+
+
+@contextmanager
+def transaction() -> Iterator[psycopg.Connection]:
+    """A pooled connection. Commits at the end of the block, rolls back on any error."""
+    if _pool is None:
+        raise StorageError("The database connection is not open")
     try:
-        import pymongo
-        client = pymongo.MongoClient(settings.MONGO_URI, serverSelectionTimeoutMS=2000)
-        client.server_info() # force connection check
-        _mongo_client = client
-        _use_json_fallback = False
-        logger.info("Connected to MongoDB successfully.")
-    except Exception as e:
-        logger.warning(f"MongoDB connection failed ({e}). Using local JSON document store.")
-        _use_json_fallback = True
-        os.makedirs(os.path.dirname(settings.JSON_DOCS_PATH), exist_ok=True)
-        if not os.path.exists(settings.JSON_DOCS_PATH):
-            _write_json_docs([])
-
-    _initialized = True
-    _invalidate_records_cache()
+        with _pool.connection() as conn:
+            yield conn
+    except (psycopg.Error, PoolTimeout) as exc:
+        raise StorageError(str(exc)) from exc
 
 
-def _load_json_docs() -> List[Dict[str, Any]]:
-    if not os.path.exists(settings.JSON_DOCS_PATH):
-        return []
-    try:
-        with open(settings.JSON_DOCS_PATH, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError) as exc:
-        # Never treat an unreadable file as empty: the next save would erase it.
-        raise StorageError(f"{settings.JSON_DOCS_PATH} cannot be read: {exc}") from exc
-    if not isinstance(data, list):
-        raise StorageError(f"{settings.JSON_DOCS_PATH} does not contain a list of records")
-    return data
+def ping() -> None:
+    with transaction() as conn:
+        conn.execute("SELECT 1")
 
 
-def _write_json_docs(docs: List[Dict[str, Any]]):
-    """Replaces the file in one step, so a crash leaves the old or the new version, never half."""
-    folder = os.path.dirname(os.path.abspath(settings.JSON_DOCS_PATH))
-    os.makedirs(folder, exist_ok=True)
-    # mkstemp creates the file readable and writable by its owner only (mode 600).
-    fd, tmp_path = tempfile.mkstemp(dir=folder, prefix=".narratives_docs.json.")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(docs, f, indent=2, ensure_ascii=False)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp_path, settings.JSON_DOCS_PATH)
-    except BaseException:
-        os.unlink(tmp_path)
-        raise
-
-
-def save_narrative_record(
+def insert_narrative(
+    conn: psycopg.Connection,
+    narrative_id: str,
     metadata: Dict[str, Any],
-    narrative_doc: Dict[str, Any]
-) -> str:
-    """
-    Saves unstructured narrative into NoSQL and structured metadata into SQL.
-    Ensures pseudonymised linkage using narrative_id.
-    """
-    _ensure_initialized()
-    narrative_id = str(uuid.uuid4())
-    now_iso = datetime.now(timezone.utc).isoformat()
-
-    narrative_doc = dict(narrative_doc)
-    narrative_doc["narrative_id"] = narrative_id
-    narrative_doc["created_at"] = now_iso
-
-    # Save to NoSQL
-    if not _use_json_fallback and _mongo_client:
-        db = _mongo_client[settings.MONGO_DB]
-        db.narratives.insert_one(dict(narrative_doc))
-    else:
-        docs = _load_json_docs()
-        docs.append(narrative_doc)
-        _write_json_docs(docs)
-
-    # Save to SQL
-    if not _use_sqlite_fallback:
-        import psycopg2
-        conn = psycopg2.connect(
-            host=settings.POSTGRES_HOST,
-            port=settings.POSTGRES_PORT,
-            dbname=settings.POSTGRES_DB,
-            user=settings.POSTGRES_USER,
-            password=settings.POSTGRES_PASSWORD
-        )
-        with conn.cursor() as cur:
-            cur.execute("""
-                INSERT INTO narrative_metadata
-                (narrative_id, age_band, gender, sub_county, source_org, consent_given, consent_timestamp, date_collected)
-                VALUES (%s, %s, %s, %s, %s, %s, NOW(), NOW())
-            """, (
-                narrative_id,
-                metadata["age_band"],
-                metadata["gender"],
-                metadata["sub_county"],
-                metadata["source_org"],
-                metadata["consent_given"]
-            ))
-            conn.commit()
-        conn.close()
-    else:
-        conn = sqlite3.connect(settings.SQLITE_PATH)
-        with conn:
-            conn.execute("""
-                INSERT INTO narrative_metadata
-                (narrative_id, age_band, gender, sub_county, source_org, consent_given, consent_timestamp, date_collected)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                narrative_id,
-                metadata["age_band"],
-                metadata["gender"],
-                metadata["sub_county"],
-                metadata["source_org"],
-                1 if metadata["consent_given"] else 0,
-                now_iso,
-                now_iso
-            ))
-        conn.close()
-
-    _invalidate_records_cache()
-    return narrative_id
+    doc: Dict[str, Any],
+    *,
+    origin: str,
+    source: str,
+    collected_at: Optional[datetime] = None,
+    stance_source: str = "lexicon_v2",
+    is_legacy: bool = False,
+) -> None:
+    """Adds one narrative with its text and consent event to the caller's transaction."""
+    row = {
+        **metadata,
+        **doc,
+        "id": narrative_id,
+        "origin": origin,
+        "source": source,
+        "is_legacy": is_legacy,
+        "collected_at": collected_at,
+        "stance_source": stance_source,
+        "analysis": Jsonb({k: doc[k] for k in _ANALYSIS_KEYS if k in doc}),
+    }
+    conn.execute(
+        """
+        INSERT INTO narratives
+            (id, age_band, gender, sub_county, source_org, origin, is_legacy, collected_at)
+        VALUES (%(id)s, %(age_band)s, %(gender)s, %(sub_county)s, %(source_org)s, %(origin)s,
+                %(is_legacy)s, COALESCE(%(collected_at)s, now()))
+        """,
+        row,
+    )
+    conn.execute(
+        """
+        INSERT INTO narrative_contents
+            (narrative_id, body, language, label, prediction_label, prediction_score,
+             stance, stance_source, analysis)
+        VALUES (%(id)s, %(narrative)s, %(language)s, %(label)s, %(prediction_label)s,
+                %(prediction_score)s, %(discourse_stance)s, %(stance_source)s, %(analysis)s)
+        """,
+        row,
+    )
+    conn.execute(
+        """
+        INSERT INTO consent_events (narrative_id, event, occurred_at, source)
+        VALUES (%(id)s, 'granted', COALESCE(%(collected_at)s, now()), %(source)s)
+        """,
+        row,
+    )
 
 
-def save_narrative_records_bulk(records: List[Dict[str, Any]]) -> List[str]:
-    """
-    Saves multiple (metadata, narrative_doc) pairs efficiently.
-    Each item must be {"metadata": {...}, "narrative_doc": {...}}.
-    """
-    if not records:
-        return []
-    _ensure_initialized()
-    now_iso = datetime.now(timezone.utc).isoformat()
-    ids: List[str] = []
-    prepared_docs = []
-    prepared_meta = []
-
-    for item in records:
-        narrative_id = str(uuid.uuid4())
-        ids.append(narrative_id)
-        doc = dict(item.get("narrative_doc", {}))
-        doc["narrative_id"] = narrative_id
-        doc["created_at"] = now_iso
-        prepared_docs.append(doc)
-        meta = dict(item.get("metadata", {}))
-        meta["narrative_id"] = narrative_id
-        meta["now_iso"] = now_iso
-        prepared_meta.append(meta)
-
-    # NoSQL / JSON batch
-    if not _use_json_fallback and _mongo_client:
-        db = _mongo_client[settings.MONGO_DB]
-        # insert_many mutates docs by adding _id; use copies
-        db.narratives.insert_many([dict(d) for d in prepared_docs])
-    else:
-        docs = _load_json_docs()
-        docs.extend(prepared_docs)
-        _write_json_docs(docs)
-
-    # SQL batch
-    if not _use_sqlite_fallback:
-        import psycopg2
-        conn = psycopg2.connect(
-            host=settings.POSTGRES_HOST,
-            port=settings.POSTGRES_PORT,
-            dbname=settings.POSTGRES_DB,
-            user=settings.POSTGRES_USER,
-            password=settings.POSTGRES_PASSWORD
-        )
-        with conn.cursor() as cur:
-            cur.executemany("""
-                INSERT INTO narrative_metadata
-                (narrative_id, age_band, gender, sub_county, source_org, consent_given, consent_timestamp, date_collected)
-                VALUES (%s, %s, %s, %s, %s, %s, NOW(), NOW())
-            """, [(
-                m["narrative_id"], m.get("age_band"), m.get("gender"),
-                m.get("sub_county"), m.get("source_org"), m.get("consent_given")
-            ) for m in prepared_meta])
-            conn.commit()
-        conn.close()
-    else:
-        conn = sqlite3.connect(settings.SQLITE_PATH)
-        with conn:
-            conn.executemany("""
-                INSERT INTO narrative_metadata
-                (narrative_id, age_band, gender, sub_county, source_org, consent_given, consent_timestamp, date_collected)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """, [(
-                m["narrative_id"], m.get("age_band"), m.get("gender"),
-                m.get("sub_county"), m.get("source_org"),
-                1 if m.get("consent_given") else 0,
-                m["now_iso"], m["now_iso"]
-            ) for m in prepared_meta])
-        conn.close()
-
-    _invalidate_records_cache()
+def save_narrative_records_bulk(
+    records: List[Dict[str, Any]], *, origin: str = FIELD, source: str = "api"
+) -> List[str]:
+    """Saves {"metadata": {...}, "narrative_doc": {...}} items: all of them, or none on failure."""
+    ids = [str(uuid.uuid4()) for _ in records]
+    with transaction() as conn:
+        for narrative_id, item in zip(ids, records):
+            insert_narrative(
+                conn, narrative_id, item["metadata"], item["narrative_doc"],
+                origin=origin, source=source,
+            )
     return ids
 
 
-def _delete_narrative_doc(narrative_id: str) -> bool:
-    """Deletes the narrative text. Returns whether there was any."""
-    if not _use_json_fallback and _mongo_client:
-        narratives = _mongo_client[settings.MONGO_DB].narratives
-        return narratives.delete_one({"narrative_id": narrative_id}).deleted_count > 0
-    docs = _load_json_docs()
-    kept = [d for d in docs if d.get("narrative_id") != narrative_id]
-    if len(kept) == len(docs):
-        return False
-    _write_json_docs(kept)
-    return True
+def save_narrative_record(metadata: Dict[str, Any], narrative_doc: Dict[str, Any]) -> str:
+    return save_narrative_records_bulk([{"metadata": metadata, "narrative_doc": narrative_doc}])[0]
 
 
 def delete_narrative_record(narrative_id: str) -> bool:
     """
-    Permanently deletes a narrative's SQL metadata and its NoSQL text.
-    Returns False if neither store had anything under this ID.
-
-    Raises if either store fails. The SQL delete is committed only after the text is
-    gone, so on failure the metadata row survives and the withdrawal can be retried.
+    Withdraws consent: deletes the narrative with its text and logs the withdrawal, all or nothing.
+    Returns False if there is no such narrative.
     """
-    _ensure_initialized()
-    if _use_sqlite_fallback:
-        conn = sqlite3.connect(settings.SQLITE_PATH)
-        query = "DELETE FROM narrative_metadata WHERE narrative_id = ?"
-    else:
-        import psycopg2
-        conn = psycopg2.connect(
-            host=settings.POSTGRES_HOST,
-            port=settings.POSTGRES_PORT,
-            dbname=settings.POSTGRES_DB,
-            user=settings.POSTGRES_USER,
-            password=settings.POSTGRES_PASSWORD,
-            connect_timeout=5
+    try:
+        narrative_id = str(uuid.UUID(narrative_id))
+    except ValueError:
+        return False
+    with transaction() as conn:
+        # A second request for the same ID waits here for the first, then finds no row.
+        if not conn.execute("DELETE FROM narratives WHERE id = %s", (narrative_id,)).rowcount:
+            return False
+        conn.execute(
+            "INSERT INTO consent_events (narrative_id, event, source) VALUES (%s, 'withdrawn', 'api')",
+            (narrative_id,),
         )
-        query = "DELETE FROM narrative_metadata WHERE narrative_id = %s"
-
-    try:
-        cur = conn.cursor()
-        cur.execute(query, (narrative_id,))
-        had_metadata = cur.rowcount > 0
-        had_text = _delete_narrative_doc(narrative_id)
-        conn.commit()
-        return had_metadata or had_text
-    except Exception:
-        conn.rollback()
-        raise
-    finally:
-        conn.close()
-        _invalidate_records_cache()
+    return True
 
 
-def _read_docs() -> List[Dict[str, Any]]:
-    if not _use_json_fallback and _mongo_client:
-        return list(_mongo_client[settings.MONGO_DB].narratives.find({}, {"_id": 0}))
-    return _load_json_docs()
+def get_records(origins: Sequence[str] = SHOWN) -> List[Dict[str, Any]]:
+    """Narratives of the given origins, newest first."""
+    with transaction() as conn:
+        rows = conn.execute(
+            """
+            SELECT n.id::text AS narrative_id, n.age_band, n.gender, n.sub_county, n.source_org,
+                   n.origin, n.is_synthetic, n.collected_at, c.body AS narrative, c.language,
+                   c.label, c.prediction_label, c.prediction_score,
+                   c.stance AS discourse_stance, c.analysis
+            FROM narratives n JOIN narrative_contents c ON c.narrative_id = n.id
+            WHERE n.origin = ANY(%s)
+            ORDER BY n.collected_at DESC, n.id
+            """,
+            (list(origins),),
+        ).fetchall()
+    for r in rows:
+        analysis = r.pop("analysis")
+        r["date_collected"] = r.pop("collected_at").isoformat()
+        r["consent_given"] = True  # withdrawing consent deletes the row
+        r["detected_markers"] = analysis.get("detected_markers", [])
+        r["cultural_context_notes"] = analysis.get("cultural_context_notes", "")
+    return rows
 
 
-def _read_metadata() -> List[Dict[str, Any]]:
-    query = "SELECT * FROM narrative_metadata ORDER BY id DESC"
-    if _use_sqlite_fallback:
-        conn = sqlite3.connect(settings.SQLITE_PATH)
-        try:
-            conn.row_factory = sqlite3.Row
-            return [dict(row) for row in conn.execute(query)]
-        finally:
-            conn.close()
-
-    import psycopg2
-    from psycopg2.extras import RealDictCursor
-    conn = psycopg2.connect(
-        host=settings.POSTGRES_HOST,
-        port=settings.POSTGRES_PORT,
-        dbname=settings.POSTGRES_DB,
-        user=settings.POSTGRES_USER,
-        password=settings.POSTGRES_PASSWORD,
-        connect_timeout=5
-    )
-    try:
-        with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute(query)
-            return cur.fetchall()
-    finally:
-        conn.close()
-
-
-def get_all_records() -> List[Dict[str, Any]]:
-    """
-    Retrieves merged SQL metadata and NoSQL narrative analysis records.
-    Raises StorageError if either store cannot be read, so an outage never looks like "no records".
-    """
-    global _records_cache
-    _ensure_initialized()
-    if _records_cache is not None:
-        return [dict(r) for r in _records_cache]
-
-    try:
-        docs_by_id = {d["narrative_id"]: d for d in _read_docs() if d.get("narrative_id")}
-        meta_rows = _read_metadata()
-    except StorageError:
-        raise
-    except Exception as exc:
-        raise StorageError(f"Reading stored narratives failed: {exc}") from exc
-
-    # Merge
-    combined = []
-    for meta in meta_rows:
-        nid = meta["narrative_id"]
-        doc = docs_by_id.get(nid, {})
-        stance = doc.get("discourse_stance", "")
-        item = {
-            "narrative_id": nid,
-            "age_band": meta["age_band"],
-            "gender": meta["gender"],
-            "sub_county": meta["sub_county"],
-            "source_org": meta["source_org"],
-            "consent_given": bool(meta["consent_given"]),
-            "date_collected": str(meta.get("date_collected", "")),
-            "narrative": doc.get("narrative", ""),
-            "language": doc.get("language", ""),
-            "label": doc.get("label", ""),
-            "prediction_label": doc.get("prediction_label", ""),
-            "prediction_score": doc.get("prediction_score", 0.0),
-            "discourse_stance": "Needs review" if stance == _LEGACY_STANCE else stance,
-            "detected_markers": doc.get("detected_markers", []),
-            "cultural_context_notes": doc.get("cultural_context_notes", "")
-        }
-        combined.append(item)
-
-    _records_cache = combined
-    return [dict(r) for r in combined]
+def get_consents() -> List[Dict[str, Any]]:
+    """The consent behind every stored narrative, whatever its origin, newest first."""
+    with transaction() as conn:
+        rows = conn.execute(
+            """
+            SELECT n.id::text AS narrative_id, n.source_org, e.occurred_at, e.source
+            FROM narratives n
+            JOIN consent_events e ON e.narrative_id = n.id AND e.event = 'granted'
+            ORDER BY e.occurred_at DESC, n.id
+            """
+        ).fetchall()
+    for r in rows:
+        r["occurred_at"] = r["occurred_at"].isoformat()
+    return rows

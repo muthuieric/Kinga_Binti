@@ -2,7 +2,6 @@
 
 import pytest
 
-from app import database
 from app.nlp.classifier import classifier_engine
 
 
@@ -28,17 +27,3 @@ def test_keyword_matches_need_review(text):
 def test_advocacy_and_neutral_text_keep_their_stance():
     assert stance("Stop FGM and protect girls in our village.") == "Challenging / Resisting Practice"
     assert stance("The rains came early and the cattle are healthy.") == "Neutral / Descriptive"
-
-
-def test_old_verdicts_are_shown_as_needing_review_but_not_rewritten():
-    old = "Perpetuating / Cultural Affirmation"
-    metadata = {
-        "age_band": "Over 40",
-        "gender": "Female",
-        "sub_county": "Narok North",
-        "source_org": "Test CBO",
-        "consent_given": True,
-    }
-    database.save_narrative_record(metadata, {"narrative": "Simulizi", "discourse_stance": old})
-    assert [r["discourse_stance"] for r in database.get_all_records()] == ["Needs review"]
-    assert database._load_json_docs()[0]["discourse_stance"] == old

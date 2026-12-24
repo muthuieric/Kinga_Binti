@@ -9,12 +9,20 @@ from ..schemas import (
     BatchImportResponse
 )
 from ..nlp.classifier import classifier_engine
-from ..database import save_narrative_record, get_all_records, save_narrative_records_bulk
+from ..database import (
+    EVALUATED,
+    GENERATED_SAMPLE,
+    SHOWN,
+    SYNTHETIC,
+    get_records,
+    save_narrative_record,
+    save_narrative_records_bulk,
+)
 
 router = APIRouter(prefix="/narratives", tags=["Narratives"])
 
 @router.post("/submit", response_model=SubmitResponse, status_code=status.HTTP_201_CREATED)
-async def submit_narrative(submission: NarrativeSubmission):
+def submit_narrative(submission: NarrativeSubmission):
     """
     Submits a field narrative with mandatory consent gating.
     Enforces Ubuntu-informed ethical model (Objective 3):
@@ -34,7 +42,7 @@ async def submit_narrative(submission: NarrativeSubmission):
         language=submission.language
     )
 
-    # 2. Prepare NoSQL Document
+    # 2. Prepare text and analysis
     narrative_doc = {
         "narrative": submission.narrative,
         "language": submission.language,
@@ -47,7 +55,7 @@ async def submit_narrative(submission: NarrativeSubmission):
         "cultural_context_notes": analysis_result["cultural_context_notes"]
     }
 
-    # 3. Prepare SQL Metadata
+    # 3. Prepare metadata
     metadata = {
         "age_band": submission.age_band,
         "gender": submission.gender,
@@ -56,7 +64,7 @@ async def submit_narrative(submission: NarrativeSubmission):
         "consent_given": submission.consent_given
     }
 
-    # 4. Save to Hybrid Storage
+    # 4. Save both, or neither
     narrative_id = save_narrative_record(metadata=metadata, narrative_doc=narrative_doc)
 
     return SubmitResponse(
@@ -67,7 +75,7 @@ async def submit_narrative(submission: NarrativeSubmission):
 
 
 @router.post("/batch-import", response_model=BatchImportResponse, status_code=status.HTTP_201_CREATED)
-async def batch_import_narratives(request_data: BatchImportRequest):
+def batch_import_narratives(request_data: BatchImportRequest):
     """
     Imports a batch of qualitative field narratives from a CBO (e.g. Tareto Africa Trust).
     Computes inter-annotator agreement (Cohen's Kappa) and accuracy against ground truth (Objective 2).
@@ -111,7 +119,7 @@ async def batch_import_narratives(request_data: BatchImportRequest):
         imported_count += 1
 
     if to_save:
-        save_narrative_records_bulk(to_save)
+        save_narrative_records_bulk(to_save, source="batch_import")
 
     validation_report = classifier_engine.compute_validation_metrics(ground_truths, predictions)
 
@@ -124,12 +132,13 @@ async def batch_import_narratives(request_data: BatchImportRequest):
 
 
 @router.get("/validation-report")
-async def get_corpus_validation_report():
+def get_corpus_validation_report(include_synthetic: bool = False):
     """
-    Computes real-time inter-annotator agreement metrics across all stored narratives in the corpus.
+    Computes agreement metrics across field narratives. Synthetic records are added on request;
+    unverified ones never are.
     Directly evaluates Objective 2 (target F1 >= 0.75).
     """
-    records = get_all_records()
+    records = get_records(EVALUATED + SYNTHETIC if include_synthetic else EVALUATED)
     valid_records = [r for r in records if r.get("label") and r.get("prediction_label")]
     gts = [r["label"] for r in valid_records]
     preds = [r["prediction_label"] for r in valid_records]
@@ -138,7 +147,7 @@ async def get_corpus_validation_report():
 
 
 @router.post("/seed-corpus")
-async def seed_benchmark_corpus(count: int = Query(50, ge=5, le=800)):
+def seed_benchmark_corpus(count: int = Query(50, ge=5, le=800)):
     """
     Seeds the repository with realistic Swahili and Maa field narratives from Narok & Kajiado Counties.
     Supports thesis benchmarking (Objective 1 & Objective 2).
@@ -170,7 +179,7 @@ async def seed_benchmark_corpus(count: int = Query(50, ge=5, le=800)):
         to_save.append({"metadata": meta, "narrative_doc": doc})
 
     if to_save:
-        save_narrative_records_bulk(to_save)
+        save_narrative_records_bulk(to_save, origin=GENERATED_SAMPLE, source=GENERATED_SAMPLE)
     inserted = len(to_save)
 
     return {
@@ -196,12 +205,12 @@ SUB_COUNTY_COORDS = {
 
 
 @router.get("/geographic-heatmap")
-async def get_geographic_heatmap():
+def get_geographic_heatmap(include_synthetic: bool = False):
     """
     Returns aggregated spatial discourse prevalence across Narok & Kajiado Sub-Counties.
     Operationalises Section 5.2 & Objective 2 for GIS spatial risk mapping.
     """
-    records = get_all_records()
+    records = get_records(SHOWN + SYNTHETIC if include_synthetic else SHOWN)
     by_loc: Dict[str, List[Any]] = {}
 
     for r in records:
@@ -242,12 +251,14 @@ async def get_geographic_heatmap():
 
 
 @router.get("/kfold-benchmark")
-async def run_kfold_cross_validation(k: int = Query(5, ge=2, le=10)):
+def run_kfold_cross_validation(
+    k: int = Query(5, ge=2, le=10), include_synthetic: bool = False
+):
     """
     Executes Stratified K-Fold Cross-Validation on the active corpus (Objective 1 & 2).
     Evaluates Macro F1, Precision, Recall across k validation folds.
     """
-    records = get_all_records()
+    records = get_records(EVALUATED + SYNTHETIC if include_synthetic else EVALUATED)
     valid_records = [r for r in records if r.get("label") and r.get("narrative")]
 
     if len(valid_records) < k:
@@ -310,14 +321,15 @@ async def run_kfold_cross_validation(k: int = Query(5, ge=2, le=10)):
 
 
 @router.get("", response_model=List[NarrativeRecord])
-async def list_narratives(
+def list_narratives(
     language: Optional[str] = Query(None, description="Filter by language (Swahili or Maa)"),
     sub_county: Optional[str] = Query(None, description="Filter by sub-county"),
     category: Optional[str] = Query(None, description="Filter by category (FGM, Child marriage, etc.)"),
-    search: Optional[str] = Query(None, max_length=200, description="Keyword search in narrative text")
+    search: Optional[str] = Query(None, max_length=200, description="Keyword search in narrative text"),
+    include_synthetic: bool = Query(False, description="Also return generated samples and test records")
 ):
     """Lists stored narratives with optional filters for field validation (Objective 2)."""
-    records = get_all_records()
+    records = get_records(SHOWN + SYNTHETIC if include_synthetic else SHOWN)
     if language:
         records = [r for r in records if r["language"].lower() == language.lower()]
     if sub_county:

@@ -1,7 +1,7 @@
 import hashlib
 import logging
 from fastapi import APIRouter, HTTPException, status
-from ..database import delete_narrative_record, get_all_records
+from ..database import StorageError, delete_narrative_record, get_consents
 
 logger = logging.getLogger("ethics")
 
@@ -13,26 +13,26 @@ def compute_consent_hash(narrative_id: str, consent_timestamp: str, source_org: 
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 @router.get("/audit-ledger")
-async def get_consent_audit_ledger():
+def get_consent_audit_ledger():
     """
     Returns an auditable ledger of all consent records.
     Demonstrates Objective 3 compliance (Ubuntu Data Sovereignty, ACM FAccT 2025).
     """
-    records = get_all_records()
     ledger = []
 
-    for r in records:
+    for r in get_consents():
         nid = r["narrative_id"]
-        ts = r.get("date_collected") or "2026-08-01T00:00:00"
-        cbo = r.get("source_org") or "Tareto Africa Trust"
-        fingerprint = compute_consent_hash(nid, str(ts), cbo)
+        ts = r["occurred_at"]
+        cbo = r["source_org"]
+        fingerprint = compute_consent_hash(nid, ts, cbo)
 
         ledger.append({
             "narrative_id": nid,
             "pseudonymised_token": f"KB-NAR-{nid[:8].upper()}",
-            "consent_given": r.get("consent_given", True),
+            "consent_given": True,
             "consent_timestamp": ts,
             "custodian_cbo": cbo,
+            "source": r["source"],
             "cryptographic_hash": fingerprint,
             "framework_compliance": {
                 "ubuntu_communal_trust": "Verified",
@@ -49,15 +49,15 @@ async def get_consent_audit_ledger():
     }
 
 @router.post("/withdraw-consent/{narrative_id}")
-async def withdraw_consent(narrative_id: str):
+def withdraw_consent(narrative_id: str):
     """
     Right-to-be-forgotten / Consent revocation endpoint.
     Purges the narrative upon community or narrator request. Replies "revoked" only
-    when every store confirmed the deletion; 404 if there was nothing to delete, otherwise 503.
+    once the deletion is committed; 404 if there was nothing to delete, otherwise 503.
     """
     try:
         found = delete_narrative_record(narrative_id)
-    except Exception:
+    except StorageError:
         logger.exception("Consent withdrawal failed for narrative %s", narrative_id)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

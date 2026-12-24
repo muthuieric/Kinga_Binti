@@ -1,5 +1,5 @@
 from typing import Annotated, Any, Dict, List, Literal, get_args
-from pydantic import BaseModel, BeforeValidator, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints
 
 # Accepted values and limits. The web and mobile forms use the same ones from
 # frontend/src/shared/domain.ts; tests/test_validation.py fails if the two differ.
@@ -26,9 +26,16 @@ NARRATIVE_MAX_CHARS = 10_000
 SOURCE_ORG_MAX_CHARS = 100  # column width in PostgreSQL
 BATCH_MAX_ITEMS = 500
 
+def _no_null_characters(value: str) -> str:
+    if "\0" in value:
+        raise ValueError("must not contain null characters")  # PostgreSQL cannot store them
+    return value
+
+
 SourceOrg = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=SOURCE_ORG_MAX_CHARS),
+    AfterValidator(_no_null_characters),
 ]
 
 
@@ -41,6 +48,7 @@ class NarrativeSubmission(BaseModel):
     narrative: Annotated[
         str,
         StringConstraints(strip_whitespace=True, min_length=5, max_length=NARRATIVE_MAX_CHARS),
+        AfterValidator(_no_null_characters),
     ] = Field(..., description="Community narrative text in English, Swahili or Maa")
     language: Language
     age_band: Annotated[AgeBand, BeforeValidator(_use_en_dash)]
@@ -79,6 +87,8 @@ class NarrativeRecord(BaseModel):
     discourse_stance: str
     detected_markers: List[Dict[str, Any]]
     cultural_context_notes: str
+    origin: str
+    is_synthetic: bool
 
 class StatsResponse(BaseModel):
     total_narratives: int

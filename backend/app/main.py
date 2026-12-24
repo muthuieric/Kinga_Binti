@@ -7,7 +7,7 @@ import os
 
 from .config import settings
 from .body_limit import BodySizeLimitMiddleware
-from .database import StorageError, init_databases
+from .database import StorageError, close_pool, open_pool, ping
 from .routers import narratives, export, stats
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -15,10 +15,11 @@ logger = logging.getLogger("main")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: Initialize hybrid SQL and NoSQL storage
+    # Without PostgreSQL the API must not start: open_pool() raises after 30 seconds.
     logger.info("Initializing Kinga Binti Narrative Detection API...")
-    init_databases()
+    open_pool()
     yield
+    close_pool()
     logger.info("Shutting down API services.")
 
 app = FastAPI(
@@ -96,12 +97,21 @@ def _translation_summary() -> dict:
 
 # Backward-compatibility routes matching original paper specification (Figure 3 and Figure 4)
 @app.post("/submit", response_model=SubmitResponse, status_code=201, tags=["Paper Compatibility"])
-async def submit_legacy(submission: NarrativeSubmission):
-    return await narratives.submit_narrative(submission)
+def submit_legacy(submission: NarrativeSubmission):
+    return narratives.submit_narrative(submission)
 
 @app.get("/export", tags=["Paper Compatibility"])
-async def export_legacy(format: str = Query("json", pattern="^(json|csv)$")):
-    return await export.export_data(format)
+def export_legacy(
+    format: str = Query("json", pattern="^(json|csv)$"),
+    include_synthetic: bool = False,
+):
+    return export.export_data(format, include_synthetic)
+
+@app.get("/api/health/ready", tags=["Health"])
+def readiness_check():
+    """200 only while PostgreSQL answers; used by the container health check."""
+    ping()
+    return {"status": "ready"}
 
 @app.get("/health", tags=["Health"])
 @app.get("/api/health", tags=["Health"])
