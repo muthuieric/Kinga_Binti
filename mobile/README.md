@@ -50,4 +50,4 @@ npx expo start -c    # scan QR with Expo Go (SDK 58)
 | Finding | Severity | Fix | Risk until then |
 |---|---|---|---|
 | `decode-uri-component`, through `query-string` and `@react-navigation/*` 6 | High (6 entries) | Move to React Navigation 7 and test all tabs and the login on a phone | A crafted link could freeze the app. The app sets up no deep links (no `linking` in `App.tsx`), so links are not parsed |
-| `minimatch`, through `@expo/fingerprint` and `expo` | Moderate (3 entries) | Update Expo when a version with the fix is out | Used by the build tools on the developer's computer, not in the app |
+| `minimatch`, through `@expo/fingerprint` and `expo` | Moderate (3 entries) | Update Expo when a version with the fix is out (58.1.5 does not have it) | Used by the build tools on the developer's computer, not in the app |
