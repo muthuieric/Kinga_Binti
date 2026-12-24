@@ -458,6 +458,10 @@ venv/bin/pip install -r requirements-dev.txt   # once
 venv/bin/python -m pytest tests
 ```
 
+GitHub runs these tests on every push and pull request, along with the type checks, ESLint, the unit
+tests and build of the web app, and the type check and Android bundle of the phone app. See
+`.github/workflows/ci.yml`. It uses a temporary database, no secrets, and downloads no models.
+
 ### Translation tests
 
 ```bash
