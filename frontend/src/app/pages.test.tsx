@@ -203,6 +203,7 @@ it("capture refuses to submit without consent, then submits and shows the result
   fireEvent.click(screen.getByRole("button", { name: "Analyse narrative" }));
   expect(await screen.findByText("note from backend")).toBeInTheDocument();
   expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string)).toEqual({
+    narrative_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
     narrative: text,
     language: "Swahili",
     age_band: "26–35",

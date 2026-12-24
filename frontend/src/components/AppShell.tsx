@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AccountMenu } from "./AccountMenu";
 import { AuthGate } from "./AuthGate";
+import { PendingBadge } from "./OutboxPanel";
 import { LangSwitch, NavLinks, OnlineBadge } from "./site-header";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -25,6 +26,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             linkClass="py-1.5 transition hover:bg-muted hover:text-foreground"
           />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:ml-auto">
+            <PendingBadge />
             <OnlineBadge />
             <LangSwitch />
             <AccountMenu />

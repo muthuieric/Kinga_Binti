@@ -59,11 +59,14 @@ function subscribeOnline(onChange: () => void) {
 
 export function OnlineBadge() {
   const { t } = useT();
-  const online = useSyncExternalStore(
+  const { offline } = useAuth();
+  const connected = useSyncExternalStore(
     subscribeOnline,
     () => navigator.onLine,
     () => true,
   );
+  // The browser may have a network while our server cannot be reached.
+  const online = connected && !offline;
   return (
     <span
       className={`flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs ${online ? "text-success" : "text-warning"}`}

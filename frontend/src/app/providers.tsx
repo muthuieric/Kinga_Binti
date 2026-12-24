@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { AuthProvider } from "@/lib/auth";
 import { I18nProvider } from "@/lib/i18n";
+import { OutboxSync } from "@/lib/outbox";
 
 function createQueryClient() {
   return new QueryClient({
@@ -34,7 +35,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <I18nProvider>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <OutboxSync />
+          {children}
+        </AuthProvider>
       </I18nProvider>
     </QueryClientProvider>
   );

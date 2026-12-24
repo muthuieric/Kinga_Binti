@@ -52,6 +52,7 @@ export const profile = (over: Partial<UserProfile> = {}): UserProfile => ({
 export const authAs = (user: Auth["user"], over: Partial<Auth> = {}): Auth => ({
   user,
   error: "",
+  offline: false,
   retry: vi.fn(),
   login: vi.fn(async () => {}),
   logout: vi.fn(async () => {}),
