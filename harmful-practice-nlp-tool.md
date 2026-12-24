@@ -35,10 +35,14 @@ The schema is defined in `backend/app/migrations/versions/`:
 - `narratives`: one row per narrative with age band, gender, sub-county, organisation, collection date and `origin` (`field`, `unverified`, `generated_sample`, `automated_test`).
 - `narrative_contents`: the text, label, prediction, stance and analysis. Deleted together with its `narratives` row; neither can exist alone.
 - `consent_events`: `granted` and `withdrawn` events by narrative ID. Rows can only be added, and a withdrawn ID can never be stored again.
+- `organizations`, `users`, `refresh_tokens`: accounts and sessions. Every narrative belongs to an organization, and field workers see only their own.
+- `audit_logs`: logins, reads, exports, withdrawals and user changes, without narrative text. Rows can only be added.
 
 ---
 
 ## 4. API Endpoints (FastAPI)
+
+All of these need a login, except the health check. The README lists what each role may do.
 
 1. `POST /api/submit`:
    - Enforces `consent_given == True` (HTTP 400 rejection if False).

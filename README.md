@@ -38,8 +38,8 @@ Narratives can be entered in **English**, **Swahili (Kiswahili)** or **Maa**, ar
 - **Explainable AI (XAI) token highlighter** — Token-level visual breakdown of dialect terms, semantic weights, and translations on the narrative.
 - **Field validation** — Automated comparison of NLP predictions against community annotations, with Cohen's Kappa and Macro F1.
 - **Narrative explorer & audit archive** — Searchable repository with sub-county filters and verifiable consent records.
-- **Consent withdrawal** — Consent can be withdrawn after the fact via the ethics API, which removes the associated record.
-- **Form persistence** — Narrative form data is persisted to `localStorage` (key: `kingabinti-narrative-form`). If you navigate away and return, your input is restored. Data clears automatically on successful submission.
+- **Consent withdrawal** — Consent can be withdrawn from a narrative's record, which deletes the narrative.
+- **Logins and roles** — Everyone logs in, and sees only what their role and organization allow.
 
 ---
 
@@ -47,64 +47,48 @@ Narratives can be entered in **English**, **Swahili (Kiswahili)** or **Maa**, ar
 
 ### Opening the app
 
-Once both servers are running, open **http://localhost:3000** in your browser.
+Open **http://localhost:3000** during local development, or `https://YOUR_DOMAIN` on a server, and log in. Accounts are made by an admin; see [Logins, roles and organizations](#logins-roles-and-organizations) for the first one. With a temporary password, the app asks for a new one before anything else.
 
-### Navigation
+### Pages
 
-The top navigation bar has been intentionally simplified. It contains only:
-- **Brand / NG logo** — returns you to the home page (role picker). Clicking it stays on `/` (no auto-redirect).
-- **Role badge** — shows your current role context.
-- **Connection badge** — shows whether the browser is online.
-- **Language switcher** — toggle between English, Swahili, and Maa.
+The navigation bar shows the pages your role can open, next to the connection badge, the language switcher (English, Swahili, Maa) and your account.
 
-All desktop and mobile navigation links (Collect Data, Translate, Review, Map, Validation, Archive, Export) have been **removed** from the navbar and mobile drawer. To reach any view, navigate directly by typing the URL path:
+| Page | URL path | Who | What it does |
+|------|----------|-----|--------------|
+| Home | `/` | Everyone | Overview |
+| Dashboard | `/dashboard` | Everyone | Figures on the narratives you can see |
+| Capture | `/capture` | Everyone | Narrative form with consent gate and analysis |
+| Translate | `/translate` | Everyone | English → Maasai translation |
+| Explorer | `/explorer` | Everyone | Search, filter and open narratives. Withdrawing consent and exporting are here, for the roles that may |
+| Risk map | `/map` | Reviewer, coordinator, admin | Risk and practice prevalence by sub-county |
+| Validation | `/validation` | Reviewer, coordinator, admin | Agreement with human labels (Cohen's Kappa, Macro F1) |
+| Ethics ledger | `/ethics` | Coordinator, admin | When consent was given and withdrawn |
+| Users | `/admin/users` | Admin | Add users, change roles, set temporary passwords, deactivate accounts |
 
-| View | URL path | What it does |
-|------|----------|--------------|
-| Home / Role picker | `/` | Landing page; shows role picker |
-| Collect Data | `/collect` | Narrative entry form with consent gate and NLP analysis |
-| Translate | `/translate` | English → Maasai translation tool |
-| Review | `/review` | Review and annotate predictions |
-| Map | `/map` | Geographic heatmap of risk and practice prevalence |
-| Validation | `/validation` | Agreement metrics (Cohen's Kappa, Macro F1) and batch import |
-| Archive | `/archive` | Searchable narrative explorer with filters |
-| Export | `/export` | CSV / JSON download portal |
+### Submitting a narrative
 
-### Submitting a narrative (Collect Data)
+1. Open **Capture** and enter the narrative in English, Swahili or Maa.
+2. Select language, age band, gender, sub-county, source organisation, and practice label.
+3. Check the informed-consent box (mandatory — submissions without consent are rejected).
+4. Submit. The analysis appears on the same page.
 
-1. Go to `http://localhost:3000/collect`.
-2. Enter the narrative text in English, Swahili or Maa.
-3. Select language, age band, gender, sub-county, source organisation, and practice label.
-4. Check the informed-consent box (mandatory — submissions without consent are rejected).
-5. Submit. The NLP analysis result appears immediately below the form.
-
-### Form data persistence
-
-If you fill out part of the Collect Data form and navigate away, your input is saved to `localStorage`. When you return to `/collect`, the form repopulates with what you entered. Data clears automatically after a successful submission.
-
-### Validation page
-
-Go to `http://localhost:3000/validation` to see real-time agreement metrics across all stored narratives: total evaluated, accuracy, macro F1, Cohen's Kappa, per-class precision/recall/F1, and a confusion matrix. Annotated batches can be imported through `POST /api/narratives/batch-import`.
-
-**Note:** The Validation page fetches metrics from the backend at `/api/narratives/validation-report` and shows an error if the backend cannot be reached. Generated sample records are included in the figures and make them look better than field results would.
-
-### Archive, Export, Map
-
-- **Archive** (`/archive`): search and filter stored narratives by language, sub-county, category, or keyword.
-- **Export** (`/export`): download all narratives as CSV or JSON.
-- **Map** (`/map`): geographic heatmap of risk and practice prevalence by sub-county.
+If the network drops, submissions fail with an error and are not queued. Keep the page open and submit again once you are back online: narrative text is not saved in the browser.
 
 ---
 
 ## 3. Architecture
 
-- **Frontend:** Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, Lucide icons.
+- **Entry point:** Caddy. On a server it is the only container with public ports (80 and 443). It serves the web app and `/api` on one HTTPS address.
+- **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, Lucide icons.
+- **Mobile:** Expo app in `mobile/`; see [mobile/README.md](mobile/README.md).
 - **Backend:** FastAPI (Python 3.12), Pydantic v2, Uvicorn async ASGI server.
 - **NLP engine:** Multilingual classification with domain-specific morphological lexicons for English, Swahili and Maa.
 - **Storage:** PostgreSQL 16 only. There is no fallback: if it cannot be reached the API does not start, and requests answer `503`.
   - `narratives` — age band, gender, sub-county, organisation, date, and where the record came from (`origin`).
   - `narrative_contents` — the text and its analysis. PostgreSQL refuses one without the other.
   - `consent_events` — when consent was given or withdrawn. Rows are only ever added, and stay after a narrative is deleted.
+  - `organizations`, `users`, `refresh_tokens` — accounts. Passwords are stored as Argon2id hashes and refresh tokens as SHA-256 hashes.
+  - `audit_logs` — who did what and when, without narrative text. Rows are only ever added.
   - Records with `origin` `field` or `unverified` appear in the app. `generated_sample` and `automated_test` records are left out unless a request adds `include_synthetic=true`. Accuracy figures use `field` records only.
 - **Orchestration:** Docker Compose multi-container setup.
 
@@ -113,8 +97,9 @@ Go to `http://localhost:3000/validation` to see real-time agreement metrics acro
 ## 4. Project Structure
 
 ```
-├── docker-compose.yml              # Postgres, migrations, FastAPI, Next.js
-├── docker-compose.dev.yml          # Local development: opens Postgres on 127.0.0.1:5433
+├── docker-compose.yml              # Caddy, Postgres, migrations, FastAPI, Next.js
+├── docker-compose.dev.yml          # Local development: opens ports 3000, 8000 and 5433 on 127.0.0.1
+├── Caddyfile                       # HTTPS, routing, security headers, upload limits
 ├── run-dev.sh                      # Local launcher (Postgres and both servers)
 ├── .env.example                    # Environment template (copy to .env)
 ├── .env                            # Local secrets — gitignored, never commit
@@ -125,6 +110,8 @@ Go to `http://localhost:3000/validation` to see real-time agreement metrics acro
 │   ├── app/
 │   │   ├── main.py                 # FastAPI app, CORS, lifespan, legacy routes
 │   │   ├── config.py               # Settings
+│   │   ├── security.py             # Passwords, tokens and the role table (ACCESS)
+│   │   ├── accounts.py             # Users, sessions and the audit log
 │   │   ├── database.py             # PostgreSQL connection pool and queries
 │   │   ├── setup_database.py       # Creates the database, app role and tables
 │   │   ├── migrations/             # Alembic migrations (plain SQL)
@@ -134,43 +121,27 @@ Go to `http://localhost:3000/validation` to see real-time agreement metrics acro
 │   │   │   ├── classifier.py       # Trilingual classification & stance engine
 │   │   │   └── corpus_generator.py # Synthetic corpus generation
 │   │   └── routers/
+│   │       ├── auth.py             # Login, sessions, users
 │   │       ├── narratives.py       # Submit, list, batch import, validation, heatmap
 │   │       ├── export.py           # CSV / JSON export
 │   │       ├── stats.py            # Aggregated corpus statistics
 │   │       ├── ethics.py           # Consent audit ledger and withdrawal
 │   │       └── lexicon_router.py   # Cultural & dialect lexicon access
-│   ├── scripts/                    # Backup, import from the old files, rollback
+│   ├── scripts/                    # First admin, backup, import from the old files, rollback
 │   ├── tests/                      # Run on a separate kingabinti_test database
 │   ├── Dockerfile
 │   └── requirements.txt
+├── mobile/                         # Expo app (Android, iOS)
 └── frontend/
     ├── src/
-    │   ├── app/
-    │   │   ├── page.tsx            # Home / role picker
-    │   │   ├── collect/page.tsx    # Narrative entry form
-    │   │   ├── translate/page.tsx  # English → Maasai translation
-    │   │   ├── review/page.tsx     # Review and annotate
-    │   │   ├── map/page.tsx        # Geographic heatmap
-    │   │   ├── validation/page.tsx # Validation metrics & batch import
-    │   │   ├── archive/page.tsx    # Searchable narrative explorer
-    │   │   ├── export/page.tsx     # CSV / JSON download portal
-    │   │   ├── layout.tsx
-    │   │   └── globals.css
-    │   ├── components/
-    │   │   ├── Navbar.tsx           # Navigation, language switcher, sync badge
-    │   │   ├── NarrativeForm.tsx    # Bilingual narrative input form (+ localStorage persistence)
-    │   │   ├── ConsentModal.tsx     # Informed-consent explanation
-    │   │   ├── LanguageSwitcher.tsx # Trilingual selector (EN / SW / MAA)
-    │   │   ├── SyncStatusBadge.tsx  # Real-time online/offline indicator
-    │   │   ├── AudioRecorder.tsx    # In-browser oral narrative capture
-    │   │   └── PredictionResultCard.tsx # Classification & dialect markers
-    │   └── lib/
-    │       ├── translations.ts      # Trilingual dictionary
-    │       └── offlineStorage.ts    # Unused draft of an offline queue
+    │   ├── proxy.ts                # Sends visitors without a session to /login
+    │   ├── app/                    # One folder per page, see "Pages" above
+    │   ├── components/             # AppShell, AuthGate, AccountMenu, forms
+    │   ├── lib/                    # Session, page access, translations, analysis helpers
+    │   └── shared/                 # API client, types and roles, also used by mobile/
     ├── Dockerfile
     ├── package.json
-    ├── tsconfig.json
-    └── tailwind.config.ts
+    └── tsconfig.json
 ```
 
 ---
@@ -186,8 +157,8 @@ Go to `http://localhost:3000/validation` to see real-time agreement metrics acro
 | `GET` | `/api/narratives/geographic-heatmap` | Aggregated per-sub-county risk and practice prevalence |
 | `GET` | `/api/export` (alias: `/export`) | Data export as `format=csv` or `format=json` |
 | `GET` | `/api/stats` | Aggregated corpus statistics (languages, categories, sub-counties, consent compliance) |
-| `GET` | `/api/ethics/audit-ledger` | Read-only ledger of consent records |
-| `POST` | `/api/ethics/withdraw-consent/{narrative_id}` | Withdraw consent and delete the associated narrative (`404` if the ID is unknown, `503` if it could not be deleted) |
+| `GET` | `/api/ethics/audit-ledger` | Read-only ledger of consent records (coordinators and admins) |
+| `POST` | `/api/ethics/withdraw-consent/{narrative_id}` | Withdraw consent and delete the associated narrative. Coordinators and admins for their organization, field workers for their own narratives (`404` if the ID is unknown, `503` if it could not be deleted) |
 | `GET` | `/api/lexicon` | Cultural and dialect lexicon used by the classifier |
 | `GET` | `/api/translate/status` | Whether English→Maasai translation is available (deps/weights) |
 | `POST` | `/api/translate` | Translate English text into Maasai (NLLB + LoRA adapter) |
@@ -211,9 +182,24 @@ logout routes. Which role may call what is listed in one table, `ACCESS` in
 `backend/app/security.py`; a route that is not in it is refused. Users only reach narratives of their
 own organization, and field workers only the ones they recorded.
 
-Create the first admin with `(cd backend && venv/bin/python -m scripts.create_admin)`. Users added by
-an admin get a temporary password that they must replace. Changes, exports and logins are recorded in
-`audit_logs` with IDs only.
+| | Field worker | Reviewer | Coordinator | Admin |
+|---|---|---|---|---|
+| Record and read narratives | own only | yes | yes | yes |
+| Map and validation figures | | yes | yes | yes |
+| Withdraw consent | own only | | yes | yes |
+| Export, consent ledger | | | yes | yes |
+| Manage users | | | | yes |
+
+Create the first admin, who can then add the others:
+
+```bash
+docker compose exec backend python -m scripts.create_admin       # on a server
+(cd backend && venv/bin/python -m scripts.create_admin)          # local development
+```
+
+Users added by an admin get a temporary password that they must replace. Logins, failed logins,
+reads, exports, withdrawals and user changes are recorded in `audit_logs`, without narrative text,
+passwords or tokens. Sample data can only be generated in development.
 
 ### Consent enforcement
 Submissions lacking explicit informed consent are rejected with HTTP 400:
@@ -257,15 +243,28 @@ git push --force --all origin
 
 Then delete/revoke the old credential wherever else it was used.
 
-### Option A: Docker Compose (recommended)
+### Option A: Docker Compose on a server (HTTPS)
 
-Starts PostgreSQL, applies migrations, then starts the FastAPI backend and the Next.js frontend:
+1. Point the DNS record of your domain at the server, and open ports 80 and 443. Nothing else on the
+   server may use them (check with `sudo ss -ltnp '( sport = :80 or sport = :443 )'`).
+2. Set `DOMAIN` in `.env`, e.g. `DOMAIN=kingabinti.example.org`. Leave `CORS_ORIGINS` and
+   `AUTH_COOKIE_SECURE` empty: the defaults are `https://DOMAIN` and HTTPS-only cookies.
+3. Start it, then create the first admin:
 
 ```bash
-docker compose up --build
+docker compose up --build -d
+docker compose exec backend python -m scripts.create_admin
 ```
 
-### Option B: Local development
+This starts PostgreSQL, applies the migrations, then starts the API, the web app and Caddy. Caddy gets
+and renews the Let's Encrypt certificate and redirects HTTP to HTTPS. Keep the `caddy_data` volume: it
+holds the certificates. With `DOMAIN=localhost`, Caddy uses its own certificate, which browsers warn
+about.
+
+If the database already holds narratives, [back it up](#11-backups-and-moving-from-the-old-files)
+before starting a version with new migrations.
+
+### Option B: Local development (HTTP, this computer only)
 
 Start PostgreSQL (in Docker, on `127.0.0.1:5433`) and both servers with the bundled launcher:
 
@@ -283,8 +282,8 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait db-p
 
 **1. Backend (FastAPI):**
 ```bash
-# Binds to loopback only. To expose on your LAN (field tablets), set HOST=0.0.0.0 deliberately.
-HOST=127.0.0.1 PYTHONPATH=backend/site-packages:. python3 -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
+# APP_ENV=development shows /docs and allows login cookies over plain HTTP. Never set it on a server.
+APP_ENV=development PYTHONPATH=.:backend backend/venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 **2. Frontend (Next.js):**
@@ -294,23 +293,24 @@ npm install
 npm run dev
 ```
 
-### Accessing the app
+To run everything in containers instead, with ports 3000 and 8000 on this computer:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build db-postgres backend frontend
+```
+
+### Accessing the app in development
 
 | What | Where |
 |---|---|
-| Web application | http://localhost:3000 |
+| Web application | http://localhost:3000 (not `127.0.0.1`, which the API does not accept) |
 | Backend API | http://localhost:8000 |
 | Interactive API docs (Swagger) | http://localhost:8000/docs |
 | Health check | http://localhost:8000/api/health/ready |
 
-The frontend proxies all `/api/*` requests to the backend at `http://localhost:8000` (configurable via the `NEXT_PUBLIC_API_URL` environment variable), so only the frontend URL needs to be opened in a browser.
-
-Once the app is open:
-
-- Use the **language switcher** (top right) to toggle between English, Swahili, and Maa.
-- Fill in the narrative form on the home page and confirm consent to submit; the analysis result appears immediately below the form.
-- Navigate directly by URL to other views (navbar links were removed): `/collect`, `/translate`, `/review`, `/map`, `/validation`, `/archive`, `/export`.
-- If the network drops, submissions fail with an error and are not queued; keep the page open and submit again once you are back online.
+In development the web app calls the API at port 8000 of the same host. To use another address, set
+`NEXT_PUBLIC_API_URL` when building the frontend and add the web address to `CORS_ORIGINS`. On a server
+both share one address, and `/docs` is switched off.
 
 ---
 
@@ -330,19 +330,8 @@ the model is only downloaded on the first translate request.
 pip install -r backend/requirements.txt   # adds peft, safetensors, sentencepiece
 ```
 
-Then check readiness — this does not download anything:
-
-```bash
-curl http://localhost:8000/api/translate/status
-```
-
-And translate:
-
-```bash
-curl -X POST http://localhost:8000/api/translate \
-  -H 'Content-Type: application/json' \
-  -d '{"text": "We must protect girls from harmful practices."}'
-```
+Then log in and open `/translate`. The page says whether translation is available, which does not
+download anything.
 
 A CLI is also available for quick checks:
 
@@ -412,11 +401,11 @@ weights cached locally), opt in explicitly:
 
 | Layer | Technology | Version |
 |---|---|---|
-| Frontend framework | Next.js | 15.2.3 |
+| Frontend framework | Next.js | 16.x |
 | UI library | React | 19.x |
-| Language | TypeScript | 5.3.x |
-| Styling | Tailwind CSS | 3.4.x |
-| Icons | Lucide React | 0.475.x |
+| Language | TypeScript | 5.x |
+| Styling | Tailwind CSS | 4.x |
+| Icons | Lucide React | 0.575.x |
 | Backend framework | FastAPI | 0.110.x |
 | ASGI server | Uvicorn | 0.28.x |
 | Data validation | Pydantic | 2.6.x |
@@ -425,6 +414,8 @@ weights cached locally), opt in explicitly:
 | Translation adapter | PEFT (LoRA) | 0.19.x |
 | Database | PostgreSQL | 16 |
 | Database driver / migrations | psycopg, Alembic | 3.x / 1.x |
+| Passwords / tokens | argon2-cffi, PyJWT | |
+| HTTPS | Caddy | 2.x |
 | Container orchestration | Docker Compose | 2.x |
 
 ---
@@ -433,9 +424,10 @@ weights cached locally), opt in explicitly:
 
 - **Consent is mandatory.** No narrative is stored or analysed without `consent_given: true`.
 - **Pseudonymisation.** Narrative text is separated from metadata; records receive a pseudonymised token (`KB-NAR-XXXXXXXX`).
-- **Consent audit ledger.** Every consent record is cryptographically fingerprinted (SHA-256) and auditable via `/api/ethics/audit-ledger`.
+- **Consent audit ledger.** Coordinators and admins can see every consent record of their organization, with its SHA-256 fingerprint, at `/ethics`.
 - **Right to be forgotten.** Consent can be withdrawn via `/api/ethics/withdraw-consent/{narrative_id}`, which deletes the narrative, its details and its text together, and keeps only a random ID and the times consent was given and withdrawn. Database backups still contain the narrative until they are deleted; see [Backups](#11-backups-and-moving-from-the-old-files).
-- **Network binding.** In Docker Compose, PostgreSQL has no port outside the containers (`127.0.0.1:5433` with the development file) and the backend API binds to `127.0.0.1` only. It uses plain HTTP, so do not expose it to a network you do not fully trust.
+- **Logins.** Access tokens last 15 minutes and refresh tokens 14 days. The web keeps them in HttpOnly cookies, the phone app in the system's secure storage. Logging out, deactivating a user or changing a role takes effect at once.
+- **Network binding.** On a server only Caddy has open ports, and all traffic uses HTTPS. `docker-compose.dev.yml` opens PostgreSQL, the API and the web app over plain HTTP on `127.0.0.1` only; do not use it on a server.
 - **Secrets.** `.env` is gitignored. Rotate any credential that was previously committed.
 
 ---
