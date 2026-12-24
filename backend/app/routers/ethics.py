@@ -1,11 +1,9 @@
 import hashlib
-import json
-from typing import List, Dict, Any
+import logging
 from fastapi import APIRouter, HTTPException, status
-from ..database import get_all_records, _use_sqlite_fallback, _use_json_fallback, _mongo_client, _ensure_initialized, _invalidate_records_cache
-from ..config import settings
-import sqlite3
-import os
+from ..database import delete_narrative_record, get_all_records
+
+logger = logging.getLogger("ethics")
 
 router = APIRouter(prefix="/ethics", tags=["Ethics & Data Sovereignty"])
 
@@ -54,45 +52,24 @@ async def get_consent_audit_ledger():
 async def withdraw_consent(narrative_id: str):
     """
     Right-to-be-forgotten / Consent revocation endpoint.
-    Purges or anonymizes narrative upon community or narrator request.
+    Purges the narrative upon community or narrator request. Replies "revoked" only
+    when every store confirmed the deletion; 404 if there was nothing to delete, otherwise 503.
     """
-    _ensure_initialized()
-    # 1. Update in SQL
-    if not _use_sqlite_fallback:
-        try:
-            import psycopg2
-            conn = psycopg2.connect(
-                host=settings.POSTGRES_HOST,
-                port=settings.POSTGRES_PORT,
-                dbname=settings.POSTGRES_DB,
-                user=settings.POSTGRES_USER,
-                password=settings.POSTGRES_PASSWORD
-            )
-            with conn.cursor() as cur:
-                cur.execute("DELETE FROM narrative_metadata WHERE narrative_id = %s", (narrative_id,))
-                conn.commit()
-            conn.close()
-        except Exception:
-            pass
-    else:
-        conn = sqlite3.connect(settings.SQLITE_PATH)
-        with conn:
-            conn.execute("DELETE FROM narrative_metadata WHERE narrative_id = ?", (narrative_id,))
-        conn.close()
+    try:
+        found = delete_narrative_record(narrative_id)
+    except Exception:
+        logger.exception("Consent withdrawal failed for narrative %s", narrative_id)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The record could not be deleted because of a database error."
+        )
 
-    # 2. Update in NoSQL
-    if not _use_json_fallback and _mongo_client:
-        db = _mongo_client[settings.MONGO_DB]
-        db.narratives.delete_one({"narrative_id": narrative_id})
-    else:
-        if os.path.exists(settings.JSON_DOCS_PATH):
-            with open(settings.JSON_DOCS_PATH, "r", encoding="utf-8") as f:
-                docs = json.load(f)
-            docs = [d for d in docs if d.get("narrative_id") != narrative_id]
-            with open(settings.JSON_DOCS_PATH, "w", encoding="utf-8") as f:
-                json.dump(docs, f, indent=2, ensure_ascii=False)
+    if not found:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No stored narrative has this ID."
+        )
 
-    _invalidate_records_cache()
     return {
         "status": "revoked",
         "message": f"Consent revoked. Narrative {narrative_id} successfully purged from repository pursuant to communal data sovereignty rules."

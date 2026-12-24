@@ -6,8 +6,8 @@ so translation runs in a thread pool and the model is loaded lazily on first use
 """
 
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, Field
-from typing import Any, Dict, List, Optional
+from pydantic import BaseModel, Field, StringConstraints
+from typing import Annotated, Any, Dict, List, Optional
 
 from starlette.concurrency import run_in_threadpool
 
@@ -16,8 +16,15 @@ from ..nlp.translator import check_availability, get_translator
 router = APIRouter(prefix="/translate", tags=["English to Maa Translation"])
 
 
+TRANSLATE_MAX_CHARS = 2_000  # same as in frontend/src/shared/domain.ts
+
+SourceText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=TRANSLATE_MAX_CHARS)
+]
+
+
 class TranslationRequest(BaseModel):
-    text: str = Field(..., min_length=1, description="Text to translate")
+    text: SourceText = Field(..., description="Text to translate")
     source_language: Optional[str] = Field(
         default="english",
         description="Source language: 'english' (default) or 'swahili'",
@@ -32,7 +39,7 @@ class TranslationRequest(BaseModel):
 
 
 class BatchTranslationRequest(BaseModel):
-    texts: List[str] = Field(
+    texts: List[SourceText] = Field(
         ..., min_length=1, max_length=20, description="Texts to translate (max 20 per request)"
     )
     source_language: Optional[str] = Field(

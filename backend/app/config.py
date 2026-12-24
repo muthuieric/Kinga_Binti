@@ -105,15 +105,11 @@ class Settings(BaseModel):
     # Lower values reduce heat, memory pressure, and hang risk.
     TRANSLATION_NUM_BEAMS: int = _env_int("TRANSLATION_NUM_BEAMS", 1)
     TRANSLATION_CPU_THREADS: int = _env_int("TRANSLATION_CPU_THREADS", 2)
-    # Local snapshot directory for the downloaded base model + adapter.
-    TRANSLATION_CACHE_DIR: str = _env_str("TRANSLATION_CACHE_DIR", "backend/models")
-
-    # NLP Classifier Model Selection
-    # Default: bert-base-multilingual-cased (mBERT) - supports 104 languages including English, Swahili
-    # Option: set NLP_USE_AFROXLMR=true to use Davlan/afro-xlmr-base (African language optimized)
-    # Note: AfroXLMR is a masked LM; for classification a fine-tuned head is recommended.
-    NLP_MODEL_NAME: str = _env_str("NLP_MODEL_NAME", "bert-base-multilingual-cased")
-    NLP_USE_AFROXLMR: bool = _env_bool("NLP_USE_AFROXLMR", False)
+    # Snapshot directory for the downloaded base model + adapter. Always absolute: relative
+    # values start at the repo root, not at the folder the server was started from.
+    TRANSLATION_CACHE_DIR: str = str(
+        _REPO_ROOT / _env_str("TRANSLATION_CACHE_DIR", "backend/models")
+    )
 
 settings = Settings()
 

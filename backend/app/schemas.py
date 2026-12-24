@@ -1,14 +1,53 @@
-from typing import Dict, Any, List, Optional
-from pydantic import BaseModel, Field
+from typing import Annotated, Any, Dict, List, Literal, get_args
+from pydantic import BaseModel, BeforeValidator, Field, StringConstraints
+
+# Accepted values and limits. The web and mobile forms use the same ones from
+# frontend/src/shared/domain.ts; tests/test_validation.py fails if the two differ.
+Language = Literal["English", "Swahili", "Maa"]
+AgeBand = Literal["Under 18", "18–25", "26–35", "36–50", "50+"]
+Gender = Literal["Female", "Male", "Other", "Prefer not to say"]
+SubCounty = Literal[
+    "Narok North",
+    "Narok South",
+    "Narok East",
+    "Narok West",
+    "Trans Mara West",
+    "Trans Mara East",
+    "Kajiado Central",
+    "Kajiado North",
+    "Kajiado South",
+    "Kajiado East",
+    "Kajiado West",
+]
+Label = Literal["FGM", "Child marriage", "Other", "None"]
+AGE_BANDS = get_args(AgeBand)
+
+NARRATIVE_MAX_CHARS = 10_000
+SOURCE_ORG_MAX_CHARS = 100  # column width in PostgreSQL
+BATCH_MAX_ITEMS = 500
+
+SourceOrg = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=SOURCE_ORG_MAX_CHARS),
+]
+
+
+def _use_en_dash(value: Any) -> Any:
+    """Accepts "18-25" typed with a plain hyphen, which is common in imported files."""
+    return value.replace("-", "–") if isinstance(value, str) else value
+
 
 class NarrativeSubmission(BaseModel):
-    narrative: str = Field(..., min_length=5, description="Community narrative text in English, Swahili or Maa")
-    language: str = Field(..., description="Language: English, Swahili or Maa")
-    age_band: str = Field(..., description="Age category: Under 18, 18-25, 26-40, Over 40")
-    gender: str = Field(..., description="Gender: Female, Male, Other")
-    sub_county: str = Field(..., description="Narok or Kajiado sub-county")
-    source_org: str = Field(..., description="Community-based organisation (e.g., Tareto Africa Trust)")
-    label: str = Field(..., description="Ground truth annotation label: FGM, Child marriage, Other, None")
+    narrative: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=5, max_length=NARRATIVE_MAX_CHARS),
+    ] = Field(..., description="Community narrative text in English, Swahili or Maa")
+    language: Language
+    age_band: Annotated[AgeBand, BeforeValidator(_use_en_dash)]
+    gender: Gender
+    sub_county: SubCounty = Field(..., description="Narok or Kajiado sub-county")
+    source_org: SourceOrg = Field(..., description="Community-based organisation (e.g., Tareto Africa Trust)")
+    label: Label = Field(..., description="Ground truth annotation label")
     consent_given: bool = Field(..., description="Mandatory informed consent confirmation")
 
 class PredictionResult(BaseModel):
@@ -50,8 +89,8 @@ class StatsResponse(BaseModel):
     consent_compliance_rate: float
 
 class BatchImportRequest(BaseModel):
-    source_org: str = Field(default="Tareto Africa Trust", description="Partner CBO name")
-    narratives: List[NarrativeSubmission] = Field(..., min_length=1)
+    source_org: SourceOrg = Field(default="Tareto Africa Trust", description="Partner CBO name")
+    narratives: List[NarrativeSubmission] = Field(..., min_length=1, max_length=BATCH_MAX_ITEMS)
 
 class BatchImportResponse(BaseModel):
     total_submitted: int

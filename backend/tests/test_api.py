@@ -10,6 +10,12 @@ from app.nlp.classifier import classifier_engine
 
 client = TestClient(app)
 
+def seed_corpus(count=15):
+    """Fills this test's temporary store (see conftest.py) with synthetic narratives."""
+    res = client.post(f"/api/narratives/seed-corpus?count={count}")
+    assert res.status_code == 200
+    return res.json()
+
 def test_health_check():
     response = client.get("/api/health")
     assert response.status_code == 200
@@ -80,7 +86,7 @@ def test_advocacy_stance_detection():
     payload = {
         "narrative": "Tunapinga ukeketaji na tunalinda haki za watoto na haki ya mtoto wa kike kupata elimu badala ya tohara.",
         "language": "Swahili",
-        "age_band": "26-40",
+        "age_band": "26-35",
         "gender": "Female",
         "sub_county": "Narok North",
         "source_org": "Tareto Africa Trust",
@@ -94,6 +100,8 @@ def test_advocacy_stance_detection():
 
 def test_stats_and_export():
     """Test statistics calculation and dual CSV/JSON data export."""
+    seed_corpus()
+
     # Stats
     stats_res = client.get("/api/stats")
     assert stats_res.status_code == 200
@@ -158,7 +166,7 @@ def test_batch_import_and_cohens_kappa():
             {
                 "narrative": "Mila hii haina ridhaa ya msimulizi kwa hivyo haipaswi kuingizwa.",
                 "language": "Swahili",
-                "age_band": "26-40",
+                "age_band": "26-35",
                 "gender": "Female",
                 "sub_county": "Narok South",
                 "source_org": "Tareto Africa Trust",
@@ -185,9 +193,7 @@ def test_batch_import_and_cohens_kappa():
 
 def test_corpus_seeder_and_heatmap():
     """Test synthetic corpus generator and GIS geographic risk heatmap."""
-    seed_res = client.post("/api/narratives/seed-corpus?count=15")
-    assert seed_res.status_code == 200
-    assert seed_res.json()["narratives_seeded"] == 15
+    assert seed_corpus(15)["narratives_seeded"] == 15
 
     map_res = client.get("/api/narratives/geographic-heatmap")
     assert map_res.status_code == 200
@@ -198,6 +204,7 @@ def test_corpus_seeder_and_heatmap():
 
 def test_kfold_cross_validation():
     """Objective 1 & 2: Test Stratified 5-Fold Cross Validation."""
+    seed_corpus()
     kfold_res = client.get("/api/narratives/kfold-benchmark?k=5")
     assert kfold_res.status_code == 200
     data = kfold_res.json()
@@ -208,6 +215,7 @@ def test_kfold_cross_validation():
 
 def test_ethics_audit_ledger_and_revocation():
     """Objective 3: Test Ubuntu SHA-256 consent fingerprint audit ledger and right-to-be-forgotten."""
+    seed_corpus()
     ledger_res = client.get("/api/ethics/audit-ledger")
     assert ledger_res.status_code == 200
     ledger_data = ledger_res.json()
@@ -222,6 +230,10 @@ def test_ethics_audit_ledger_and_revocation():
     revoke_res = client.post(f"/api/ethics/withdraw-consent/{nid}")
     assert revoke_res.status_code == 200
     assert revoke_res.json()["status"] == "revoked"
+
+    remaining = client.get("/api/ethics/audit-ledger").json()["audit_ledger"]
+    assert len(remaining) == ledger_data["total_audited_records"] - 1
+    assert nid not in [r["narrative_id"] for r in remaining]
 
 def test_trilingual_lexicon_api():
     """Test lexicon retrieval and field dialect term registration."""
@@ -244,23 +256,3 @@ def test_trilingual_lexicon_api():
         "weight": 0.88
     })
     assert post_res.status_code in [200, 201]
-
-def test_architecture_comparison():
-    """Objective 1: Verify comparative evaluation across 3 NLP architectures."""
-    payload = {
-        "text": "Eisho ilpayiani entito emuratare to olosho le Narok, kake CBO etegelu aituwei.",
-        "language": "Maa"
-    }
-    response = client.post("/api/narratives/compare-architectures", json=payload)
-    assert response.status_code == 200
-    data = response.json()
-    assert "architectures" in data
-    assert len(data["architectures"]) == 3
-    names = [a["name"] for a in data["architectures"]]
-    assert any("AfroXML-R" in n or "Transformer" in n for n in names)
-    assert any("Bi-LSTM" in n for n in names)
-    assert any("Baseline" in n for n in names)
-
-
-
-

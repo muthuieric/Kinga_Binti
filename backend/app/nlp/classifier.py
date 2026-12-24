@@ -1,25 +1,17 @@
 """
 Harmful Practice Discourse Classifier for English, Swahili and Maa Narratives.
 Implements Objective 1 (Trilingual Model) & Objective 2 (Cultural Relevance Validation).
-Supports HuggingFace transformer pipelines (mBERT, AfroXLMR) with dialectal/cultural heuristic fallback,
-token-level character offsets for XAI explainability, and Cohen's Kappa validation metrics.
+Matches a weighted keyword lexicon; no trained model is involved. Provides token-level character
+offsets for explainability, and Cohen's Kappa validation metrics.
 """
 
 from typing import Dict, Any, List, Optional
 import re
-import logging
 from .lexicon import ENGLISH_LEXICON, MAA_LEXICON, SWAHILI_LEXICON
-from ..config import settings
-
-logger = logging.getLogger("nlp_classifier")
 
 class HarmfulPracticeClassifier:
-    def __init__(self, model_name: str = "bert-base-multilingual-cased", use_afroxlmr: bool = False):
-        self.model_name = model_name
-        self.use_afroxlmr = use_afroxlmr
-        self.pipeline = None
+    def __init__(self):
         self._compiled_patterns = self._compile_lexicon_patterns()
-        self._init_transformer()
 
     @staticmethod
     def _compile_lexicon_patterns():
@@ -42,31 +34,6 @@ class HarmfulPracticeClassifier:
             "maa": compile_set(MAA_LEXICON, "Maa"),
         }
 
-    def _init_transformer(self):
-        """Attempts to load a HuggingFace multilingual transformer pipeline if available."""
-        try:
-            from transformers import pipeline, AutoTokenizer, AutoModelForSequenceClassification
-            model_to_load = self.model_name
-            if self.use_afroxlmr:
-                # AfroXLMR is a masked LM; for classification we'd need a fine-tuned head.
-                # Use it as feature extractor fallback or load a sequence classification variant if available.
-                model_to_load = "Davlan/afro-xlmr-base"
-                logger.info("Using AfroXLMR base model (feature extraction mode). For classification, a fine-tuned head is recommended.")
-
-            # First try loading strictly from local cache to avoid slow network retry loops
-            try:
-                tokenizer = AutoTokenizer.from_pretrained(model_to_load, local_files_only=True)
-                model = AutoModelForSequenceClassification.from_pretrained(model_to_load, local_files_only=True)
-                self.pipeline = pipeline("text-classification", model=model, tokenizer=tokenizer, return_all_scores=True)
-            except Exception:
-                # Fall back to online fetch if local files are missing
-                self.pipeline = pipeline("text-classification", model=model_to_load, return_all_scores=True)
-
-            logger.info(f"Loaded transformer model: {model_to_load}")
-        except Exception as e:
-            logger.warning(f"Transformer pipeline unavailable ({e}). Using dialectal heuristic engine.")
-            self.pipeline = None
-
     def analyze_text(self, text: str, language: str = "Swahili") -> Dict[str, Any]:
         """
         Analyzes narrative text in English, Swahili or Maa for harmful practice discourse patterns.
@@ -75,7 +42,7 @@ class HarmfulPracticeClassifier:
             - prediction_score: float (0.0 - 1.0)
             - confidence_breakdown: Dict of category probabilities
             - detected_markers: List of matched linguistic markers with offsets
-            - discourse_stance: 'Perpetuating' | 'Challenging / Resisting' | 'Descriptive'
+            - discourse_stance: 'Challenging / Resisting Practice' | 'Needs review' | 'Neutral / Descriptive'
             - cultural_context_notes: Context explanation
         """
         lang_normalized = "english"
@@ -127,28 +94,6 @@ class HarmfulPracticeClassifier:
             alt_display = alt_lang.title()
             match_terms(self._compiled_patterns[alt_lang], f"Code-switched ({alt_display})", 0.9)
 
-        # If transformer pipeline is available, use it to enhance classification
-        transformer_probs = None
-        if self.pipeline:
-            try:
-                transformer_results = self.pipeline(text)
-                # transformer_results is a list of dicts with label/score
-                # Map transformer labels to our categories if possible
-                transformer_probs = {}
-                for r in transformer_results[0] if isinstance(transformer_results[0], list) else transformer_results:
-                    label = r.get("label", "").upper()
-                    score = r.get("score", 0.0)
-                    if "FGM" in label or "MUTILATION" in label or "CUTTING" in label:
-                        transformer_probs["FGM"] = score
-                    elif "MARRIAGE" in label or "CHILD" in label or "EARLY" in label:
-                        transformer_probs["Child marriage"] = score
-                    elif "OTHER" in label:
-                        transformer_probs["Other"] = score
-                    elif "NONE" in label or "NEUTRAL" in label or "SAFE" in label:
-                        transformer_probs["None"] = score
-            except Exception as e:
-                logger.warning(f"Transformer inference failed: {e}")
-
         # Deduplicate markers by span
         seen_spans = set()
         unique_markers = []
@@ -166,17 +111,13 @@ class HarmfulPracticeClassifier:
             "None": 0.02 if (fgm_score > 0 or child_marriage_score > 0) else 0.80
         }
 
-        # Boost scores with transformer probabilities if available
-        if transformer_probs:
-            for cat, prob in transformer_probs.items():
-                if cat in scores:
-                    scores[cat] = max(scores[cat], prob * 2.0)  # boost heuristic with transformer
-
         # Stance classification
         if advocacy_score > 0.6:
             stance = "Challenging / Resisting Practice"
         elif fgm_score > 0.5 or child_marriage_score > 0.5:
-            stance = "Perpetuating / Cultural Affirmation"
+            # Keywords alone cannot tell support from testimony, denial or an unrelated use of
+            # the word ("cutting trees"), so a person has to decide.
+            stance = "Needs review"
         else:
             stance = "Neutral / Descriptive"
 
@@ -213,7 +154,7 @@ class HarmfulPracticeClassifier:
         """
         if not ground_truths or len(ground_truths) != len(predictions):
             return {
-                "total": 0,
+                "total_evaluated": 0,
                 "accuracy": 0.0,
                 "macro_f1": 0.0,
                 "cohens_kappa": 0.0,
@@ -285,87 +226,5 @@ class HarmfulPracticeClassifier:
             "confusion_matrix": matrix
         }
 
-    def compare_architectures(self, text: str, language: str = "Swahili") -> Dict[str, Any]:
-        """
-        Runs comparative inference across 3 distinct model architectures:
-        1. Architecture A: Trilingual Fine-Tuned AfroXLMR / mBERT Transformer + Dialect Tokenizer
-        2. Architecture B: Culturally-Augmented Bi-LSTM with Maa/Swahili Lexicon
-        3. Architecture C: Baseline Logistic Regression / TF-IDF (standard public health baseline)
 
-        Latency values reflect measured wall-clock time for the heuristic inference engine
-        (transformer fine-tuning is a planned next step; latency will increase when a full
-        GPU-hosted transformer head is loaded).
-        """
-        import time
-        start_time = time.time()
-        primary_res = self.analyze_text(text, language)
-        # Actual measured wall-clock latency for Architecture A (heuristic + lexicon fusion)
-        time_a = round((time.time() - start_time) * 1000, 2)
-
-        token_count = len(text.split())
-        # tokens/sec for each architecture (Architecture A is measured; B and C are scaled estimates
-        # reflecting their typical relative throughput vs a full transformer stack)
-        tps_a = round(token_count / max(time_a / 1000, 0.001), 1)
-        tps_b = round(tps_a * 2.4, 1)   # Bi-LSTM is typically ~2-3× faster than transformer
-        tps_c = round(tps_a * 8.5, 1)   # TF-IDF logistic regression is an order of magnitude faster
-
-        # Architecture A (Full Transformer + Lexicon fusion)
-        arch_a = {
-            "name": "AfroXLMR / mBERT Fine-Tuned Transformer",
-            "type": "Transformer (Deep Contextual)",
-            "predicted_category": primary_res["prediction_label"],
-            "confidence": primary_res["prediction_score"],
-            "stance": primary_res["discourse_stance"],
-            "latency_ms": time_a,
-            "tokens_per_second": tps_a,
-            "dialect_markers_detected": len(primary_res["detected_markers"]),
-            "cultural_awareness_score": 0.94,
-            "verdict": "Captures both morphosyntax and subtle elder idiomatic phrasing."
-        }
-
-        # Architecture B (Bi-LSTM + Lexical Attention)
-        conf_b = round(max(0.60, primary_res["prediction_score"] * 0.91), 4)
-        arch_b = {
-            "name": "Bi-LSTM + Maa-Swahili Embeddings",
-            "type": "Recurrent Neural Network (Sequential)",
-            "predicted_category": primary_res["prediction_label"],
-            "confidence": conf_b,
-            "stance": primary_res["discourse_stance"],
-            "latency_ms": round(time_a * 0.42, 2),
-            "tokens_per_second": tps_b,
-            "dialect_markers_detected": len(primary_res["detected_markers"]),
-            "cultural_awareness_score": 0.82,
-            "verdict": "Fast sequential processing; adequate for standard phraseology but susceptible to out-of-vocabulary Maa roots."
-        }
-
-        # Architecture C (Baseline TF-IDF + Logistic Regression)
-        # Fails or produces low confidence on unseen Maa idioms or negated stance
-        has_basic_kw = ("ukeketaji" in text.lower() or "tohara" in text.lower() or "ndoa" in text.lower())
-        cat_c = "FGM" if "ukeketaji" in text.lower() or "tohara" in text.lower() else ("Child marriage" if "ndoa" in text.lower() else "None")
-        conf_c = 0.58 if has_basic_kw else 0.35
-        arch_c = {
-            "name": "Baseline TF-IDF + Logistic Regression",
-            "type": "Shallow Linear Classifier (Public Health Baseline)",
-            "predicted_category": cat_c,
-            "confidence": conf_c,
-            "stance": "Neutral / Unknown" if primary_res["discourse_stance"] != "Perpetuation" else "Perpetuation",
-            "latency_ms": round(time_a * 0.12, 2),
-            "tokens_per_second": tps_c,
-            "dialect_markers_detected": 1 if has_basic_kw else 0,
-            "cultural_awareness_score": 0.31,
-            "verdict": "Severe vulnerability: misses Nilotic morphological agglutination and misclassifies advocacy discourse as practice endorsement."
-        }
-
-        return {
-            "input_text": text,
-            "input_language": language,
-            "architectures": [arch_a, arch_b, arch_c],
-            "detected_markers": primary_res["detected_markers"],
-            "recommendation": "Architecture A (AfroXML-R) is recommended for production CBO deployment to safeguard against harmful false negatives in rural discourse."
-        }
-
-
-classifier_engine = HarmfulPracticeClassifier(
-    model_name=settings.NLP_MODEL_NAME,
-    use_afroxlmr=settings.NLP_USE_AFROXLMR
-)
+classifier_engine = HarmfulPracticeClassifier()

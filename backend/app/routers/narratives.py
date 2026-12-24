@@ -314,7 +314,7 @@ async def list_narratives(
     language: Optional[str] = Query(None, description="Filter by language (Swahili or Maa)"),
     sub_county: Optional[str] = Query(None, description="Filter by sub-county"),
     category: Optional[str] = Query(None, description="Filter by category (FGM, Child marriage, etc.)"),
-    search: Optional[str] = Query(None, description="Keyword search in narrative text")
+    search: Optional[str] = Query(None, max_length=200, description="Keyword search in narrative text")
 ):
     """Lists stored narratives with optional filters for field validation (Objective 2)."""
     records = get_all_records()
@@ -328,21 +328,3 @@ async def list_narratives(
         s = search.lower()
         records = [r for r in records if s in r["narrative"].lower()]
     return records
-
-
-@router.post("/compare-architectures")
-async def compare_model_architectures(payload: Dict[str, Any]):
-    """
-    Evaluates a narrative across three distinct NLP architectures:
-    1. AfroXML-R / mBERT Fine-Tuned Transformer
-    2. Culturally-Augmented Bi-LSTM with Maa/Swahili Lexicon
-    3. Baseline Logistic Regression / TF-IDF
-    Directly addresses Objective 1 and comparative research questions.
-    """
-    text = payload.get("text", "")
-    language = payload.get("language", "Swahili")
-    if not text:
-        raise HTTPException(status_code=400, detail="Narrative text is required for comparison.")
-
-    return classifier_engine.compare_architectures(text=text, language=language)
-

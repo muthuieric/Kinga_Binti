@@ -1,6 +1,7 @@
 import json
 import os
 import sqlite3
+import tempfile
 import uuid
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -10,6 +11,16 @@ import logging
 from .config import settings
 
 logger = logging.getLogger("db_service")
+
+
+class StorageError(RuntimeError):
+    """Stored data could not be read. The API answers 503 (see main.py)."""
+
+
+# Verdict written by earlier versions for any keyword match, including survivor testimony.
+# Stored records keep it; readers see "Needs review" instead.
+_LEGACY_STANCE = "Perpetuating / Cultural Affirmation"
+
 
 # Global states
 _use_sqlite_fallback = True
@@ -104,8 +115,7 @@ def init_databases():
         _use_json_fallback = True
         os.makedirs(os.path.dirname(settings.JSON_DOCS_PATH), exist_ok=True)
         if not os.path.exists(settings.JSON_DOCS_PATH):
-            with open(settings.JSON_DOCS_PATH, "w", encoding="utf-8") as f:
-                json.dump([], f)
+            _write_json_docs([])
 
     _initialized = True
     _invalidate_records_cache()
@@ -117,15 +127,29 @@ def _load_json_docs() -> List[Dict[str, Any]]:
     try:
         with open(settings.JSON_DOCS_PATH, "r", encoding="utf-8") as f:
             data = json.load(f)
-        return data if isinstance(data, list) else []
-    except Exception:
-        return []
+    except (OSError, ValueError) as exc:
+        # Never treat an unreadable file as empty: the next save would erase it.
+        raise StorageError(f"{settings.JSON_DOCS_PATH} cannot be read: {exc}") from exc
+    if not isinstance(data, list):
+        raise StorageError(f"{settings.JSON_DOCS_PATH} does not contain a list of records")
+    return data
 
 
 def _write_json_docs(docs: List[Dict[str, Any]]):
-    os.makedirs(os.path.dirname(settings.JSON_DOCS_PATH), exist_ok=True)
-    with open(settings.JSON_DOCS_PATH, "w", encoding="utf-8") as f:
-        json.dump(docs, f, indent=2, ensure_ascii=False)
+    """Replaces the file in one step, so a crash leaves the old or the new version, never half."""
+    folder = os.path.dirname(os.path.abspath(settings.JSON_DOCS_PATH))
+    os.makedirs(folder, exist_ok=True)
+    # mkstemp creates the file readable and writable by its owner only (mode 600).
+    fd, tmp_path = tempfile.mkstemp(dir=folder, prefix=".narratives_docs.json.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(docs, f, indent=2, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, settings.JSON_DOCS_PATH)
+    except BaseException:
+        os.unlink(tmp_path)
+        raise
 
 
 def save_narrative_record(
@@ -276,59 +300,116 @@ def save_narrative_records_bulk(records: List[Dict[str, Any]]) -> List[str]:
     return ids
 
 
+def _delete_narrative_doc(narrative_id: str) -> bool:
+    """Deletes the narrative text. Returns whether there was any."""
+    if not _use_json_fallback and _mongo_client:
+        narratives = _mongo_client[settings.MONGO_DB].narratives
+        return narratives.delete_one({"narrative_id": narrative_id}).deleted_count > 0
+    docs = _load_json_docs()
+    kept = [d for d in docs if d.get("narrative_id") != narrative_id]
+    if len(kept) == len(docs):
+        return False
+    _write_json_docs(kept)
+    return True
+
+
+def delete_narrative_record(narrative_id: str) -> bool:
+    """
+    Permanently deletes a narrative's SQL metadata and its NoSQL text.
+    Returns False if neither store had anything under this ID.
+
+    Raises if either store fails. The SQL delete is committed only after the text is
+    gone, so on failure the metadata row survives and the withdrawal can be retried.
+    """
+    _ensure_initialized()
+    if _use_sqlite_fallback:
+        conn = sqlite3.connect(settings.SQLITE_PATH)
+        query = "DELETE FROM narrative_metadata WHERE narrative_id = ?"
+    else:
+        import psycopg2
+        conn = psycopg2.connect(
+            host=settings.POSTGRES_HOST,
+            port=settings.POSTGRES_PORT,
+            dbname=settings.POSTGRES_DB,
+            user=settings.POSTGRES_USER,
+            password=settings.POSTGRES_PASSWORD,
+            connect_timeout=5
+        )
+        query = "DELETE FROM narrative_metadata WHERE narrative_id = %s"
+
+    try:
+        cur = conn.cursor()
+        cur.execute(query, (narrative_id,))
+        had_metadata = cur.rowcount > 0
+        had_text = _delete_narrative_doc(narrative_id)
+        conn.commit()
+        return had_metadata or had_text
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+        _invalidate_records_cache()
+
+
+def _read_docs() -> List[Dict[str, Any]]:
+    if not _use_json_fallback and _mongo_client:
+        return list(_mongo_client[settings.MONGO_DB].narratives.find({}, {"_id": 0}))
+    return _load_json_docs()
+
+
+def _read_metadata() -> List[Dict[str, Any]]:
+    query = "SELECT * FROM narrative_metadata ORDER BY id DESC"
+    if _use_sqlite_fallback:
+        conn = sqlite3.connect(settings.SQLITE_PATH)
+        try:
+            conn.row_factory = sqlite3.Row
+            return [dict(row) for row in conn.execute(query)]
+        finally:
+            conn.close()
+
+    import psycopg2
+    from psycopg2.extras import RealDictCursor
+    conn = psycopg2.connect(
+        host=settings.POSTGRES_HOST,
+        port=settings.POSTGRES_PORT,
+        dbname=settings.POSTGRES_DB,
+        user=settings.POSTGRES_USER,
+        password=settings.POSTGRES_PASSWORD,
+        connect_timeout=5
+    )
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(query)
+            return cur.fetchall()
+    finally:
+        conn.close()
+
+
 def get_all_records() -> List[Dict[str, Any]]:
-    """Retrieves merged SQL metadata and NoSQL narrative analysis records."""
+    """
+    Retrieves merged SQL metadata and NoSQL narrative analysis records.
+    Raises StorageError if either store cannot be read, so an outage never looks like "no records".
+    """
     global _records_cache
     _ensure_initialized()
     if _records_cache is not None:
         return [dict(r) for r in _records_cache]
 
-    # 1. Fetch NoSQL docs
-    docs_by_id = {}
-    if not _use_json_fallback and _mongo_client:
-        db = _mongo_client[settings.MONGO_DB]
-        for doc in db.narratives.find({}, {"_id": 0}):
-            nid = doc.get("narrative_id")
-            if nid:
-                docs_by_id[nid] = doc
-    else:
-        for doc in _load_json_docs():
-            nid = doc.get("narrative_id")
-            if nid:
-                docs_by_id[nid] = doc
+    try:
+        docs_by_id = {d["narrative_id"]: d for d in _read_docs() if d.get("narrative_id")}
+        meta_rows = _read_metadata()
+    except StorageError:
+        raise
+    except Exception as exc:
+        raise StorageError(f"Reading stored narratives failed: {exc}") from exc
 
-    # 2. Fetch SQL rows
-    meta_rows = []
-    if not _use_sqlite_fallback:
-        try:
-            import psycopg2
-            from psycopg2.extras import RealDictCursor
-            conn = psycopg2.connect(
-                host=settings.POSTGRES_HOST,
-                port=settings.POSTGRES_PORT,
-                dbname=settings.POSTGRES_DB,
-                user=settings.POSTGRES_USER,
-                password=settings.POSTGRES_PASSWORD
-            )
-            with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                cur.execute("SELECT * FROM narrative_metadata ORDER BY id DESC")
-                meta_rows = cur.fetchall()
-            conn.close()
-        except Exception:
-            meta_rows = []
-    else:
-        conn = sqlite3.connect(settings.SQLITE_PATH)
-        conn.row_factory = sqlite3.Row
-        cur = conn.cursor()
-        cur.execute("SELECT * FROM narrative_metadata ORDER BY id DESC")
-        meta_rows = [dict(row) for row in cur.fetchall()]
-        conn.close()
-
-    # 3. Merge
+    # Merge
     combined = []
     for meta in meta_rows:
         nid = meta["narrative_id"]
         doc = docs_by_id.get(nid, {})
+        stance = doc.get("discourse_stance", "")
         item = {
             "narrative_id": nid,
             "age_band": meta["age_band"],
@@ -342,7 +423,7 @@ def get_all_records() -> List[Dict[str, Any]]:
             "label": doc.get("label", ""),
             "prediction_label": doc.get("prediction_label", ""),
             "prediction_score": doc.get("prediction_score", 0.0),
-            "discourse_stance": doc.get("discourse_stance", ""),
+            "discourse_stance": "Needs review" if stance == _LEGACY_STANCE else stance,
             "detected_markers": doc.get("detected_markers", []),
             "cultural_context_notes": doc.get("cultural_context_notes", "")
         }

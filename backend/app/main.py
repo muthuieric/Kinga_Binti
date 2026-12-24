@@ -1,11 +1,13 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 import logging
 import os
 
 from .config import settings
-from .database import init_databases
+from .body_limit import BodySizeLimitMiddleware
+from .database import StorageError, init_databases
 from .routers import narratives, export, stats
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -25,6 +27,16 @@ app = FastAPI(
     description="FastAPI backend for detecting harmful practice narratives in rural Kenya (Narok and Kajiado Counties).",
     lifespan=lifespan
 )
+
+
+@app.exception_handler(StorageError)
+async def storage_unavailable(request: Request, exc: StorageError):
+    logger.error("Storage failure on %s: %s", request.url.path, exc)
+    return JSONResponse({"detail": "Stored narratives could not be read or saved. Please try again later."}, 503)
+
+
+# Added before CORS so that browsers can read its error replies too.
+app.add_middleware(BodySizeLimitMiddleware)
 
 # CORS middleware for Next.js frontend.
 # Origins are read from CORS_ORIGINS (comma-separated) in .env; defaults to the
@@ -101,7 +113,7 @@ async def health_check():
         "trilingual_support": ["English", "Swahili", "Maa"],
         "counties_targeted": ["Narok", "Kajiado"],
         "objectives": {
-            "O1_trilingual_nlp": "Active (Transformer / Dialect Heuristics)",
+            "O1_trilingual_nlp": "Active (Keyword Lexicon)",
             "O2_qualitative_validation": "Active (CBO Export & Annotation Matching)",
             "O3_ethical_model": "Active (Strict Consent Gated)"
         },

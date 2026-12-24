@@ -7,6 +7,8 @@ for Tareto Africa Trust and partner CBOs, supporting the 800+ narrative benchmar
 import random
 from typing import List, Dict, Any
 
+from ..schemas import AGE_BANDS
+
 MAA_NARRATIVE_TEMPLATES = [
     {
         "text": "Entito ena kake eing'uaa sukulu amu eitasheyie enkaputi o inkishu pee aaku esiankiki to olosho le {location}.",
@@ -97,7 +99,6 @@ SUB_COUNTIES = [
     "Kajiado West"
 ]
 
-AGE_BANDS = ["Under 18", "18-25", "26-40", "Over 40"]
 GENDERS = ["Female", "Female", "Female", "Male"]  # 75% female narrators per thesis demographic profile
 
 def generate_benchmark_corpus(count: int = 50) -> List[Dict[str, Any]]:

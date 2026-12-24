@@ -1,0 +1,28 @@
+# Allowlist: the image needs only the app code and its requirements. Everything else in
+# this folder stays out by default, including narratives, databases, .env files, model
+# weights, virtual environments, tests and .git, plus any data file added later.
+*
+!requirements.txt
+!app/
+
+# Never copy these, even from inside app/
+**/.git
+**/.env
+**/.env.*
+**/venv
+**/.venv
+**/site-packages
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/models
+**/*.safetensors
+**/*.bin
+**/*.pt
+**/*.db
+**/*.db-*
+**/*.sqlite*
+**/narratives_docs.json*
+**/*.csv
+**/*.jsonl
+**/*.log

@@ -27,6 +27,14 @@ from starlette.concurrency import run_in_threadpool
 
 logger = logging.getLogger(__name__)
 
+MAX_AUDIO_BYTES = 25 * 1024 * 1024
+MAX_AUDIO_SECONDS = 10 * 60
+
+
+class InvalidAudio(ValueError):
+    """The upload is not audio that can be transcribed; the message is safe to show."""
+
+
 router = APIRouter(prefix="/transcribe", tags=["Speech to Text"])
 
 # ---------------------------------------------------------------------------
@@ -102,6 +110,8 @@ def _to_wav_path(audio_bytes: bytes, src_fmt: str = "webm") -> str:
                 "-i", tmp_in_path,
                 "-ar", "16000",   # 16 kHz — faster-whisper requirement
                 "-ac", "1",       # mono
+                # A small compressed file can hold hours of audio: stop just past the limit.
+                "-t", str(MAX_AUDIO_SECONDS + 1),
                 "-f", "wav",
                 tmp_out_path,
             ],
@@ -110,12 +120,10 @@ def _to_wav_path(audio_bytes: bytes, src_fmt: str = "webm") -> str:
         )
         return tmp_out_path
     except subprocess.CalledProcessError as exc:
-        os.unlink(tmp_in_path)
         if os.path.exists(tmp_out_path):
             os.unlink(tmp_out_path)
-        raise RuntimeError(
-            f"ffmpeg conversion failed: {exc.stderr.decode(errors='replace')}"
-        ) from exc
+        logger.warning("ffmpeg conversion failed: %s", exc.stderr.decode(errors="replace"))
+        raise InvalidAudio("The audio file could not be read.") from exc
     finally:
         os.unlink(tmp_in_path)
 
@@ -140,6 +148,10 @@ def _transcribe_sync(audio_bytes: bytes, language: Optional[str], content_type: 
     wav_path = _to_wav_path(audio_bytes, src_fmt)
 
     try:
+        with wave.open(wav_path, "rb") as wf:
+            if wf.getnframes() > MAX_AUDIO_SECONDS * wf.getframerate():
+                raise InvalidAudio(f"Recordings can be at most {MAX_AUDIO_SECONDS // 60} minutes long.")
+
         model, device = _load_model()
 
         # Read WAV as float32 numpy array — avoids PyAV/av.open entirely
@@ -197,7 +209,12 @@ async def transcribe_audio(
     Returns:
         { "transcript": str, "language": str, "model": str }
     """
-    audio_bytes = await audio.read()
+    audio_bytes = await audio.read(MAX_AUDIO_BYTES + 1)
+    if len(audio_bytes) > MAX_AUDIO_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Audio files can be at most {MAX_AUDIO_BYTES // 1024 ** 2} MB.",
+        )
     if not audio_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -213,6 +230,8 @@ async def transcribe_audio(
         transcript = await run_in_threadpool(
             _transcribe_sync, audio_bytes, whisper_lang, content_type
         )
+    except InvalidAudio as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
     except RuntimeError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

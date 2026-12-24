@@ -8,8 +8,8 @@ router = APIRouter(prefix="/lexicon", tags=["Cultural & Dialect Lexicon"])
 class NewLexiconTerm(BaseModel):
     language: str = Field(..., description="'English', 'Maa' or 'Swahili'")
     category: str = Field(..., description="'fgm', 'child_marriage', or 'advocacy_challenge'")
-    term: str = Field(..., min_length=2)
-    meaning: str = Field(..., min_length=3)
+    term: str = Field(..., min_length=2, max_length=100)
+    meaning: str = Field(..., min_length=3, max_length=300)
     weight: float = Field(default=0.85, ge=0.1, le=1.0)
 
 @router.get("")
