@@ -25,11 +25,11 @@ Narratives can be entered in **English**, **Swahili (Kiswahili)** or **Maa**, ar
 
 1. **Capture** — A field worker records a narrative through the web form. They pick the narrator's language (English, Swahili or Maa), age band, gender, sub-county, partner organisation, and a practice label, and confirm that the narrator has given informed consent. Audio capture with in-browser recording and transcription preview is available for narrators who speak rather than type.
 2. **Consent gate** — Submissions without explicit consent (`consent_given: false`) are rejected immediately with HTTP 400. Nothing is stored or analysed without it.
-3. **Trilingual NLP analysis** — The backend runs a multilingual classifier with domain-specific lexicons for English, Swahili and Maa dialect terms. It returns a predicted category (FGM / Child Marriage / Other harmful norm / None), a confidence score with per-class breakdown, detected cultural markers, and a discourse stance (e.g. advocacy vs. descriptive).
+3. **Trilingual NLP analysis** — The backend matches the text against keyword lexicons for English, Swahili and Maa dialect terms; no trained model is involved yet. It returns a suggested category (FGM / Child Marriage / Other harmful norm / None), a score with per-class breakdown, detected cultural markers, and a stance. Keywords cannot tell support from survivor testimony or denial, so matches without advocacy terms are marked **Needs review** for a person to assess.
 4. **Explainable result** — The frontend highlights detected terms directly on the narrative text with weights and translations, so the reasoning behind a classification is visible.
-5. **Review & validate** — Predictions can be compared against human ground-truth annotations. The validation view reports agreement (Cohen's Kappa), Macro F1, and a confusion matrix, and accepts batch uploads of annotated records.
+5. **Review & validate** — Predictions can be compared against human ground-truth annotations. The validation view reports agreement (Cohen's Kappa), Macro F1, and a confusion matrix.
 6. **Explore & export** — All narratives are searchable and filterable (by language, sub-county, category) in an archive view, mappable as a geographic heatmap of risk and practice prevalence, and exportable as CSV or JSON for offline review.
-7. **Offline-first** — If the device loses connectivity, submissions are queued client-side in IndexedDB and automatically synchronised to the server once the connection is restored. A status badge in the navbar shows the online/offline state and the number of cached items.
+7. **Connection required** — Submissions need a connection to the backend. If one fails, the text stays in the form so it can be sent again; there is no offline queue yet.
 
 ### Key capabilities
 
@@ -38,7 +38,6 @@ Narratives can be entered in **English**, **Swahili (Kiswahili)** or **Maa**, ar
 - **Explainable AI (XAI) token highlighter** — Token-level visual breakdown of dialect terms, semantic weights, and translations on the narrative.
 - **Field validation** — Automated comparison of NLP predictions against community annotations, with Cohen's Kappa and Macro F1.
 - **Narrative explorer & audit archive** — Searchable repository with sub-county filters and verifiable consent records.
-- **Offline queue** — IndexedDB-backed caching with automatic background sync on reconnection.
 - **Consent withdrawal** — Consent can be withdrawn after the fact via the ethics API, which removes the associated record.
 - **Form persistence** — Narrative form data is persisted to `localStorage` (key: `kingabinti-narrative-form`). If you navigate away and return, your input is restored. Data clears automatically on successful submission.
 
@@ -55,7 +54,7 @@ Once both servers are running, open **http://localhost:3000** in your browser.
 The top navigation bar has been intentionally simplified. It contains only:
 - **Brand / NG logo** — returns you to the home page (role picker). Clicking it stays on `/` (no auto-redirect).
 - **Role badge** — shows your current role context.
-- **Sync status badge** — shows online/offline state and offline queue depth.
+- **Connection badge** — shows whether the browser is online.
 - **Language switcher** — toggle between English, Swahili, and Maa.
 
 All desktop and mobile navigation links (Collect Data, Translate, Review, Map, Validation, Archive, Export) have been **removed** from the navbar and mobile drawer. To reach any view, navigate directly by typing the URL path:
@@ -85,9 +84,9 @@ If you fill out part of the Collect Data form and navigate away, your input is s
 
 ### Validation page
 
-Go to `http://localhost:3000/validation` to see real-time agreement metrics across all stored narratives: total evaluated, accuracy, macro F1, Cohen's Kappa, per-class precision/recall/F1, and a confusion matrix. You can also load a sample batch or upload your own annotated JSON for batch validation.
+Go to `http://localhost:3000/validation` to see real-time agreement metrics across all stored narratives: total evaluated, accuracy, macro F1, Cohen's Kappa, per-class precision/recall/F1, and a confusion matrix. Annotated batches can be imported through `POST /api/narratives/batch-import`.
 
-**Note:** The Validation page fetches metrics from the backend at `/api/narratives/validation-report`. If the backend is not running, the page will show `0` silently (no error banner). Start the backend first (see Installation below).
+**Note:** The Validation page fetches metrics from the backend at `/api/narratives/validation-report` and shows an error if the backend cannot be reached. Generated sample records are included in the figures and make them look better than field results would.
 
 ### Archive, Export, Map
 
@@ -106,7 +105,6 @@ Go to `http://localhost:3000/validation` to see real-time agreement metrics acro
   - **PostgreSQL (SQL)** — Relational metadata (`age_band`, `gender`, `sub_county`, `source_org`, `consent_given`, `timestamp`). Falls back to SQLite if PostgreSQL is unavailable.
   - **MongoDB (NoSQL)** — Narrative text, model predictions, confidence scores, detected dialect markers, discourse stance, cultural context notes. Falls back to local JSON if MongoDB is unavailable.
 - **Orchestration:** Docker Compose multi-container setup.
-- **Form persistence:** `localStorage` on the frontend; `IndexedDB` offline queue with automatic background sync.
 
 ---
 
@@ -165,7 +163,7 @@ Go to `http://localhost:3000/validation` to see real-time agreement metrics acro
     │   │   └── PredictionResultCard.tsx # Classification & dialect markers
     │   └── lib/
     │       ├── translations.ts      # Trilingual dictionary
-    │       └── offlineStorage.ts    # IndexedDB offline queue and sync
+    │       └── offlineStorage.ts    # Unused draft of an offline queue
     ├── Dockerfile
     ├── package.json
     ├── tsconfig.json
@@ -179,19 +177,26 @@ Go to `http://localhost:3000/validation` to see real-time agreement metrics acro
 | Method | Endpoint | Description |
 |---|---|---|
 | `POST` | `/api/narratives/submit` (alias: `/submit`) | Consent-gated narrative submission and NLP analysis |
-| `GET` | `/api/narratives` | Paginated narrative list, filterable by language, sub-county, category, and search text |
+| `GET` | `/api/narratives` | Narrative list, filterable by language, sub-county, category, and search text |
 | `POST` | `/api/narratives/batch-import` | Bulk import of annotated records for validation |
 | `GET` | `/api/narratives/validation-report` | Agreement metrics (Cohen's Kappa, Macro F1, confusion matrix) |
 | `GET` | `/api/narratives/geographic-heatmap` | Aggregated per-sub-county risk and practice prevalence |
 | `GET` | `/api/export` (alias: `/export`) | Data export as `format=csv` or `format=json` |
 | `GET` | `/api/stats` | Aggregated corpus statistics (languages, categories, sub-counties, consent compliance) |
 | `GET` | `/api/ethics/audit-ledger` | Read-only ledger of consent records |
-| `POST` | `/api/ethics/withdraw-consent/{narrative_id}` | Withdraw consent and delete the associated narrative |
+| `POST` | `/api/ethics/withdraw-consent/{narrative_id}` | Withdraw consent and delete the associated narrative (`404` if the ID is unknown, `503` if it could not be deleted) |
 | `GET` | `/api/lexicon` | Cultural and dialect lexicon used by the classifier |
 | `GET` | `/api/translate/status` | Whether English→Maasai translation is available (deps/weights) |
 | `POST` | `/api/translate` | Translate English text into Maasai (NLLB + LoRA adapter) |
 | `POST` | `/api/translate/batch` | Translate up to 20 English texts per request |
 | `GET` | `/api/health` (alias: `/health`) | System health check |
+
+### Limits and errors
+Languages, age bands, genders, sub-counties and labels must be one of the values in
+`backend/app/schemas.py` (mirrored in `frontend/src/shared/domain.ts`); anything else, blank text or
+text over the limit gets `422`. Narratives can have 10,000 characters, translations 2,000, audio
+25 MB and 10 minutes, and other request bodies 10 MB (`413` above that). If stored data cannot be
+read, the API answers `503`, never an empty list.
 
 ### Consent enforcement
 Submissions lacking explicit informed consent are rejected with HTTP 400:
@@ -279,7 +284,7 @@ Once the app is open:
 - Use the **language switcher** (top right) to toggle between English, Swahili, and Maa.
 - Fill in the narrative form on the home page and confirm consent to submit; the analysis result appears immediately below the form.
 - Navigate directly by URL to other views (navbar links were removed): `/collect`, `/translate`, `/review`, `/map`, `/validation`, `/archive`, `/export`.
-- If the network drops, submissions are queued locally and sync automatically when you are back online — the navbar badge shows the connection state and queue depth.
+- If the network drops, submissions fail with an error and are not queued; keep the page open and submit again once you are back online.
 
 ---
 
@@ -403,7 +408,6 @@ RUN_MODEL_TESTS=1 PYTHONPATH=backend/site-packages:. python3 -m backend.tests.te
 | Language | TypeScript | 5.3.x |
 | Styling | Tailwind CSS | 3.4.x |
 | Icons | Lucide React | 0.475.x |
-| Offline storage | idb (IndexedDB) | 8.x |
 | Backend framework | FastAPI | 0.110.x |
 | ASGI server | Uvicorn | 0.28.x |
 | Data validation | Pydantic | 2.6.x |
@@ -422,7 +426,7 @@ RUN_MODEL_TESTS=1 PYTHONPATH=backend/site-packages:. python3 -m backend.tests.te
 - **Pseudonymisation.** Narrative text is separated from metadata; records receive a pseudonymised token (`KB-NAR-XXXXXXXX`).
 - **Consent audit ledger.** Every consent record is cryptographically fingerprinted (SHA-256) and auditable via `/api/ethics/audit-ledger`.
 - **Right to be forgotten.** Consent can be withdrawn via `/api/ethics/withdraw-consent/{narrative_id}`, which purges the record.
-- **Database binding.** PostgreSQL and MongoDB bind to `127.0.0.1` only in Docker Compose — never exposed to the network.
+- **Network binding.** In Docker Compose, PostgreSQL, MongoDB and the backend API bind to `127.0.0.1` only. The API has no login yet, so do not expose it to a network you do not fully trust.
 - **Secrets.** `.env` is gitignored. Rotate any credential that was previously committed.
 
 # Kinga-Binti

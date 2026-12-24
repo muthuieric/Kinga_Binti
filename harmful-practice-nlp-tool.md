@@ -20,9 +20,9 @@ Replacing the paper's initial vanilla HTML/CSS/JS and Flask prototypes with mode
 | Component | Technology | Rationale |
 |---|---|---|
 | **Frontend** | Next.js (App Router), TypeScript, Tailwind CSS, Lucide Icons | Mobile-responsive, component-driven, trilingual (EN/SW/MAA), accessible on field tablets/smartphones |
-| **Offline Cache** | IndexedDB (Dexie / native idb) + Web Workers | Offline-first narrative entry for rural Narok/Kajiado with automatic synchronization when network is restored |
+| **Offline Cache** | Planned (not built yet) | Offline-first narrative entry for rural Narok/Kajiado with automatic synchronization when network is restored |
 | **Backend API** | Python FastAPI, Pydantic v2, Uvicorn | Async performance, strict data validation, auto-generated OpenAPI documentation, CORS support |
-| **NLP Pipeline** | HuggingFace Transformers (`bert-base-multilingual-cased` / AfroXLMR) + Swahili/Maa Lexicon Fallback | Dual inference engine: transformer model with rule-based/dialectal heuristics for instant offline/local execution |
+| **NLP Pipeline** | English/Swahili/Maa keyword lexicon | Rule-based matching; a fine-tuned transformer (e.g. AfroXLMR) is planned once human-labelled data exists |
 | **Structured Store** | PostgreSQL (Docker Compose / Neon / SQLite fallback) | Stores demographic, sub-county, source organisation, and consent audit logs |
 | **Unstructured Store** | MongoDB (Docker Compose / TinyDB-JSON document fallback) | Stores raw narrative text, tokens, embeddings, model predictions, and confidence scores |
 | **Containerization** | Docker Compose | Single-command orchestration for PostgreSQL, MongoDB, FastAPI backend, and Next.js frontend |
@@ -109,12 +109,12 @@ CREATE INDEX IF NOT EXISTS idx_source_org ON narrative_metadata(source_org);
   - Implemented `/api/export` (and legacy `/export`), `/api/stats`, and `/api/health`.
   - Added and passed 7 automated backend tests for API endpoints, consent gating, and stance classification.
 
-- [x] **Phase 3: Next.js Frontend with Trilingual UI & PWA Offline Sync**
+- [x] **Phase 3: Next.js Frontend with Trilingual UI**
   - Authored `DESIGN.md` conforming to Mara Savanna civic tokens.
   - Scaffolded Next.js application with Tailwind CSS and TypeScript.
   - Implemented Trilingual dictionary (English, Swahili, Maa).
   - Built responsive Data Entry Form with mandatory consent verification modal.
-  - Built IndexedDB offline sync queue (caches submissions when offline, syncs when back online).
+  - Offline sync queue: not built yet; submissions currently need a connection.
   - Built Analytics & Data Export dashboard.
   - Successfully verified Next.js production build (`next build`).
 
