@@ -35,15 +35,27 @@ for name in POSTGRES_PASSWORD POSTGRES_APP_PASSWORD JWT_SECRET_KEY; do
   fi
 done
 
+# The port may belong to something important, so never stop what is using it.
+if ! "${PYTHON_BIN}" - "${HOST:-127.0.0.1}" "${PORT:-8000}" <<'PY'
+import socket, sys
+with socket.socket() as s:
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        s.bind((sys.argv[1], int(sys.argv[2])))
+    except OSError as exc:
+        sys.exit(f"ERROR: cannot use {sys.argv[1]}:{sys.argv[2]}: {exc.strerror}.")
+PY
+then
+  echo "Nothing was started or stopped. Port ${PORT:-8000} is used by:" >&2
+  { ss -ltnp "sport = :${PORT:-8000}" 2>/dev/null || true; } | tail -n +2 >&2
+  echo "Stop that program (kill PID; an earlier ./run-dev.sh may still be running), then try again." >&2
+  exit 1
+fi
+
 # 1. PostgreSQL in Docker, then its tables and the app's role
 echo "[1/3] Starting PostgreSQL..."
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait db-postgres
 (cd backend && "${PYTHON_BIN}" -m app.setup_database)
-
-# Kill anything stale on our ports
-if command -v fuser >/dev/null 2>&1; then
-  fuser -k "${PORT:-8000}/tcp" 2>/dev/null || true
-fi
 
 export APP_ENV="${APP_ENV:-development}"  # shows /docs and allows cookies over plain HTTP
 
