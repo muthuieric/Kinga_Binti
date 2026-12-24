@@ -1,10 +1,11 @@
-from fastapi import APIRouter, HTTPException, Query, status
+import uuid
+from fastapi import APIRouter, HTTPException, Query, Response, status
 from typing import Annotated, List, Optional, Dict, Any
 
 from pydantic import AfterValidator
 
 from ..schemas import (
-    NarrativeSubmission,
+    NewNarrative,
     SubmitResponse,
     NarrativeRecord,
     BatchImportRequest,
@@ -18,6 +19,8 @@ from ..database import (
     GENERATED_SAMPLE,
     SHOWN,
     SYNTHETIC,
+    NarrativeIdTaken,
+    NarrativeWithdrawn,
     get_records,
     log_action,
     save_narrative_record,
@@ -29,13 +32,16 @@ router = APIRouter(prefix="/narratives", tags=["Narratives"])
 NoNull = Annotated[str, AfterValidator(no_null_characters)]
 
 @router.post("/submit", response_model=SubmitResponse, status_code=status.HTTP_201_CREATED)
-def submit_narrative(submission: NarrativeSubmission, user: CurrentUser):
+def submit_narrative(submission: NewNarrative, user: CurrentUser, response: Response):
     """
     Submits a field narrative with mandatory consent gating.
     Enforces Ubuntu-informed ethical model (Objective 3):
     1. Rejects submissions without explicit informed consent.
     2. Performs trilingual NLP discourse classification (Objective 1).
     3. Pseudonymises narrative and separates text from metadata.
+
+    An app that got no answer can safely send the same `narrative_id` again: if it was stored, the
+    answer is 200 with "existing" instead of 201. Once consent is withdrawn it is always 410.
     """
     if not submission.consent_given:
         raise HTTPException(
@@ -72,11 +78,32 @@ def submit_narrative(submission: NarrativeSubmission, user: CurrentUser):
     }
 
     # 4. Save both, or neither
-    narrative_id = save_narrative_record(metadata=metadata, narrative_doc=narrative_doc, user=user)
+    narrative_id = str(submission.narrative_id or uuid.uuid4())
+    try:
+        stored_analysis = save_narrative_record(
+            metadata=metadata, narrative_doc=narrative_doc, user=user,
+            narrative_id=narrative_id, recorded_at=submission.recorded_at,
+        )
+    except NarrativeWithdrawn:
+        raise HTTPException(
+            status.HTTP_410_GONE,
+            "Consent for this narrative was withdrawn, so it cannot be stored again.",
+        )
+    except NarrativeIdTaken:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Another narrative already has this ID.")
 
+    if stored_analysis:
+        response.status_code = status.HTTP_200_OK
+        return SubmitResponse(
+            message="This narrative was already stored.",
+            narrative_id=narrative_id,
+            status="existing",
+            analysis=stored_analysis,
+        )
     return SubmitResponse(
         message="Narrative successfully validated, analysed and stored with consent audit trail.",
         narrative_id=narrative_id,
+        status="created",
         analysis=analysis_result
     )
 

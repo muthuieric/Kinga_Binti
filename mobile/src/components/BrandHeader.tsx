@@ -2,6 +2,7 @@ import React from 'react';
 import { Alert, Pressable, View, Text, StyleSheet } from 'react-native';
 import { ROLE_LABEL } from '@shared/auth';
 import { useAuth } from '../auth';
+import { useOutbox } from '../outbox';
 import { colors } from '../theme';
 import { ShukaStripe } from './ui';
 
@@ -10,9 +11,13 @@ export default function BrandHeader({
 }: {
   subtitle?: string;
 }) {
-  const { user, logout } = useAuth();
+  const { user, offline, logout } = useAuth();
+  const waiting = useOutbox().entries.length;
   const confirmLogout = () =>
-    Alert.alert('Log out?', user?.email, [{ text: 'Cancel', style: 'cancel' }, { text: 'Log out', onPress: logout }]);
+    Alert.alert('Log out?', [
+      user?.email,
+      waiting ? `${waiting} waiting on this phone. They stay here, encrypted, until you log in again.` : '',
+    ].filter(Boolean).join('\n\n'), [{ text: 'Cancel', style: 'cancel' }, { text: 'Log out', onPress: logout }]);
   return (
     <View style={styles.wrap}>
       <ShukaStripe height={6} />
@@ -22,6 +27,9 @@ export default function BrandHeader({
           <Text style={styles.title}>Kinga Binti</Text>
           <Text style={styles.sub}>{subtitle}</Text>
         </View>
+        {offline || waiting ? (
+          <Text style={styles.waiting}>{[offline && 'Offline', waiting && `${waiting} waiting`].filter(Boolean).join(' · ')}</Text>
+        ) : null}
         {user ? (
           <Pressable onPress={confirmLogout} style={styles.account} accessibilityRole="button">
             <Text style={styles.accountRole}>{ROLE_LABEL[user.role]}</Text>
@@ -39,6 +47,7 @@ const styles = StyleSheet.create({
   logo: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   logoText: { color: colors.primaryForeground, fontWeight: '700', fontSize: 18 },
   names: { flex: 1 },
+  waiting: { fontSize: 12, fontWeight: '700', color: colors.foreground, backgroundColor: colors.muted, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10, overflow: 'hidden' },
   account: { alignItems: 'flex-end' },
   accountRole: { fontSize: 11, color: colors.mutedForeground },
   accountOut: { fontSize: 13, fontWeight: '600', color: colors.primary },

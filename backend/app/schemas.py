@@ -1,5 +1,7 @@
-from typing import Annotated, Any, Dict, List, Literal, get_args
-from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints
+from typing import Annotated, Any, Dict, List, Literal, Optional, get_args
+from uuid import UUID
+
+from pydantic import AfterValidator, AwareDatetime, BaseModel, BeforeValidator, Field, StringConstraints
 
 # Accepted values and limits. The web and mobile forms use the same ones from
 # frontend/src/shared/domain.ts; tests/test_validation.py fails if the two differ.
@@ -58,6 +60,16 @@ class NarrativeSubmission(BaseModel):
     label: Label = Field(..., description="Ground truth annotation label")
     consent_given: bool = Field(..., description="Mandatory informed consent confirmation")
 
+class NewNarrative(NarrativeSubmission):
+    """One narrative from the web or mobile app, which may send it again after a lost connection."""
+
+    narrative_id: Optional[UUID] = Field(
+        None, description="Random ID chosen by the app. Sending it again never stores a second copy"
+    )
+    recorded_at: Optional[AwareDatetime] = Field(
+        None, description="When it was recorded and consent was given, if it is sent later"
+    )
+
 class PredictionResult(BaseModel):
     prediction_label: str
     prediction_score: float
@@ -69,6 +81,7 @@ class PredictionResult(BaseModel):
 class SubmitResponse(BaseModel):
     message: str
     narrative_id: str
+    status: Literal["created", "existing"]
     analysis: PredictionResult
 
 class NarrativeRecord(BaseModel):

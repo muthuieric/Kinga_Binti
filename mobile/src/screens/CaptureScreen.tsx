@@ -3,7 +3,8 @@ import { View, Text, StyleSheet, ScrollView, Pressable, Switch } from 'react-nat
 import { AGE_BANDS, CATEGORY_LABEL, DEFAULT_SOURCE_ORG, GENDERS, LABELS, NARRATIVE_LANGUAGES, NARRATIVE_MAX_CHARS, NarrativeLanguage, pseudonym, SOURCE_ORG_MAX_CHARS, SUB_COUNTY_NAMES, toCategory, toPercent } from '@shared/domain';
 import { errorMessage } from '@shared/http';
 import type { BackendAnalysis } from '@shared/types';
-import { api } from '../api/client';
+import { OutboxCard } from '../components/OutboxCard';
+import { outbox } from '../outbox';
 import { Card, ChipGroup, ErrorText, Field, PrimaryButton, ui } from '../components/ui';
 import { colors } from '../theme';
 
@@ -64,12 +65,14 @@ export default function CaptureScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<Result | null>(null);
+  const [queued, setQueued] = useState(false);
 
   const resetForNext = useCallback(() => {
     setNarrative('');
     setConsent(false);
     setError('');
     setResult(null);
+    setQueued(false);
   }, []);
 
   const submit = async () => {
@@ -77,8 +80,9 @@ export default function CaptureScreen() {
     if (!consent) return setError('Consent required — nothing is stored without informed consent.');
     if (narrative.trim().length < 5) return setError('Please enter a longer narrative.');
     setBusy(true);
+    setQueued(false);
     try {
-      const res = await api.submit({
+      const outcome = await outbox.submit({
         narrative,
         language,
         age_band: ageBand,
@@ -88,7 +92,14 @@ export default function CaptureScreen() {
         label,
         consent_given: true,
       });
-      setResult({ id: res.narrative_id, analysis: res.analysis });
+      if (outcome.status === 'queued') {
+        // Safe in the outbox. An empty form keeps it from being submitted twice.
+        resetForNext();
+        setQueued(true);
+      } else {
+        const { narrative_id: id, analysis } = outcome.response;
+        setResult({ id, analysis });
+      }
     } catch (e) {
       setError(errorMessage(e, 'Submission failed'));
     } finally {
@@ -145,12 +156,18 @@ export default function CaptureScreen() {
         <PrimaryButton label="Analyse & submit" busy={busy} onPress={submit} />
       </Card>
 
+      <OutboxCard />
+
       {result ? (
         <ResultCard result={result} onNewEntry={resetForNext} />
       ) : (
         <Card style={styles.empty}>
-          <Text style={styles.resultTitle}>Awaiting narrative</Text>
-          <Text style={ui.hint}>Results, markers and confidence appear here.</Text>
+          <Text style={styles.resultTitle}>{queued ? 'Saved on this phone' : 'Awaiting narrative'}</Text>
+          <Text style={ui.hint}>
+            {queued
+              ? 'The server cannot be reached. The narrative is encrypted here and will be sent and analysed when you are online again.'
+              : 'Results, markers and confidence appear here.'}
+          </Text>
         </Card>
       )}
     </ScrollView>

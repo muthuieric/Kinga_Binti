@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { createApi } from '@shared/api';
 import { HttpError, createRequest, insecureAddress, type RequestFn } from '@shared/http';
-import type { SessionResponse } from '@shared/types';
+import type { SessionResponse, UserProfile } from '@shared/types';
 
 // Set in mobile/.env (see .env.example). Expo inlines it when the app is bundled.
 const configured = process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
@@ -15,6 +15,7 @@ const addressProblem = insecureAddress(API_BASE, __DEV__);
 // Tokens are only here and in the phone's Keychain / Keystore, never in AsyncStorage.
 type Tokens = { access: string; refresh: string };
 const TOKENS_KEY = 'kinga-binti-tokens';
+const PROFILE_KEY = 'kinga-binti-profile';
 let tokens: Tokens | null = null;
 
 async function saveTokens(session: SessionResponse) {
@@ -28,6 +29,18 @@ async function saveTokens(session: SessionResponse) {
 async function clearTokens() {
   tokens = null;
   await SecureStore.deleteItemAsync(TOKENS_KEY);
+  await SecureStore.deleteItemAsync(PROFILE_KEY);
+}
+
+/** Remembers who is logged in, so that the app can record narratives when it starts offline. */
+export const saveProfile = (user: UserProfile) =>
+  SecureStore.setItemAsync(PROFILE_KEY, JSON.stringify(user), {
+    keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+  });
+
+export async function loadProfile(): Promise<UserProfile | null> {
+  const stored = await SecureStore.getItemAsync(PROFILE_KEY);
+  return stored ? JSON.parse(stored) : null;
 }
 
 /** Loads the login of the last time the app ran. False if there is none. */

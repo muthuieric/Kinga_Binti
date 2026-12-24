@@ -31,8 +31,8 @@ npx expo start -c    # scan QR with Expo Go (SDK 58)
 ## Capabilities
 - **Login:** required for everything; log out from the header.
 - **Home:** backend connectivity/status, web-style hero/roles and trust info.
-- **Capture:** English/Swahili/Maa narrative, consent gate, submit to `/api/narratives/submit`, shows prediction/confidence/stance/markers.
-- **Translate:** English→Maa via `/api/translate` (draft aid; may take 30–120s on CPU first load; review by Maa speaker).
+- **Capture:** English/Swahili/Maa narrative, consent gate, submit to `/api/narratives/submit`, shows prediction/confidence/stance/markers. Without a connection the narrative waits encrypted on the phone; see [Offline use](../README.md#offline-use).
+- **Translate:** English→Maa as a [background job](../README.md#background-jobs) (draft aid; the first one takes minutes on a CPU, and the worker must be running; review by Maa speaker).
 - **Archive:** lists `/api/narratives` (field workers see their own) and withdraws consent.
 - **Stats:** shows `/api/stats` (totals, language/category/sub-county/stance).
 
@@ -40,5 +40,6 @@ npx expo start -c    # scan QR with Expo Go (SDK 58)
 - Expo SDK 58, React Native 0.88, React 19, React Navigation (tabs), New Architecture enabled.
 - Theming: `src/theme.ts` (web-matched palette), branded header with shuka stripe.
 - API client: `src/api/client.ts` (timeouts, clear network errors). App config: `app.json`.
+- Offline: `src/outboxStore.ts` (encrypted files), `src/outbox.ts` (when to send). Uses `expo-crypto`, `expo-file-system` and `expo-network`, so rebuild custom development builds after updating; Expo Go has them.
 - Shared with the web app: `../frontend/src/shared` (API endpoints and types, categories, translation modes), imported as `@shared/*`. It is wired up in `tsconfig.json` and `metro.config.js`, so this folder must stay next to `frontend/`.
 - Reusable UI and common styles: `src/components/ui.tsx`. Load/refresh logic: `src/hooks/useFocusLoader.ts`.

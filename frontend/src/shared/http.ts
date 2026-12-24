@@ -35,6 +35,10 @@ export class HttpError extends Error {
 /** No answer: offline, unreachable or too slow. The server may still have received the request. */
 export class NetworkError extends Error {}
 
+/** The server was not reached, also when a proxy in front of it answered instead. */
+export const isUnreachable = (e: unknown) =>
+  e instanceof NetworkError || (e instanceof HttpError && [502, 503, 504].includes(e.status));
+
 export type RequestFn = <T>(path: string, init?: RequestInit, timeoutMs?: number) => Promise<T>;
 
 /** Lets a request recover once from an expired login. */

@@ -1,13 +1,17 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { HttpError, errorMessage } from '@shared/http';
+import { HttpError, errorMessage, isUnreachable } from '@shared/http';
 import type { UserProfile } from '@shared/types';
-import { api, changePassword, login, logout, restoreTokens, setSignedOutHandler } from './api/client';
+import {
+  api, changePassword, loadProfile, login, logout, restoreTokens, saveProfile, setSignedOutHandler,
+} from './api/client';
 
 interface Auth {
   /** Undefined while loading, null when logged out. */
   user: UserProfile | null | undefined;
   /** Why it is unknown whether the user is logged in, e.g. the server is unreachable. */
   error: string;
+  /** The server could not be reached, so `user` is whoever was logged in last on this phone. */
+  offline: boolean;
   retry: () => void;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -25,16 +29,31 @@ export function useAuth(): Auth {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>();
   const [error, setError] = useState('');
+  const [offline, setOffline] = useState(false);
+
+  const enter = useCallback(async (current: UserProfile) => {
+    setUser(current);
+    setOffline(false);
+    setError('');
+    // Not being able to start offline is no reason to refuse the login.
+    await saveProfile(current).catch(() => {});
+  }, []);
 
   const load = useCallback(async () => {
     setError('');
     try {
-      setUser((await restoreTokens()) ? await api.me() : null);
+      if (await restoreTokens()) await enter(await api.me());
+      else setUser(null);
     } catch (e) {
       // A 401 has already called the signed-out handler.
-      if (!(e instanceof HttpError && e.status === 401)) setError(errorMessage(e, 'Cannot reach the server'));
+      if (e instanceof HttpError && e.status === 401) return;
+      const known = isUnreachable(e) ? await loadProfile().catch(() => null) : null;
+      if (known) {
+        setUser(known);
+        setOffline(true);
+      } else setError(errorMessage(e, 'Cannot reach the server'));
     }
-  }, []);
+  }, [enter]);
 
   useEffect(() => {
     setSignedOutHandler(() => setUser(null));
@@ -44,11 +63,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<Auth>(() => ({
     user,
     error,
+    offline,
     retry: load,
-    login: async (email, password) => { setUser(await login(email, password)); setError(''); },
+    login: async (email, password) => enter(await login(email, password)),
     logout: async () => { await logout(); setUser(null); setError(''); },
-    changePassword: async (current, next) => setUser(await changePassword(current, next)),
-  }), [user, error, load]);
+    changePassword: async (current, next) => enter(await changePassword(current, next)),
+  }), [user, error, offline, load, enter]);
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

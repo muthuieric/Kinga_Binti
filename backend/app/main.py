@@ -65,8 +65,8 @@ app.include_router(translate.router, prefix=settings.API_V1_STR)
 app.include_router(transcribe.router, prefix=settings.API_V1_STR)
 app.include_router(jobs_router.router, prefix=settings.API_V1_STR)
 
-from .schemas import NarrativeSubmission, SubmitResponse
-from fastapi import Query
+from .schemas import NewNarrative, SubmitResponse
+from fastapi import Query, Response
 
 from .nlp.translator import check_availability as _check_translation
 
@@ -91,8 +91,8 @@ def _translation_summary() -> dict:
 
 # Backward-compatibility routes matching original paper specification (Figure 3 and Figure 4)
 @app.post("/submit", response_model=SubmitResponse, status_code=201, tags=["Paper Compatibility"])
-def submit_legacy(submission: NarrativeSubmission, user: CurrentUser):
-    return narratives.submit_narrative(submission, user)
+def submit_legacy(submission: NewNarrative, user: CurrentUser, response: Response):
+    return narratives.submit_narrative(submission, user, response)
 
 @app.get("/export", tags=["Paper Compatibility"])
 def export_legacy(

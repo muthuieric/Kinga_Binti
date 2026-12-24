@@ -11,7 +11,7 @@ import re
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, Iterator, List, Optional, Sequence
 
 import psycopg
@@ -246,11 +246,63 @@ def save_narrative_records_bulk(
     return ids
 
 
+class NarrativeWithdrawn(RuntimeError):
+    """Consent for this ID was withdrawn, so it must never be stored again."""
+
+
+class NarrativeIdTaken(RuntimeError):
+    """The ID belongs to another user's narrative, or to another text."""
+
+
+def _lock_narrative(conn: psycopg.Connection, narrative_id: str) -> None:
+    """Uploads and withdrawals of one ID wait for each other until the transaction ends."""
+    conn.execute(
+        "SELECT pg_advisory_xact_lock(hashtext('narratives'), hashtext(%s))", (narrative_id,)
+    )
+
+
 def save_narrative_record(
-    metadata: Dict[str, Any], narrative_doc: Dict[str, Any], *, user: User
-) -> str:
-    record = {"metadata": metadata, "narrative_doc": narrative_doc}
-    return save_narrative_records_bulk([record], user=user)[0]
+    metadata: Dict[str, Any],
+    narrative_doc: Dict[str, Any],
+    *,
+    user: User,
+    narrative_id: Optional[str] = None,
+    recorded_at: Optional[datetime] = None,
+) -> Optional[Dict[str, Any]]:
+    """
+    Stores a narrative once, however often it is sent. Returns None if it is new, or the analysis
+    that was stored the first time. Withdrawn IDs are always refused.
+    """
+    narrative_id = narrative_id or str(uuid.uuid4())
+    with transaction() as conn:
+        _lock_narrative(conn, narrative_id)
+        withdrawn = conn.execute(
+            "SELECT 1 FROM consent_events WHERE narrative_id = %s AND event = 'withdrawn'",
+            (narrative_id,),
+        ).fetchone()
+        if withdrawn:
+            raise NarrativeWithdrawn
+        stored = conn.execute(
+            """
+            SELECT n.org_id = %s AND n.created_by_user_id = %s AND c.body = %s AS same,
+                   c.prediction_label, c.prediction_score, c.stance AS discourse_stance, c.analysis
+            FROM narratives n JOIN narrative_contents c ON c.narrative_id = n.id WHERE n.id = %s
+            """,
+            (user.org_id, user.id, narrative_doc["narrative"], narrative_id),
+        ).fetchone()
+        if stored:
+            if not stored.pop("same"):
+                raise NarrativeIdTaken
+            return {**stored.pop("analysis"), **stored}
+        # A phone's clock can be wrong, but nothing was recorded in the future.
+        now = datetime.now(timezone.utc)
+        insert_narrative(
+            conn, narrative_id, metadata, narrative_doc, origin=FIELD, source="api",
+            collected_at=min(recorded_at, now) if recorded_at else None,
+            org_id=user.org_id, created_by=user.id,
+        )
+        audit(conn, "narrative_created", user, "narrative", narrative_id)
+    return None
 
 
 def delete_narrative_record(narrative_id: str, user: User) -> bool:
@@ -264,6 +316,7 @@ def delete_narrative_record(narrative_id: str, user: User) -> bool:
         return False
     with transaction() as conn:
         # A second request for the same ID waits here for the first, then finds no row.
+        _lock_narrative(conn, narrative_id)
         if not conn.execute(
             """
             DELETE FROM narratives WHERE id = %s AND org_id = %s

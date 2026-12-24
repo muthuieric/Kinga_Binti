@@ -29,7 +29,7 @@ Narratives can be entered in **English**, **Swahili (Kiswahili)** or **Maa**, ar
 4. **Explainable result** — The frontend highlights detected terms directly on the narrative text with weights and translations, so the reasoning behind a classification is visible.
 5. **Review & validate** — Predictions can be compared against human ground-truth annotations. The validation view reports agreement (Cohen's Kappa), Macro F1, and a confusion matrix.
 6. **Explore & export** — All narratives are searchable and filterable (by language, sub-county, category) in an archive view, mappable as a geographic heatmap of risk and practice prevalence, and exportable as CSV or JSON for offline review.
-7. **Connection required** — Submissions need a connection to the backend. If one fails, the text stays in the form so it can be sent again; there is no offline queue yet.
+7. **Works offline** — If the server cannot be reached, narratives are kept encrypted on the phone or in the browser and sent later. See [Offline use](#offline-use).
 
 ### Key capabilities
 
@@ -72,7 +72,22 @@ The navigation bar shows the pages your role can open, next to the connection ba
 3. Check the informed-consent box (mandatory — submissions without consent are rejected).
 4. Submit. The analysis appears on the same page.
 
-If the network drops, submissions fail with an error and are not queued. Keep the page open and submit again once you are back online: narrative text is not saved in the browser.
+### Offline use
+
+If the server cannot be reached, a submitted narrative waits on the device. The phone app and the web app show how many are waiting, send them when the connection is back, and delete each copy once the server has confirmed it. The analysis is in the archive afterwards.
+
+| | Phone app | Web app |
+|---|---|---|
+| Where | One file per narrative in the app's private folder | IndexedDB |
+| Encryption | AES-256-GCM, with a random key in the Keychain / Keystore | AES-256-GCM and RSA-OAEP. The private key is protected by the login password |
+| Sent automatically | On reconnect, when the app is opened, and every minute | The same, for narratives saved since the page was opened. For older ones the app asks for the password once |
+
+- Log in once while online first. After that, both apps also open offline.
+- Only the user who recorded a narrative can send it. Logging out keeps what is waiting, still encrypted.
+- Each narrative gets a random ID on the device, so sending it twice never stores it twice.
+- **Withdrawn consent always wins.** The server refuses an ID whose consent was withdrawn (`410`), and the app then deletes its copy. Someone who withdraws consent before the narrative was sent only needs **Delete** in the list; if it may already have arrived, withdraw it in the archive too.
+- If the server refuses a narrative, it stays in the list with the reason until you delete it or send it again.
+- Clearing the browser's data, or uninstalling the phone app, deletes what is waiting.
 
 ---
 
@@ -146,8 +161,8 @@ If the network drops, submissions fail with an error and are not queued. Keep th
     │   ├── proxy.ts                # Sends visitors without a session to /login
     │   ├── app/                    # One folder per page, see "Pages" above
     │   ├── components/             # AppShell, AuthGate, AccountMenu, forms
-    │   ├── lib/                    # Session, page access, translations, analysis helpers
-    │   └── shared/                 # API client, types and roles, also used by mobile/
+    │   ├── lib/                    # Session, page access, offline storage, translations, analysis helpers
+    │   └── shared/                 # API client, outbox, types and roles, also used by mobile/
     ├── Dockerfile
     ├── package.json
     └── tsconfig.json
@@ -159,7 +174,7 @@ If the network drops, submissions fail with an error and are not queued. Keep th
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `POST` | `/api/narratives/submit` (alias: `/submit`) | Consent-gated narrative submission and NLP analysis |
+| `POST` | `/api/narratives/submit` (alias: `/submit`) | Consent-gated narrative submission and NLP analysis. With a `narrative_id` (random UUID) it can be repeated safely: `201` when stored, `200` with `"status": "existing"` if it already was, `410` if its consent was withdrawn, `409` if the ID belongs to another narrative. `recorded_at` is for narratives sent later |
 | `GET` | `/api/narratives` | One page of narratives, newest first. Filter with `language`, `sub_county`, `category` and `search` (text or ID); page with `limit` (50, at most 200) and `offset`. Fewer than `limit` means there are no more |
 | `POST` | `/api/narratives/batch-import` | Bulk import of annotated records for validation |
 | `GET` | `/api/narratives/validation-report` | Agreement metrics (Cohen's Kappa, Macro F1, confusion matrix) |

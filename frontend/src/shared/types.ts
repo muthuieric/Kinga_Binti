@@ -26,11 +26,17 @@ export interface NarrativeSubmission {
   source_org: string;
   label: string;
   consent_given: boolean;
+  /** Random ID. The server stores a narrative once, however often it is sent. */
+  narrative_id?: string;
+  /** When consent was given, if the narrative is sent later. */
+  recorded_at?: string;
 }
 
 export interface SubmitResponse {
   message: string;
   narrative_id: string;
+  /** "existing": an earlier attempt had already arrived. */
+  status: "created" | "existing";
   analysis: BackendAnalysis;
 }
 
