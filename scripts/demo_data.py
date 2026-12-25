@@ -35,7 +35,7 @@ try:
 except ImportError:
     # Started with the system's Python: continue with the one that has the app's packages.
     if Path(sys.prefix) == VENV or not (VENV / "bin" / "python").exists():
-        sys.exit("Install the backend's packages first (see README, Getting Started).")
+        sys.exit("Install the backend's packages first (see 'Start it on your computer' in README.md).")
     os.execv(VENV / "bin" / "python", [str(VENV / "bin" / "python"), *sys.argv])
 
 

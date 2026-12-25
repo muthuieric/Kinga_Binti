@@ -2,7 +2,7 @@
 # First-time setup:  cp .env.example .env, then fill it in.
 #
 # Only Caddy (ports 80 and 443) is reachable from outside. For local development, add
-# docker-compose.dev.yml (see README).
+# docker-compose.dev.yml (see docs/TECHNICAL.md).
 services:
   db-postgres:
     image: postgres:16-alpine

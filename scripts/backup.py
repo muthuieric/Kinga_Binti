@@ -8,7 +8,7 @@ Encrypted backups of the PostgreSQL database. Needs only Python, Docker and gpg.
     python3 scripts/backup.py restore --database NAME [--backup BACKUP]   # into a NEW database
     python3 scripts/backup.py withdrawals    # prints all withdrawals that the backups know of
 
-No command changes or replaces an existing database. See "Backups" in README.md for the setup and
+No command changes or replaces an existing database. See "Backups" in docs/TECHNICAL.md for the setup and
 for restoring step by step. Nothing is written to disk unencrypted.
 
 Settings, from the environment:
@@ -109,7 +109,7 @@ def passphrase():
                 raise Failed(f"{path} must belong to you and be private: chmod 600 {path}")
             value = path.read_text().strip()
         except OSError as exc:
-            raise Failed(f"The passphrase could not be read: {exc}. See Backups in README.md.")
+            raise Failed(f"The passphrase could not be read: {exc}. See Backups in docs/TECHNICAL.md.")
     if len(value) < MIN_PASSPHRASE or "\n" in value:
         raise Failed(f"The passphrase must be one line of at least {MIN_PASSPHRASE} characters.")
     return value
@@ -409,7 +409,7 @@ def restore(args):
     if psql(CONTAINER, "postgres", f"SELECT 1 FROM pg_database WHERE datname = '{args.database}'"):
         raise Failed(f"{args.database} already exists. Choose a new name: nothing is overwritten.")
     if not psql(CONTAINER, "postgres", f"SELECT 1 FROM pg_roles WHERE rolname = '{manifest['app_role']}'"):
-        raise Failed("The app's role is missing. Run app.setup_database first (see README.md).")
+        raise Failed("The app's role is missing. Run app.setup_database first (see docs/TECHNICAL.md).")
     try:
         load(CONTAINER, backup, manifest, args.database)
     except Failed:
@@ -419,7 +419,7 @@ def restore(args):
         raise
     print(f"Restored {backup.name} into the new database {args.database}.\n"
           "DO NOT USE IT YET: reapply the withdrawals first, or deleted narratives come back."
-          " See Backups in README.md.")
+          " See Backups in docs/TECHNICAL.md.")
 
 
 def show_withdrawals(_):

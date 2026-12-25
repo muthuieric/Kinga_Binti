@@ -37,7 +37,7 @@ def owner():
     try:
         connect_as_owner("postgres").close()
     except psycopg.Error as exc:
-        pytest.exit(f"The tests need PostgreSQL (see README, Running Tests): {exc}", returncode=2)
+        pytest.exit(f"The tests need PostgreSQL (see docs/TECHNICAL.md, Tests): {exc}", returncode=2)
     setup_database()
     with connect_as_owner(TEST_DATABASE) as conn:
         yield conn

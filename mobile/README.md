@@ -35,7 +35,7 @@ npx expo start -c    # scan QR with Expo Go (SDK 58)
 - **Privacy:** the app covers itself when it leaves the screen, and blocks screenshots; see [Privacy on the screen](../README.md#privacy-on-the-screen).
 - **Stories:** the stored stories (field workers see their own), and withdrawal of consent.
 - **Overview:** totals, and for reviewers, coordinators and admins what reviewers found.
-- **More:** Translate, the language (English, Kiswahili, Maa), **Change password**, **Log out**, and **Technical details** with the server's address and status. Translations are [background jobs](../README.md#background-jobs): the first one takes minutes, and the worker must be running. Every Maa draft says that a Maa speaker must check it.
+- **More:** Translate, the language (English, Kiswahili, Maa), **Change password**, **Log out**, and **Technical details** with the server's address and status. Translations are [background jobs](../docs/TECHNICAL.md#background-jobs): the first one takes minutes, and the worker must be running. Every Maa draft says that a Maa speaker must check it.
 - Reviewing, signals, accuracy, consent records and accounts are in the web app only.
 
 ## Stack & config

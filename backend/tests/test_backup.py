@@ -205,7 +205,7 @@ def test_backup_and_restore(server, settings, tmp_path):
     assert "reapply the withdrawals" in ok("restore", "--backup", old, "--database", "restored")
     assert set(query("SELECT id FROM narratives", "restored")) == {kept, late}
 
-    # The step from the README: every known withdrawal goes into the restored database.
+    # The step from docs/TECHNICAL.md: every known withdrawal goes into the restored database.
     withdrawals = ok("withdrawals")
     assert {row[0] for row in json.loads(withdrawals)} == {early, late}
     apply = ("-m", "scripts.withdrawals", "apply", "/dev/stdin", "--database", "restored")
