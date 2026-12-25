@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
-import { LOGIN_PAGE, canOpen } from "@/lib/pages";
+import { canOpen, isPublic } from "@/lib/pages";
 import { ChangePassword } from "./ChangePassword";
 
 const box = "card-soft mx-auto mt-10 max-w-md p-8";
@@ -14,7 +14,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { t } = useT();
 
-  if (pathname === LOGIN_PAGE) return children;
+  if (isPublic(pathname)) return children;
   if (user?.must_change_password) {
     return (
       <div className={box}>

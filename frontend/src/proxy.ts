@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { loginPath } from "@/lib/pages";
+import { isPublic, loginPath } from "@/lib/pages";
 
 /**
  * Sends visitors without a session to the login page before any page loads. The cookie only says
@@ -7,8 +7,8 @@ import { loginPath } from "@/lib/pages";
  * sessions that have ended since.
  */
 export function proxy(request: NextRequest) {
-  if (request.cookies.has("kb_session")) return NextResponse.next();
   const { pathname, search } = request.nextUrl;
+  if (isPublic(pathname) || request.cookies.has("kb_session")) return NextResponse.next();
   return NextResponse.redirect(new URL(loginPath(pathname + search), request.url));
 }
 

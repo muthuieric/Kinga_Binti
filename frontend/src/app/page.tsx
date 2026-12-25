@@ -1,144 +1,127 @@
+import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
+import { LeavePage } from "@/components/LeavePage";
+import { StartButton } from "@/components/StartButton";
+import { T, type Key } from "@/lib/i18n";
 
-const ROLES = [
-  {
-    to: "/capture",
-    n: "01",
-    title: "Field collector",
-    who: "For community workers in the villages",
-    desc: "Write down or record a story someone shares, in Swahili or Maa. With their permission, the app reads it and flags any warning signs.",
-    cta: "Start collecting",
-  },
-  {
-    to: "/translate",
-    n: "02",
-    title: "Translator",
-    who: "For outreach and awareness teams",
-    desc: "Write a message in English and the app drafts it in Maa, so campaigns can reach people in their own language.",
-    cta: "Open translator",
-  },
-  {
-    to: "/dashboard",
-    n: "03",
-    title: "Coordinator",
-    who: "For programme leads and researchers",
-    desc: "See the bigger picture: which areas need attention, how accurate the app is, and who has given or withdrawn consent.",
-    cta: "Open dashboard",
-  },
-] as const;
-
-const HOW = [
-  ["Listen", "A field worker collects a story from the community. Only after the person agrees."],
-  [
-    "Understand",
-    "The app looks for words and phrases linked to cutting (ukeketaji) or early marriage (ndoa za mapema), and shows exactly why.",
-  ],
-  [
-    "Act",
-    "Coordinators see where warning signs are growing and send help early, before harm happens.",
-  ],
+const HOW: [Key, Key][] = [
+  ["homeAsk", "homeAskText"],
+  ["homeTell", "homeTellText"],
+  ["homeRead", "homeReadText"],
 ];
 
-export const metadata = {
-  title: "Kinga Binti — Listening to communities to protect girls",
-  description:
-    "Kinga Binti helps field workers in Narok and Kajiado spot early warning signs of FGM and child marriage from community stories — with consent first.",
+const TITLE = "Kinga Binti — Listening to communities to protect girls";
+
+export const metadata: Metadata = {
+  title: TITLE,
+  description: "How Kinga Binti records community stories with consent, and how to withdraw it.",
   openGraph: {
-    title: "Kinga Binti — Listening to communities to protect girls",
-    description:
-      "Early warning signs of FGM and child marriage, from community stories in Swahili and Maa.",
+    title: TITLE,
+    description: "Community stories, recorded with consent.",
   },
+  // Other sites are not told that a visitor came from here.
+  referrer: "same-origin",
 };
 
+/** Public: anyone can read this page, so it must not show or load any data. */
 export default function Home() {
   return (
-    <>
-      <section className="relative -mt-2 mb-14 overflow-hidden rounded-3xl">
+    <div className="pb-20">
+      <section className="relative -mt-2 mb-12 overflow-hidden rounded-3xl">
         <Image
           src="/hero-savanna.jpg"
-          alt="Maa people walking across the savanna at sunset near Narok"
+          alt=""
           fill
           preload
           sizes="(max-width: 1280px) 100vw, 1240px"
           className="object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/70 to-ink/30" />
-        <div className="relative px-8 py-16 text-ink-foreground md:px-14 md:py-24">
-          <p className="text-xs uppercase tracking-[0.25em] text-accent">Narok & Kajiado, Kenya</p>
-          <h1 className="mt-4 max-w-3xl text-4xl leading-tight md:text-6xl">
-            Listening to communities, so we can protect girls sooner.
-          </h1>
-          <p className="mt-6 max-w-2xl text-lg text-ink-foreground/85">
-            People often talk about female genital mutilation and child marriage long before they
-            happen. Kinga Binti helps local workers notice those conversations early, in Swahili and
-            Maa, and get support to the right place in time.
+        <div className="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/75 to-ink/50" />
+        <div className="relative px-6 py-10 text-ink-foreground md:px-14 md:py-20">
+          <p className="text-sm text-accent">
+            <T k="homePlace" />
           </p>
-          <a
-            href="#roles"
-            className="mt-8 inline-block rounded-full bg-accent px-6 py-3 font-semibold text-accent-foreground transition hover:brightness-105"
-          >
-            Choose your role ↓
-          </a>
+          <h1 className="mt-3 max-w-3xl text-3xl leading-tight md:text-5xl">
+            <T k="homeTitle" />
+          </h1>
+          <p className="mt-5 max-w-2xl md:text-lg">
+            <T k="homeIntro" />
+          </p>
+          <StartButton />
         </div>
         <div className="shuka absolute inset-x-0 bottom-0 h-2" />
       </section>
 
-      <section className="mb-16 grid gap-5 md:grid-cols-3">
-        {HOW.map(([t, d], i) => (
-          <div key={t} className="flex gap-4">
-            <span className="font-display text-5xl text-primary/30">{i + 1}</span>
-            <div>
-              <p className="font-display text-2xl">{t}</p>
-              <p className="mt-1 text-muted-foreground">{d}</p>
-            </div>
-          </div>
-        ))}
-      </section>
-
-      <section id="roles" className="mb-16 scroll-mt-24">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Get started</p>
-        <h2 className="mt-1 mb-8 text-4xl">Who are you today?</h2>
-        <div className="grid gap-5 md:grid-cols-3">
-          {ROLES.map((r) => (
-            <Link
-              key={r.to}
-              href={r.to}
-              className="card-soft group flex flex-col p-7 transition hover:-translate-y-1 hover:border-primary"
-            >
-              <span className="font-display text-sm text-primary">{r.n}</span>
-              <p className="mt-3 font-display text-3xl">{r.title}</p>
-              <p className="mt-1 text-sm font-medium text-muted-foreground">{r.who}</p>
-              <p className="mt-4 flex-1 text-muted-foreground">{r.desc}</p>
-              <span className="mt-6 inline-flex w-fit rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition group-hover:brightness-110">
-                {r.cta} →
+      <section aria-labelledby="how" className="mb-12">
+        <h2 id="how" className="mb-6 text-3xl">
+          <T k="homeHow" />
+        </h2>
+        <ol className="grid gap-6 md:grid-cols-3">
+          {HOW.map(([title, text], i) => (
+            <li key={title} className="flex gap-4">
+              <span aria-hidden className="font-display text-4xl text-primary">
+                {i + 1}
               </span>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <section className="card-soft grid gap-6 p-8 md:grid-cols-2">
-        <div>
-          <p className="font-display text-2xl">Built on trust</p>
-          <p className="mt-2 text-muted-foreground">
-            These stories are sensitive. Nothing is saved without permission, names are never stored
-            next to stories, and anyone can ask for their story to be deleted at any time.
-          </p>
-        </div>
-        <ul className="space-y-2 text-sm">
-          {[
-            "Permission comes first — always",
-            "Shows why it flagged something",
-            "A helper for people, never a replacement",
-          ].map((x) => (
-            <li key={x} className="flex gap-3 rounded-xl bg-muted px-4 py-3">
-              <span className="text-success">✓</span>
-              {x}
+              <div>
+                <h3 className="text-xl">
+                  <T k={title} />
+                </h3>
+                <p className="mt-1">
+                  <T k={text} />
+                </p>
+              </div>
             </li>
           ))}
-        </ul>
+        </ol>
       </section>
-    </>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <section aria-labelledby="consent" className="card-soft space-y-4 p-6">
+          <h2 id="consent" className="text-2xl">
+            <T k="homeConsent" />
+          </h2>
+          <div>
+            <h3 className="font-sans font-semibold">
+              <T k="homeKept" />
+            </h3>
+            <p>
+              <T k="homeKeptText" />
+            </p>
+          </div>
+          <div>
+            <h3 className="font-sans font-semibold">
+              <T k="homeWho" />
+            </h3>
+            <p>
+              <T k="homeWhoText" />
+            </p>
+          </div>
+        </section>
+        <section aria-labelledby="withdraw" className="card-soft space-y-4 p-6">
+          <h2 id="withdraw" className="text-2xl">
+            <T k="homeWithdraw" />
+          </h2>
+          <p>
+            <T k="homeWithdrawText" />
+          </p>
+          <p>
+            <T k="homeWithdrawEffect" />
+          </p>
+        </section>
+        {/* Add phone numbers only after the partner organisation has confirmed them. */}
+        <section aria-labelledby="contact" className="card-soft p-6 md:col-span-2">
+          <h2 id="contact" className="text-2xl">
+            <T k="homeContact" />
+          </h2>
+          <p className="mt-2">
+            <T k="homeContactText" />
+          </p>
+        </section>
+      </div>
+      <p className="mt-6 text-sm text-muted-foreground">
+        <T k="leaveHint" />
+      </p>
+      <LeavePage />
+    </div>
   );
 }

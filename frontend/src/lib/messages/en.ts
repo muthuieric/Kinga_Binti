@@ -27,6 +27,42 @@ export const en = {
   cancel: "Cancel",
   delete: "Delete",
 
+  // Public home page
+  homePlace: "Narok & Kajiado, Kenya",
+  homeTitle: "Listening to communities, so we can protect girls sooner.",
+  homeIntro:
+    "People often talk about cutting (ukeketaji) and child marriage before they happen. With consent, local workers write down what communities share. The aim is that support reaches girls earlier.",
+  homeLoginHint: "For staff with an account.",
+  openApp: "Open the app",
+  homeHow: "How it works",
+  homeAsk: "You are asked first",
+  homeAskText:
+    "A community worker asks for your consent. If you say no, your story is not recorded. The form stays locked until the worker confirms that you agreed.",
+  homeTell: "You tell your story",
+  homeTellText:
+    "The worker types it, or records your voice so that the app can write it down. The voice recording is not kept.",
+  homeRead: "People read it",
+  homeReadText:
+    "The app marks words linked to cutting or child marriage. It cannot judge what they mean, so people in the organisation have to read the story.",
+  homeConsent: "What you consent to",
+  homeKept: "What is kept",
+  homeKeptText:
+    "Your words, your age group, gender and sub-county, and the name of the organisation. The form does not ask for your name. Please leave out names when you tell your story.",
+  homeWho: "Who can read it",
+  homeWhoText:
+    "The worker who recorded it, and the reviewers, coordinators and admins of that organisation.",
+  homeWithdraw: "You can change your mind",
+  homeWithdrawText:
+    "You can withdraw your consent at any time, without giving a reason. Ask the worker or the organisation that recorded your story. If you have the reference, such as KB-NAR-1A2B3C4D, it helps them find it.",
+  homeWithdrawEffect:
+    "Your story is then deleted from the app. Only the reference and the times of consent and withdrawal are kept. Encrypted backup copies are deleted later, and the organisation has to delete any files it had already downloaded.",
+  homeContact: "Contact",
+  homeContactText:
+    "Contact details will be added here once our partner organisation has confirmed them. Until then, speak to the worker who recorded your story.",
+  leavePage: "Leave this page",
+  leaveHint:
+    "“Leave this page” opens Google instead. It does not delete this page from your browser history.",
+
   // Login and account
   login: "Log in",
   loggingIn: "Logging in…",

@@ -20,7 +20,7 @@ import {
   rememberUser,
   rememberedUser,
 } from "@/lib/outbox-store";
-import { LOGIN_PAGE, loginPath } from "@/lib/pages";
+import { isPublic, loginPath } from "@/lib/pages";
 import { can, type Action } from "@/shared/auth";
 import { HttpError, errorMessage, isUnreachable } from "@/shared/http";
 import type { UserProfile } from "@/shared/types";
@@ -93,7 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [load, queryClient]);
 
   useEffect(() => {
-    if (user === null && pathname !== LOGIN_PAGE) router.replace(loginPath(pathname));
+    if (user === null && !isPublic(pathname)) router.replace(loginPath(pathname));
   }, [user, pathname, router]);
 
   const value = useMemo<Auth>(

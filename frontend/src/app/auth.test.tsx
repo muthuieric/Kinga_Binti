@@ -20,6 +20,7 @@ import { Users } from "./admin/users/users";
 import { Overview } from "./dashboard/overview";
 import ExplorerClient from "./explorer/client";
 import { LoginForm } from "./login/form";
+import Home from "./page";
 
 const router = { replace: vi.fn() };
 let path = "/";
@@ -60,6 +61,31 @@ it("sends visitors without a session to the login page", async () => {
   expect(fetch.mock.calls.every(([, init]) => init!.credentials === "include")).toBe(true);
 });
 
+it("shows the home page to anyone, with one login button and no data", async () => {
+  const fetch = stubFetch(denied);
+  renderApp(<Home />);
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Listening to communities");
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  expect(fetch.mock.calls.every(([url]) => /auth\/(me|refresh)$/.test(url))).toBe(true);
+  expect(router.replace).not.toHaveBeenCalled();
+  const links = screen.getAllByRole("link").map((l) => l.getAttribute("href"));
+  expect(links).toEqual(["/", "/login", "https://www.google.com/"]);
+  expect(screen.getByRole("main")).not.toHaveTextContent(/Choose your role|Who are you/);
+  // No telephone number that nobody confirmed.
+  expect(screen.getByRole("main").textContent!.replace("KB-NAR-1A2B3C4D", "")).not.toMatch(/\d{3}/);
+});
+
+it("the home page can be left at once, and leads a logged-in user to work", () => {
+  const replace = vi.fn();
+  vi.stubGlobal("location", { ...window.location, replace });
+  renderWithQuery(<Home />, { role: "field_worker" });
+  expect(screen.getByRole("link", { name: "Open the app" })).toHaveAttribute("href", "/capture");
+  fireEvent.click(screen.getByRole("link", { name: "Leave this page" }));
+  expect(replace).toHaveBeenCalledWith("https://www.google.com/");
+  expect(document.body.hidden).toBe(true);
+  document.body.hidden = false;
+});
+
 it("logs in, shows the page and forgets everything on logout", async () => {
   let loggedIn = false;
   const fetch = stubFetch((url) => {
@@ -78,7 +104,7 @@ it("logs in, shows the page and forgets everything on logout", async () => {
   expect(submit).toBeDisabled();
   await waitFor(() => expect(submit).toBeEnabled());
   fireEvent.click(submit);
-  await waitFor(() => expect(openPage).toHaveBeenCalledWith("/"));
+  await waitFor(() => expect(openPage).toHaveBeenCalledWith("/dashboard"));
   const body = fetch.mock.calls.find(([url]) => url.endsWith("/login"))![1]!.body as string;
   expect(JSON.parse(body)).toEqual({ email: "me@example.org", password: "a password" });
   expect({ ...localStorage, ...sessionStorage }).toEqual({});
@@ -97,6 +123,7 @@ it("shows a failed login and a failed logout", async () => {
 });
 
 it("does not treat an unreachable server as a logout", async () => {
+  path = "/dashboard";
   let online = false;
   stubFetch(() => {
     if (!online) throw new TypeError("Failed to fetch");
@@ -111,6 +138,7 @@ it("does not treat an unreachable server as a logout", async () => {
 });
 
 it("asks for a new password before anything else", async () => {
+  path = "/dashboard";
   const auth = authAs(profile({ must_change_password: true }));
   renderWithQuery(<AuthGate>page</AuthGate>, { auth });
   expect(screen.queryByText("page")).not.toBeInTheDocument();
@@ -275,7 +303,7 @@ it("admins add, change and deactivate users, but not themselves", async () => {
 });
 
 it("returns only to pages of this app after the login", () => {
-  const next = (to: string) => nextPage(`?next=${encodeURIComponent(to)}`);
+  const next = (to: string) => nextPage(`?next=${encodeURIComponent(to)}`, "admin");
   expect(next("/explorer?q=1")).toBe("/explorer?q=1");
   for (const bad of [
     "//evil.example",
@@ -285,8 +313,9 @@ it("returns only to pages of this app after the login", () => {
     "/login",
     "",
   ]) {
-    expect(next(bad)).toBe("/");
+    expect(next(bad)).toBe("/dashboard");
   }
+  expect(nextPage("", "field_worker")).toBe("/capture");
 });
 
 it("the server redirects page requests without a session", () => {
@@ -294,4 +323,7 @@ it("the server redirects page requests without a session", () => {
     proxy(new NextRequest("http://app/map?x=1", { headers: cookie ? { cookie } : {} }));
   expect(visit().headers.get("location")).toBe("http://app/login?next=%2Fmap%3Fx%3D1");
   expect(visit("kb_session=1").headers.get("location")).toBeNull();
+  const open = (page: string) =>
+    proxy(new NextRequest(`http://app${page}`)).headers.get("location") === null;
+  expect(["/", ...PAGES.slice(1), "/ethics", "/admin/users", "//map"].filter(open)).toEqual(["/"]);
 });

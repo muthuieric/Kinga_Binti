@@ -28,6 +28,40 @@ export const sw: Record<Key, string> = {
   cancel: "Ghairi",
   delete: "Futa",
 
+  homePlace: "Narok na Kajiado, Kenya",
+  homeTitle: "Tunasikiliza jamii, ili tuwalinde wasichana mapema.",
+  homeIntro:
+    "Mara nyingi watu huzungumza kuhusu ukeketaji na ndoa za utotoni kabla havijatokea. Kwa ridhaa, wafanyakazi wa eneo huandika yale ambayo jamii inasimulia. Lengo ni msaada uwafikie wasichana mapema.",
+  homeLoginHint: "Kwa wafanyakazi wenye akaunti.",
+  openApp: "Fungua programu",
+  homeHow: "Jinsi inavyofanya kazi",
+  homeAsk: "Unaulizwa kwanza",
+  homeAskText:
+    "Mfanyakazi wa jamii anaomba ridhaa yako. Ukikataa, simulizi yako hairekodiwi. Fomu hubaki imefungwa hadi mfanyakazi athibitishe kwamba umekubali.",
+  homeTell: "Unasimulia",
+  homeTellText:
+    "Mfanyakazi anaandika, au anarekodi sauti yako ili programu iiandike. Rekodi ya sauti haihifadhiwi.",
+  homeRead: "Watu wanaisoma",
+  homeReadText:
+    "Programu huweka alama kwenye maneno yanayohusu ukeketaji au ndoa za utotoni. Haiwezi kujua yanamaanisha nini, kwa hivyo lazima watu wa shirika waisome simulizi.",
+  homeConsent: "Unachoridhia",
+  homeKept: "Kinachohifadhiwa",
+  homeKeptText:
+    "Maneno yako, kundi lako la umri, jinsia na kaunti ndogo, na jina la shirika. Fomu haiulizi jina lako. Tafadhali usitaje majina unaposimulia.",
+  homeWho: "Nani anaweza kuisoma",
+  homeWhoText: "Mfanyakazi aliyeirekodi, na wakaguzi, waratibu na wasimamizi wa shirika hilo.",
+  homeWithdraw: "Unaweza kubadilisha nia",
+  homeWithdrawText:
+    "Unaweza kuondoa ridhaa yako wakati wowote, bila kutoa sababu. Mwambie mfanyakazi au shirika lililorekodi simulizi yako. Ukiwa na nambari ya kumbukumbu, kama KB-NAR-1A2B3C4D, itawasaidia kuipata.",
+  homeWithdrawEffect:
+    "Kisha simulizi yako hufutwa kwenye programu. Hubaki tu nambari ya kumbukumbu na nyakati za kutoa na kuondoa ridhaa. Nakala za akiba zilizosimbwa hufutwa baadaye, na shirika linapaswa kufuta faili zozote ambazo tayari lilikuwa limepakua.",
+  homeContact: "Mawasiliano",
+  homeContactText:
+    "Mawasiliano yatawekwa hapa baada ya shirika mshirika kuyathibitisha. Kwa sasa, zungumza na mfanyakazi aliyerekodi simulizi yako.",
+  leavePage: "Ondoka kwenye ukurasa huu",
+  leaveHint:
+    "“Ondoka kwenye ukurasa huu” hufungua Google badala yake. Haifuti ukurasa huu kwenye historia ya kivinjari chako.",
+
   login: "Ingia",
   loggingIn: "Inaingia…",
   loginFailed: "Imeshindwa kuingia.",

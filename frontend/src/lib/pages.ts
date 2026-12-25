@@ -1,7 +1,11 @@
 import { can, type Action } from "@/shared/auth";
 import type { Role } from "@/shared/types";
 
+export const HOME_PAGE = "/";
 export const LOGIN_PAGE = "/login";
+
+/** Open to everyone. They must never show narratives, counts or areas. All other pages need a login. */
+export const isPublic = (path: string) => path === HOME_PAGE || path === LOGIN_PAGE;
 
 /** Pages that not every role may open. */
 const PAGE_ACTION: Record<string, Action> = {
@@ -21,13 +25,16 @@ export const loginPath = (from: string) =>
     ? LOGIN_PAGE
     : `${LOGIN_PAGE}?next=${encodeURIComponent(from)}`;
 
+/** Where a role starts working. */
+export const startPage = (role: Role) => (role === "field_worker" ? "/capture" : "/dashboard");
+
 /** Where to go after the login. Only pages of this app, never another site. */
-export function nextPage(search: string): string {
-  const next = new URLSearchParams(search).get("next") ?? "/";
+export function nextPage(search: string, role: Role): string {
+  const next = new URLSearchParams(search).get("next") ?? "";
   const here = "http://here";
   const url = URL.canParse(next, here) ? new URL(next, here) : undefined;
   if (!next.startsWith("/") || url?.origin !== here || url.pathname.startsWith(LOGIN_PAGE))
-    return "/";
+    return startPage(role);
   return url.pathname + url.search;
 }
 

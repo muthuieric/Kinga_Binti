@@ -19,7 +19,7 @@ export function LoginForm() {
 
   // After the login, and for anyone who opens this page while logged in.
   useEffect(() => {
-    if (user) openPage(nextPage(window.location.search));
+    if (user) openPage(nextPage(window.location.search, user.role));
   }, [user]);
 
   async function submit(e: React.FormEvent) {

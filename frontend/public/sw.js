@@ -3,7 +3,7 @@ const CACHE_NAME = "kinga-binti-v2";
 
 // Other pages need a login, so they are cached when a logged-in user opens them. They are empty
 // frames: narratives come from /api/, which is never cached.
-const STATIC_ROUTES = ["/login", "/manifest.json", "/icon.svg"];
+const STATIC_ROUTES = ["/", "/login", "/manifest.json", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
