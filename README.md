@@ -105,7 +105,9 @@ If the server cannot be reached, a submitted narrative waits on the device. The 
 | Encryption | AES-256-GCM, with a random key in the Keychain / Keystore | AES-256-GCM and RSA-OAEP. The private key is protected by the login password |
 | Sent automatically | On reconnect, when the app is opened, and every minute | The same, for narratives saved since the page was opened. For older ones the app asks for the password once |
 
-- Log in once while online first. After that, both apps also open offline.
+- Log in once while online first. After that, both apps also open offline. The web app keeps all pages your role can open, right after the login; it needs `https://` (or `localhost`) for that, and does not do it while developing.
+- **What needs the server:** reading and reviewing stories, reports, users, translating and speech to text. Stories are never kept on the device for reading, and the AI models are too large for a phone.
+- **What needs the internet:** nothing, once the models are downloaded. On the server computer itself everything works without a connection. Other devices can use it over Wi-Fi without internet, but need an `https://` address there too.
 - Only the user who recorded a narrative can send it. Logging out keeps what is waiting, still encrypted.
 - Each narrative gets a random ID on the device, so sending it twice never stores it twice.
 - **Withdrawn consent always wins.** The server refuses an ID whose consent was withdrawn (`410`), and the app then deletes its copy. Someone who withdraws consent before the narrative was sent only needs **Delete** in the list; if it may already have arrived, withdraw it in the archive too.

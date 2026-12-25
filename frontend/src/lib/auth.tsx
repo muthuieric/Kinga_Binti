@@ -20,6 +20,7 @@ import {
   rememberUser,
   rememberedUser,
 } from "@/lib/outbox-store";
+import { keepPages } from "@/lib/offline";
 import { isPublic, loginPath } from "@/lib/pages";
 import { can, type Action } from "@/shared/auth";
 import { HttpError, errorMessage, isUnreachable } from "@/shared/http";
@@ -70,6 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(current);
       setOffline(false);
       await optional(rememberUser(current));
+      void optional(keepPages(current.role));
     } catch (e) {
       if (e instanceof HttpError && e.status === 401) return;
       const known = isUnreachable(e) ? await optional(rememberedUser()) : undefined;

@@ -7,6 +7,19 @@ export const LOGIN_PAGE = "/login";
 /** Open to everyone. They must never show narratives, counts or areas. All other pages need a login. */
 export const isPublic = (path: string) => path === HOME_PAGE || path === LOGIN_PAGE;
 
+/** Every page that needs a login. */
+export const WORK_PAGES = [
+  "/capture",
+  "/review",
+  "/explorer",
+  "/dashboard",
+  "/map",
+  "/validation",
+  "/admin/users",
+  "/ethics",
+  "/translate",
+];
+
 /** Pages that not every role may open. */
 const PAGE_ACTION: Record<string, Action> = {
   "/review": "reviewStories",
