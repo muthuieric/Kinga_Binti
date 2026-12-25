@@ -14,26 +14,40 @@ class ReviewChanged(RuntimeError):
     """The review is no longer the one that the user saw."""
 
 
+class OwnStory(RuntimeError):
+    """The user recorded the narrative, so somebody else has to review it."""
+
+
+# Nobody recorded the generated samples, whoever had them made.
+_OWN = "(n.created_by_user_id IS NOT DISTINCT FROM %(id)s AND NOT n.is_synthetic)"
+
+
 def get_queue(
     user: User, state: str, include_synthetic: bool, limit: int, offset: int
-) -> Tuple[int, List[Dict[str, Any]]]:
-    """The number of narratives in that state, and one page of them, oldest first."""
+) -> Tuple[int, int, List[Dict[str, Any]]]:
+    """
+    The number of narratives in that state that the user may review, the number that the user
+    recorded and may not review, and one page of the first ones, oldest first.
+    """
     origins = SHOWN + SYNTHETIC if include_synthetic else SHOWN
     matching, params = _matching(user, origins, Filters(review_status=state))
     matching += " AND n.org_id = %(org_id)s"  # samples without an organization cannot be reviewed
     with transaction() as conn:
-        total = conn.execute("SELECT count(*) AS n" + matching, params).fetchone()["n"]
+        counts = conn.execute(
+            f"SELECT count(*) FILTER (WHERE NOT {_OWN}) AS total, count(*) FILTER (WHERE {_OWN}) AS own"
+            + matching, params,
+        ).fetchone()
         rows = conn.execute(
             """
             SELECT n.id::text AS narrative_id, c.body AS narrative, c.language, n.sub_county,
                    n.is_synthetic, n.collected_at, v.notes, COALESCE(v.version, 0) AS version
-            """ + matching + " ORDER BY n.collected_at, n.id LIMIT %(limit)s OFFSET %(offset)s",
+            """ + matching + f" AND NOT {_OWN} ORDER BY n.collected_at, n.id LIMIT %(limit)s OFFSET %(offset)s",
             {**params, "limit": limit, "offset": offset},
         ).fetchall()
         audit(conn, "review_queue_read", user, "narrative", details={"count": len(rows)})
     for r in rows:
         r["date_collected"] = r.pop("collected_at").isoformat()
-    return total, rows
+    return counts["total"], counts["own"], rows
 
 
 def _status(label: str, stance: str, guess: str) -> str:
@@ -45,21 +59,25 @@ def _status(label: str, stance: str, guess: str) -> str:
 def save_review(narrative_id: str, review: ReviewSubmission, user: User) -> Optional[Dict[str, Any]]:
     """
     Returns the saved review with the stored analysis, or None if the user's organization has no
-    such narrative. Raises ReviewChanged if the user reviewed an outdated version.
+    such narrative. Raises ReviewChanged if the user reviewed an outdated version, and OwnStory if
+    the user recorded the narrative.
     """
     with transaction() as conn:
         # Waits for a withdrawal or another review of the same narrative.
         _lock_narrative(conn, narrative_id)
         stored = conn.execute(
             """
-            SELECT c.prediction_label, c.prediction_score, c.stance, """ + _LABEL + """ AS label
+            SELECT c.prediction_label, c.prediction_score, c.stance, """ + _LABEL + """ AS label,
+                   """ + _OWN + """ AS own
             FROM narratives n JOIN narrative_contents c ON c.narrative_id = n.id
-            WHERE n.id = %s AND n.org_id = %s
+            WHERE n.id = %(narrative_id)s AND n.org_id = %(org_id)s
             """,
-            (narrative_id, user.org_id),
+            {"narrative_id": narrative_id, "org_id": user.org_id, "id": user.id},
         ).fetchone()
         if not stored:
             return None
+        if stored["own"]:
+            raise OwnStory
         guess = {
             "label": stored["prediction_label"],
             "score": float(stored["prediction_score"]),

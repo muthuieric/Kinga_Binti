@@ -116,6 +116,8 @@ export interface QueueItem {
 
 export interface ReviewQueue {
   total: number;
+  /** Recorded by this user, so someone else has to review them. Not in `total`. */
+  own: number;
   items: QueueItem[];
 }
 

@@ -20,19 +20,28 @@ def review_queue(
     limit: int = Query(10, ge=1, le=50),
     offset: int = Query(0, ge=0, le=1_000_000),
 ):
-    """Narratives of the user's organization that need a review, oldest first."""
-    total, items = reviews.get_queue(user, state, include_synthetic, limit, offset)
-    return ReviewQueue(total=total, items=[QueueItem(**item) for item in items])
+    """
+    Narratives of the user's organization that need a review, oldest first. Those that the user
+    recorded are only counted, in `own`: somebody else has to review them.
+    """
+    total, own, items = reviews.get_queue(user, state, include_synthetic, limit, offset)
+    return ReviewQueue(total=total, own=own, items=[QueueItem(**item) for item in items])
 
 
 @router.post("/{narrative_id}", response_model=ReviewResult)
 def submit_review(narrative_id: UUID, review: ReviewSubmission, user: CurrentUser):
     """
     Saves a review and answers with what the keywords had suggested. `version` is the one that the
-    reviewer saw: if somebody else has saved a review since, this is refused with 409.
+    reviewer saw: if somebody else has saved a review since, this is refused with 409. Nobody
+    may review a narrative that they recorded (403).
     """
     try:
         saved = reviews.save_review(str(narrative_id), review, user)
+    except reviews.OwnStory:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "You recorded this story yourself, so someone else has to review it.",
+        )
     except reviews.ReviewChanged:
         raise HTTPException(status.HTTP_409_CONFLICT, "Someone else has already reviewed this story.")
     if not saved:

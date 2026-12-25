@@ -13,14 +13,20 @@ from app.routers.narratives import GUESS_FIELDS
 from test_storage import SUBMISSION
 
 client = TestClient(app)
+recorder = TestClient(app)  # a field worker, because nobody may review their own recordings
 FGM_TEXT = "Ukeketaji unaendelea kijijini"
+
+
+@pytest.fixture(autouse=True)
+def log_in_recorder(log_in, make_user):
+    recorder.headers["Authorization"] = make_user("field_worker")["headers"]["Authorization"]
 
 
 def as_user(user):
     return TestClient(app, headers=user["headers"])
 
 
-def submit(who=client, **changes):
+def submit(who=recorder, **changes):
     res = who.post("/api/narratives/submit", json={**SUBMISSION, "narrative": FGM_TEXT, **changes})
     assert res.status_code == 201, res.text
     return res.json()["narrative_id"]
@@ -74,7 +80,7 @@ def test_samples_are_in_the_queue_only_on_request():
 def test_reviews_stay_within_the_organization(make_user, other_org):
     story = submit()
     stranger = as_user(make_user("reviewer", org=other_org))
-    assert queue(stranger) == {"total": 0, "items": []}
+    assert queue(stranger) == {"total": 0, "own": 0, "items": []}
     assert review(story, stranger).status_code == 404
     assert review(uuid.uuid4()).status_code == 404
     assert queue()["total"] == 1
@@ -88,6 +94,34 @@ def test_who_may_review(make_user, role, allowed):
     expected = 200 if allowed else 403
     assert who.get("/api/reviews/queue").status_code == expected
     assert review(story, who).status_code == expected
+
+
+@pytest.mark.parametrize("role", ["reviewer", "coordinator", "admin"])
+def test_nobody_reviews_their_own_recordings(make_user, owner, role):
+    who, colleague = as_user(make_user(role)), as_user(make_user("reviewer"))
+    mine, other = submit(who), submit()
+    result = queue(who)
+    assert (result["total"], result["own"], ids(result)) == (1, 1, [other])
+    refused = review(mine, who)
+    assert refused.status_code == 403 and "yourself" in refused.json()["detail"]
+    assert "FGM" not in refused.text
+    assert owner.execute("SELECT count(*) FROM narrative_reviews").fetchone() == (0,)
+
+    # A colleague can, and the answer cannot be changed by whoever recorded it.
+    assert (queue(colleague)["total"], queue(colleague)["own"]) == (2, 0)
+    assert review(mine, colleague, label="Not sure", stance="needs_review").status_code == 200
+    assert queue(who)["own"] == 0
+    flagged = queue(who, state="flagged")
+    assert (flagged["total"], flagged["own"], flagged["items"]) == (0, 1, [])
+    assert review(mine, who, version=1).status_code == 403
+
+
+def test_stories_of_unknown_origin_can_be_reviewed(owner):
+    """Imported from the old files, without a user who recorded them."""
+    story = submit()
+    owner.execute("UPDATE narratives SET created_by_user_id = NULL")
+    assert ids(queue()) == [story]
+    assert review(story).status_code == 200
 
 
 # --- Reviews -------------------------------------------------------------------------------------

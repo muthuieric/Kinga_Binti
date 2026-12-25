@@ -319,6 +319,8 @@ export const sw: Record<Key, string> = {
   reviewDiffered: "Programu ilidhani tofauti. Jibu lako ndilo linalohesabiwa.",
   reviewUnsure: "Hukuwa na uhakika, kwa hivyo hakuna cha kulinganisha.",
   reviewNotSaved: "Jibu lako halikuhifadhiwa.",
+  reviewOwn:
+    "Simulizi ulizorekodi wewe zinazomsubiri mtu mwingine: {n}. Huwezi kukagua simulizi ulizorekodi mwenyewe.",
   reviewDone: "Hakuna simulizi zilizobaki hapa.",
   reviewSkipped: "Umeruka {n}.",
   reviewBackToSkipped: "Zirudie",

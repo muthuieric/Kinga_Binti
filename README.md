@@ -214,8 +214,8 @@ The web app's texts are in `frontend/src/shared/messages/`: `en.ts`, `sw.ts` and
 | `GET` | `/api/narratives/validation-report` | Agreement metrics (Cohen's Kappa, Macro F1, confusion matrix) |
 | `GET` | `/api/narratives/lexicon-evaluation` | Scores the current keyword lexicon against human labels of field narratives, overall and in `groups` (2–10) to show the variation. No model is trained, so this is not cross-validation |
 | `GET` | `/api/narratives/geographic-heatmap` | What reviewers found, counted per sub-county. No risk level |
-| `GET` | `/api/reviews/queue` | Stories to review, oldest first, without the app's guess. `state=flagged` for those set aside |
-| `POST` | `/api/reviews/{narrative_id}` | Save a review (`label`, `stance`, `notes`, `version`) and get the app's guess. 409 if someone else was faster |
+| `GET` | `/api/reviews/queue` | Stories to review, oldest first, without the app's guess. `state=flagged` for those set aside. The user's own recordings are only counted, in `own` |
+| `POST` | `/api/reviews/{narrative_id}` | Save a review (`label`, `stance`, `notes`, `version`) and get the app's guess. 409 if someone else was faster, 403 for the user's own recording |
 | `GET` | `/api/export` (alias: `/export`) | `format=csv` or `format=json`, with the same filters as `GET /api/narratives`. CSV has no story text unless `include_text=true` |
 | `GET` | `/api/export/count` | How many stories such an export contains |
 | `GET` | `/api/stats` | Aggregated corpus statistics (languages, categories, sub-counties, signals per sub-county, consent status). Categories, stances and signals are empty for field workers |

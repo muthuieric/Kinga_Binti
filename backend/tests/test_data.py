@@ -68,12 +68,14 @@ def test_filters_run_before_paging():
         assert texts(search=wanted) == ["Emuratare_e nkoitoi"]
 
 
-def review(narrative_id, label="FGM", stance="harm_reported", version=0):
-    body = {"label": label, "stance": stance, "version": version}
-    return client.post(f"/api/reviews/{narrative_id}", json=body)
+def test_signals_count_only_what_reviewers_found(make_user):
+    reviewer = make_user("reviewer")["headers"]  # nobody may review their own recordings
 
+    def review(narrative_id, label="FGM", stance="harm_reported"):
+        body = {"label": label, "stance": stance}
+        res = client.post(f"/api/reviews/{narrative_id}", json=body, headers=reviewer)
+        assert res.status_code == 200, res.text
 
-def test_signals_count_only_what_reviewers_found():
     def signals():
         return client.get("/api/stats").json()["signals_by_sub_county"]
 

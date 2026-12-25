@@ -170,6 +170,7 @@ class QueueItem(BaseModel):
 
 class ReviewQueue(BaseModel):
     total: int
+    own: int  # recorded by this user, so somebody else has to review them; not in total
     items: List[QueueItem]
 
 class ReviewSubmission(BaseModel):

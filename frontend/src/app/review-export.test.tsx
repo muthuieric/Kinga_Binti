@@ -31,7 +31,7 @@ const answer = () => {
 };
 
 /** A queue on the server that a review shortens. */
-function server(stories: object[], guess = "Child marriage") {
+function server(stories: object[], guess = "Child marriage", own = 0) {
   const left = [...stories];
   return stubFetch((url, init) => {
     if (init?.method === "POST") {
@@ -47,7 +47,7 @@ function server(stories: object[], guess = "Child marriage") {
       });
     }
     const skip = Number(new URL(url, "http://x").searchParams.get("offset"));
-    return jsonResponse({ total: left.length, items: left.slice(skip, skip + 1) });
+    return jsonResponse({ total: left.length, own, items: left.slice(skip, skip + 1) });
   });
 }
 const posts = (fetch: ReturnType<typeof server>) =>
@@ -110,6 +110,23 @@ it("goes on to the next story, and back to the skipped ones", async () => {
   expect(fetch.mock.calls.every(([url]) => !url.includes("queue") || /limit=1&/.test(url))).toBe(
     true,
   );
+});
+
+it("says that someone else has to review the reviewer's own recordings", async () => {
+  server([], undefined, 2);
+  renderWithQuery(<ReviewClient />, { role: "reviewer" });
+  expect(await screen.findByRole("note")).toHaveTextContent(
+    "Stories you recorded that wait here for someone else: 2. You cannot review your own recordings.",
+  );
+  expect(screen.getByText("No stories left here.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Save my answer" })).not.toBeInTheDocument();
+});
+
+it("shows no such note without own recordings", async () => {
+  server([story(1)]);
+  renderWithQuery(<ReviewClient />, { role: "reviewer" });
+  await screen.findByText(/Narok North/);
+  expect(screen.queryByRole("note")).not.toBeInTheDocument();
 });
 
 it("a story that someone else reviewed cannot be saved again", async () => {

@@ -324,6 +324,8 @@ export const en = {
   reviewDiffered: "The app guessed something else. Your answer counts.",
   reviewUnsure: "You were not sure, so there is nothing to compare.",
   reviewNotSaved: "Your answer was not saved.",
+  reviewOwn:
+    "Stories you recorded that wait here for someone else: {n}. You cannot review your own recordings.",
   reviewDone: "No stories left here.",
   reviewSkipped: "You skipped {n}.",
   reviewBackToSkipped: "Go back to them",
