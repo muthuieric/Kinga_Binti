@@ -95,10 +95,13 @@ function subscribeOnline(onChange: () => void) {
   };
 }
 
-/** Takes up space only while something is unusual: no connection, or stories that wait. */
+/** The organization that scripts/demo_data.py adds. */
+const DEMO_ORG = "demo-seed";
+
+/** Takes up space only while something is unusual: demo data, no connection, or stories that wait. */
 function StatusStrip() {
   const { t } = useT();
-  const { offline } = useAuth();
+  const { offline, user } = useAuth();
   const { entries } = useOutbox();
   const connected = useSyncExternalStore(
     subscribeOnline,
@@ -107,10 +110,12 @@ function StatusStrip() {
   );
   // The browser may have a network while our server cannot be reached.
   const isOffline = offline || !connected;
-  if (!isOffline && !entries.length) return null;
+  const isDemo = user?.org_slug === DEMO_ORG;
+  if (!isDemo && !isOffline && !entries.length) return null;
   return (
     <div className="border-t bg-muted">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 px-4 text-sm sm:px-6">
+        {isDemo && <p className="flex min-h-12 items-center font-semibold">{t("demoData")}</p>}
         {isOffline && (
           <p role="status" className="flex min-h-12 items-center gap-2 font-semibold">
             <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-warning" />

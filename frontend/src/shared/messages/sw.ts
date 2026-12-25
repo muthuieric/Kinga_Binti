@@ -12,6 +12,7 @@ export const sw: Record<Key, string> = {
   ethics: "Kumbukumbu za ridhaa",
   users: "Watumiaji",
   offline: "Nje ya mtandao",
+  demoData: "Data ya majaribio: simulizi na takwimu hizi si halisi",
   footer:
     "Kaunti za Narok na Kajiado · Ridhaa kwanza · Programu huweka alama kwenye maneno tu, watu ndio huamua",
   maaNotice:

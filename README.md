@@ -151,6 +151,7 @@ The web app's texts are in `frontend/src/shared/messages/`: `en.ts`, `sw.ts` and
 ├── docker-compose.dev.yml          # Local development: opens ports 3000, 8000 and 5433 on 127.0.0.1
 ├── Caddyfile                       # HTTPS, routing, security headers, upload limits
 ├── run-dev.sh                      # Local launcher (Postgres, API, worker and web app)
+├── scripts/                        # Backup, demo data, translation from the command line
 ├── .env.example                    # Environment template (copy to .env)
 ├── .env                            # Local secrets — gitignored, never commit
 ├── README.md                       # This file
@@ -409,6 +410,43 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build db-pos
 In development the web app calls the API at port 8000 of the same host. To use another address, set
 `NEXT_PUBLIC_API_URL` when building the frontend and add the web address to `CORS_ORIGINS`. On a server
 both share one address, and `/docs` is switched off.
+
+### Demo data for trying out the app
+
+`scripts/demo_data.py` adds made-up stories to a database of their own, `kingabinti_demo`. The app's
+own database is never opened, so demo stories cannot reach real counts, exports, consent records or
+backups. PostgreSQL must be running (step 0 above, or an earlier `./run-dev.sh`).
+
+```bash
+python3 scripts/demo_data.py seed              # add the demo data; prints demo logins and a password
+./run-dev.sh --demo                            # start the app on the demo database
+
+python3 scripts/demo_data.py clear --dry-run   # show what would be deleted
+python3 scripts/demo_data.py clear             # delete all of it; prints the counts before and after
+```
+
+Stop a running `./run-dev.sh` first; without `--demo` it uses the app's own database again.
+
+What `seed` adds:
+
+- 25 stories in English, Kiswahili and Maa from 10 sub-counties, and one from Narok East that was
+  withdrawn. Narok North and Kajiado Central have enough reviewed stories for the map; the other
+  sub-counties show "Too few stories".
+- 16 reviews. The other 9 stories wait in the review queue. One was recorded by the demo reviewer and
+  one by the demo coordinator, who cannot review their own.
+- Five users, one for each role and a second field worker. Every `seed` gives them a new password.
+
+Everything belongs to the organization "DEMO – made-up data". Each story starts with "DEMO", and the
+web app shows a bar saying that the data is made up. In that database they are stored as field
+stories, because the pages leave out generated samples. The Maa sentences are the app's own samples,
+which no Maa speaker has checked.
+
+Running `seed` again adds only what is missing. `clear` deletes everything of the demo organization,
+including what you recorded or reviewed as a demo user, and nothing else.
+
+Both commands accept `--database NAME`, but only names ending in `_demo` or `_test`. The app's own
+database is refused on purpose: the consent log is signed as a chain, so demo events in it could not
+be deleted later without the log of real consents counting as altered.
 
 ### Speech to text
 

@@ -11,6 +11,7 @@ export const en = {
   ethics: "Consent records",
   users: "Users",
   offline: "Offline",
+  demoData: "Demo data: these stories and numbers are made up",
   footer:
     "Narok & Kajiado Counties · Consent comes first · The app only marks words, people decide",
   maaNotice:

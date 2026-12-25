@@ -13,6 +13,7 @@ import {
   giveConsent,
   jsonResponse,
   narrative,
+  profile,
   renderWithQuery,
   save,
   stubFetch,
@@ -450,6 +451,15 @@ it("lists and details cover the stories until one is asked for", async () => {
   fireEvent.click(screen.getByRole("button", { name: /^Details/ }));
   const record = screen.getByRole("dialog", { name: "About this story" });
   expect(record).not.toHaveTextContent("Mfano wa simulizi");
+});
+
+it("says on every page that demo data is made up, and only then", () => {
+  const demo = profile({ role: "admin", org_slug: "demo-seed" });
+  const { unmount } = renderWithQuery(<SiteHeader />, { auth: authAs(demo) });
+  expect(screen.getByText(/^Demo data: these stories and numbers are made up$/)).toBeVisible();
+  unmount();
+  renderWithQuery(<SiteHeader />);
+  expect(screen.queryByText(/^Demo data/)).not.toBeInTheDocument();
 });
 
 it("the help button offers the national lines to call, also without a login", () => {

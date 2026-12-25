@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 # Development launcher: PostgreSQL, FastAPI backend, AI worker and Next.js frontend
+#   ./run-dev.sh          on the app's own database
+#   ./run-dev.sh --demo   on the separate demo database (see scripts/demo_data.py)
 
 set -e
+
+case "${1:-}" in
+  ""|--demo) ;;
+  *) echo "Usage: ./run-dev.sh [--demo]" >&2; exit 2 ;;
+esac
 
 echo "================================================================="
 echo "Kinga Binti — Community Narrative Monitor (Narok & Kajiado Counties)"
@@ -55,6 +62,11 @@ fi
 # 1. PostgreSQL in Docker, then its tables and the app's role
 echo "[1/3] Starting PostgreSQL..."
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait db-postgres
+# After Docker Compose, which would otherwise recreate the container for the other name.
+if [ "${1:-}" = "--demo" ]; then
+  export POSTGRES_DB=kingabinti_demo
+  echo "DEMO: using the database ${POSTGRES_DB}. Fill it with: python3 scripts/demo_data.py seed"
+fi
 (cd backend && "${PYTHON_BIN}" -m app.setup_database)
 
 export APP_ENV="${APP_ENV:-development}"  # shows /docs and allows cookies over plain HTTP
