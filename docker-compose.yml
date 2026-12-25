@@ -68,6 +68,10 @@ services:
       TRANSLATION_MAX_NEW_TOKENS: ${TRANSLATION_MAX_NEW_TOKENS:-}
       TRANSLATION_MAA_START: ${TRANSLATION_MAA_START:-}
       STT_MODEL: ${STT_MODEL:-}
+      STT_CPU_THREADS: ${STT_CPU_THREADS:-}
+      STT_BEAM_SIZE: ${STT_BEAM_SIZE:-}
+      STT_VAD: ${STT_VAD:-}
+      STT_SHORT_WINDOW: ${STT_SHORT_WINDOW:-}
       TRANSLATION_CACHE_DIR: /models
       HF_HOME: /models/huggingface  # speech-to-text model
     depends_on:
@@ -107,6 +111,10 @@ services:
       TRANSLATION_MAX_NEW_TOKENS: ${TRANSLATION_MAX_NEW_TOKENS:-}
       TRANSLATION_MAA_START: ${TRANSLATION_MAA_START:-}
       STT_MODEL: ${STT_MODEL:-}
+      STT_CPU_THREADS: ${STT_CPU_THREADS:-}
+      STT_BEAM_SIZE: ${STT_BEAM_SIZE:-}
+      STT_VAD: ${STT_VAD:-}
+      STT_SHORT_WINDOW: ${STT_SHORT_WINDOW:-}
       TRANSLATION_CACHE_DIR: /models
       HF_HOME: /models/huggingface
     depends_on:

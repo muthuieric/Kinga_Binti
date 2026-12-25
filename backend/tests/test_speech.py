@@ -84,10 +84,60 @@ def test_paza_is_loaded_from_its_folder(setup, monkeypatch, tmp_path):
     setup("paza-whisper-turbo")
     (tmp_path / "model.bin").write_text("x")
     loaded = []
+    monkeypatch.setattr(settings, "STT_SHORT_WINDOW", False)
     monkeypatch.setattr(faster_whisper, "WhisperModel", lambda source, **_: loaded.append(source))
     transcribe._load_model()
     assert loaded == [str(tmp_path)]
     assert client.get("/api/transcribe/status").json() == {"available": True, "model": "paza-whisper-turbo"}
+
+
+@pytest.mark.parametrize("short, frames", [(True, 1000 + 300), (False, 3000)])
+def test_the_empty_part_of_the_window_is_cut_off(setup, monkeypatch, short, frames):
+    """10 seconds of speech, filled up to 30 with zeros by faster-whisper; 3 seconds of them stay."""
+    np = pytest.importorskip("numpy")
+    faster_whisper = pytest.importorskip("faster_whisper")
+    setup("whisper-small")
+    options, seen = {}, []
+
+    class Model:
+        def __init__(self, source, **given):
+            options.update(given)
+
+        def encode(self, features):
+            seen.append(features)
+
+    monkeypatch.setattr(faster_whisper, "WhisperModel", Model)
+    monkeypatch.setattr(settings, "STT_SHORT_WINDOW", short)
+    monkeypatch.setattr(settings, "STT_CPU_THREADS", 1)
+    model, _ = transcribe._load_model()
+    features = np.zeros((80, 3000), np.float32)
+    features[:, :1000] = 0.5
+    model.encode(features)
+    assert seen[0].shape == (80, frames) and seen[0][:, :1000].all()
+    model.encode(np.ones((80, 3000), np.float32))  # a full window stays as it is
+    assert seen[1].shape == (80, 3000)
+    assert (options["compute_type"], options["cpu_threads"]) == ("int8", 1)
+
+
+def test_the_speech_settings_reach_the_model(monkeypatch):
+    seen = {}
+
+    class Model:
+        def transcribe(self, samples, **options):
+            seen.update(options)
+            return [], None
+
+    monkeypatch.setattr(transcribe, "_read_audio", lambda audio: [0.0])
+    monkeypatch.setattr(transcribe, "_load_model", lambda: (Model(), "cpu"))
+    transcribe.transcribe_recording(b"voice", "swahili")
+    assert seen == {"language": "sw", "beam_size": 1, "vad_filter": True}  # the defaults
+    monkeypatch.setattr(settings, "STT_BEAM_SIZE", 5)
+    monkeypatch.setattr(settings, "STT_VAD", False)
+    transcribe.transcribe_recording(b"voice", "english")
+    assert seen == {"language": "en", "beam_size": 5, "vad_filter": False}
+    monkeypatch.setattr(settings, "STT_MODEL", "paza-whisper-turbo")
+    transcribe.transcribe_recording(b"voice", "swahili")
+    assert seen["temperature"] == 0  # see MODEL_OPTIONS
 
 
 # --- scripts/compare_stt_sw.py -------------------------------------------------------------------

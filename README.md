@@ -417,6 +417,22 @@ both share one address, and `/docs` is switched off.
 | On disk | 0.5 GB, downloaded on first use | 0.8 GB, prepared once (below) |
 | Licence | MIT | MIT; Microsoft advises more testing before real use |
 
+Measured with `scripts/compare_stt_sw.py` on 25 December 2026, on a laptop without a GPU (i5-4200U, 8 GB)
+and five public Kiswahili clips of read sentences (FLEURS). That is a small sample, so test your own too:
+
+| | `whisper-small` | `paza-whisper-turbo` |
+|---|---|---|
+| Wrong words (WER) | 70 % | 29 % |
+| Work per second of recording | 0.3 s | 2.0 s |
+| Peak memory | 0.7 GB | 1.6 GB |
+
+Either way, someone has to check every transcript against what was said.
+
+The defaults (listed in `.env.example`) are INT8 with 2 threads (4 were slower), one beam, and only the
+recorded part of Whisper's 30-second window, which saved a sixth to two fifths of the time on 13 clips
+without adding mistakes. Skipping silence (`STT_VAD`) did not speed up short clips, but took a recording
+with long pauses from 50 to 18 seconds. If it cuts off quiet speech, set `STT_VAD=false`.
+
 Maa is refused with status 400, whatever the model: Paza still gets about 73 % of Maa words wrong in
 Microsoft's own test.
 

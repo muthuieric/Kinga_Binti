@@ -85,6 +85,10 @@ SPEECH_MODELS = {
     "whisper-small": "small",
     "paza-whisper-turbo": os.path.join(settings.TRANSLATION_CACHE_DIR, "paza-whisper-turbo-int8"),
 }
+# Paza goes on after the last word until it reaches the limit. faster-whisper takes that for a failure
+# and tries again, more and more at random: 100 seconds longer for a clip, with a worse text at the end.
+# So only its first, exact attempt counts.
+MODEL_OPTIONS: Dict[str, Dict[str, Any]] = {"paza-whisper-turbo": {"temperature": 0.0}}
 
 
 class SpeechUnavailable(RuntimeError):
@@ -104,6 +108,18 @@ def _check_setup() -> str:
     return source
 
 
+def _without_padding(features):
+    """
+    Whisper always works on 30 seconds: faster-whisper fills up shorter recordings with zeros, and
+    those take as long as speech. This cuts them off again, but leaves 3 seconds of silence at the end.
+    """
+    import numpy as np
+
+    used = np.flatnonzero(features.any(axis=0))
+    end = (int(used[-1]) + 1 if used.size else 0) + 3 * 100  # 100 columns are a second
+    return np.ascontiguousarray(features[:, : end + end % 2])
+
+
 @lru_cache(maxsize=1)
 def _load_model():
     """Loads the chosen model (INT8) on the first call and keeps it."""
@@ -117,9 +133,12 @@ def _load_model():
         source,
         device=device,
         compute_type=compute_type,
-        cpu_threads=max(1, min(2, os.cpu_count() or 1)),
+        cpu_threads=max(1, min(settings.STT_CPU_THREADS, os.cpu_count() or 1)),
         num_workers=1,
     )
+    if settings.STT_SHORT_WINDOW:
+        encode = model.encode
+        model.encode = lambda features: encode(_without_padding(features))
     logger.info("%s is ready.", settings.STT_MODEL)
     return model, device
 
@@ -185,8 +204,9 @@ def _transcribe_sync(audio_bytes: bytes, language: Optional[str]) -> str:
     segments, _ = model.transcribe(
         samples,
         language=language,           # None = auto-detect
-        beam_size=1,                 # greedy decoding — much faster on CPU
-        vad_filter=False,            # disabled: VAD adds latency on short clips
+        beam_size=max(1, settings.STT_BEAM_SIZE),
+        vad_filter=settings.STT_VAD,  # skips silence
+        **MODEL_OPTIONS.get(settings.STT_MODEL, {}),
     )
     return "".join(segment.text for segment in segments).strip()
 

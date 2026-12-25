@@ -121,6 +121,11 @@ class Settings(BaseModel):
 
     # Speech to text: "whisper-small" or "paza-whisper-turbo" (see routers/transcribe.py).
     STT_MODEL: str = _env_str("STT_MODEL", "whisper-small")
+    STT_CPU_THREADS: int = _env_int("STT_CPU_THREADS", 2)
+    STT_BEAM_SIZE: int = _env_int("STT_BEAM_SIZE", 1)
+    STT_VAD: bool = _env_bool("STT_VAD", True)  # skips silence
+    # Works on the recorded part only, not on 30 seconds. See _without_padding in routers/transcribe.py.
+    STT_SHORT_WINDOW: bool = _env_bool("STT_SHORT_WINDOW", True)
 
 settings = Settings()
 
