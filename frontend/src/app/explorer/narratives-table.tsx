@@ -15,6 +15,8 @@ const COLUMNS: Key[] = [
   "inspect",
 ];
 
+const ANALYSIS_COLUMNS: Key[] = ["prediction", "conf"];
+
 function MessageRow({ children }: { children: React.ReactNode }) {
   return (
     <tr>
@@ -26,6 +28,7 @@ function MessageRow({ children }: { children: React.ReactNode }) {
 }
 
 interface NarrativesTableProps {
+  showAnalysis: boolean;
   rows: NarrativeRecord[];
   loading: boolean;
   error: Error | null;
@@ -35,6 +38,7 @@ interface NarrativesTableProps {
 
 /** Memoised so typing in the search box does not re-render every row. */
 export const NarrativesTable = memo(function NarrativesTable({
+  showAnalysis,
   rows,
   loading,
   error,
@@ -46,7 +50,7 @@ export const NarrativesTable = memo(function NarrativesTable({
       <table className="w-full text-sm">
         <thead className="bg-muted text-left text-xs uppercase tracking-wider text-muted-foreground">
           <tr>
-            {COLUMNS.map((h) => (
+            {COLUMNS.filter((c) => showAnalysis || !ANALYSIS_COLUMNS.includes(c)).map((h) => (
               <th key={h} className="px-4 py-3 font-semibold">
                 {t(h)}
               </th>
@@ -71,10 +75,14 @@ export const NarrativesTable = memo(function NarrativesTable({
               <td className="px-4 py-3 uppercase text-xs font-bold">{languageCode(r.language)}</td>
               <td className="px-4 py-3">{r.sub_county}</td>
               <td className="px-4 py-3">{optionLabel(t, r.label)}</td>
-              <td className="px-4 py-3">
-                <CatBadge c={toCategory(r.prediction_label)} />
-              </td>
-              <td className="px-4 py-3">{toPercent(r.prediction_score)}%</td>
+              {showAnalysis && (
+                <>
+                  <td className="px-4 py-3">
+                    <CatBadge c={toCategory(r.prediction_label)} />
+                  </td>
+                  <td className="px-4 py-3">{toPercent(r.prediction_score)}%</td>
+                </>
+              )}
               <td className="px-4 py-3">
                 <button
                   onClick={() => onInspect(r)}

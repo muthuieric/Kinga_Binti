@@ -83,7 +83,7 @@ class SubmitResponse(BaseModel):
     message: str
     narrative_id: str
     status: Literal["created", "existing"]
-    analysis: PredictionResult
+    analysis: Optional[PredictionResult]  # None for field workers
 
 class NarrativeRecord(BaseModel):
     narrative_id: str
@@ -97,11 +97,12 @@ class NarrativeRecord(BaseModel):
     narrative: str
     language: str
     label: str
-    prediction_label: str
-    prediction_score: float
-    discourse_stance: str
-    detected_markers: List[Dict[str, Any]]
-    cultural_context_notes: str
+    # The analysis is None for field workers: see without_analysis() in routers/narratives.py.
+    prediction_label: Optional[str]
+    prediction_score: Optional[float]
+    discourse_stance: Optional[str]
+    detected_markers: Optional[List[Dict[str, Any]]]
+    cultural_context_notes: Optional[str]
     origin: str
     is_synthetic: bool
 

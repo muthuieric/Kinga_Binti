@@ -32,6 +32,7 @@ function Stats() {
   const { t } = useT();
   const stats = useStats();
   const mayReadReports = useCan("readReports");
+  const maySeeAnalysis = useCan("seeAnalysis");
   const report = useValidationReport(mayReadReports);
   const total = stats.data?.total_narratives ?? 0;
   const signal = (label: string) => {
@@ -55,8 +56,15 @@ function Stats() {
               value={total}
               sub={t("nSubCounties", { n: Object.keys(stats.data.by_sub_county).length })}
             />
-            <StatCard label={t("fgmSignals")} {...signal(BACKEND_LABEL.fgm)} />
-            <StatCard label={t("childMarriageSignals")} {...signal(BACKEND_LABEL.child_marriage)} />
+            {maySeeAnalysis && (
+              <>
+                <StatCard label={t("fgmSignals")} {...signal(BACKEND_LABEL.fgm)} />
+                <StatCard
+                  label={t("childMarriageSignals")}
+                  {...signal(BACKEND_LABEL.child_marriage)}
+                />
+              </>
+            )}
           </>
         )}
         {report.data && (
@@ -75,6 +83,7 @@ function Stats() {
 
 function Activity() {
   const { t } = useT();
+  const maySeeAnalysis = useCan("seeAnalysis");
   const narratives = useLatestNarratives(5);
   const rows = narratives.data;
   const signals = useStats().data?.signals_by_sub_county;
@@ -93,7 +102,7 @@ function Activity() {
       <QueryNotice query={narratives} what={t("what_narratives")} />
       {rows && (
         <div className="grid gap-6 lg:grid-cols-5">
-          <div className="card-soft p-6 lg:col-span-3">
+          <div className={`card-soft p-6 ${maySeeAnalysis ? "lg:col-span-3" : "lg:col-span-5"}`}>
             <PageHead
               eyebrow={t("latest")}
               title={t("recentNarratives")}
@@ -117,7 +126,7 @@ function Activity() {
                         {n.date_collected.slice(0, 10)}
                       </p>
                     </div>
-                    <CatBadge c={toCategory(n.prediction_label)} />
+                    {maySeeAnalysis && <CatBadge c={toCategory(n.prediction_label)} />}
                   </li>
                 ))}
               </ul>
@@ -125,35 +134,37 @@ function Activity() {
               <p className="text-sm text-muted-foreground">{t("noNarratives")}</p>
             )}
           </div>
-          <div className="card-soft p-6 lg:col-span-2">
-            <PageHead eyebrow={t("hotspots")} title={t("highestSignal")} />
-            {hotspots.length ? (
-              <div className="-mt-4 space-y-4">
-                {hotspots.map((s) => (
-                  <div key={s.id}>
-                    <div className="mb-1 flex justify-between text-sm">
-                      <span>{s.name}</span>
-                      <span className="text-muted-foreground">{s.fgm + s.cm}</span>
+          {maySeeAnalysis && (
+            <div className="card-soft p-6 lg:col-span-2">
+              <PageHead eyebrow={t("hotspots")} title={t("highestSignal")} />
+              {hotspots.length ? (
+                <div className="-mt-4 space-y-4">
+                  {hotspots.map((s) => (
+                    <div key={s.id}>
+                      <div className="mb-1 flex justify-between text-sm">
+                        <span>{s.name}</span>
+                        <span className="text-muted-foreground">{s.fgm + s.cm}</span>
+                      </div>
+                      <div className="flex h-2.5 overflow-hidden rounded-full bg-muted">
+                        <div className="bg-risk-4" style={{ width: `${(s.fgm / max) * 100}%` }} />
+                        <div className="bg-risk-2" style={{ width: `${(s.cm / max) * 100}%` }} />
+                      </div>
                     </div>
-                    <div className="flex h-2.5 overflow-hidden rounded-full bg-muted">
-                      <div className="bg-risk-4" style={{ width: `${(s.fgm / max) * 100}%` }} />
-                      <div className="bg-risk-2" style={{ width: `${(s.cm / max) * 100}%` }} />
-                    </div>
-                  </div>
-                ))}
-                <p className="flex gap-4 pt-1 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1.5">
-                    <i className="h-2 w-2 rounded-full bg-risk-4" /> {t("cat_fgm")}
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <i className="h-2 w-2 rounded-full bg-risk-2" /> {t("cat_child_marriage")}
-                  </span>
-                </p>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">{t("noSignals")}</p>
-            )}
-          </div>
+                  ))}
+                  <p className="flex gap-4 pt-1 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1.5">
+                      <i className="h-2 w-2 rounded-full bg-risk-4" /> {t("cat_fgm")}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <i className="h-2 w-2 rounded-full bg-risk-2" /> {t("cat_child_marriage")}
+                    </span>
+                  </p>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">{t("noSignals")}</p>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

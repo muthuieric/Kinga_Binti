@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from app import database, security
 from app.config import settings
 from app.main import app
+from app.routers.narratives import ANALYSIS_FIELDS
 from conftest import PASSWORD
 from scripts import create_admin
 from test_storage import SUBMISSION, postgres_down  # noqa: F401 (fixture)
@@ -379,6 +380,29 @@ def test_field_workers_withdraw_only_their_own(make_user, row_counts):
     assert row_counts() == (1, 1, 1, 0)
     assert worker.post(url).json()["status"] == "revoked"
     assert row_counts() == (0, 0, 1, 1)
+
+
+def test_field_workers_never_get_the_analysis(make_user):
+    worker, reviewer = as_user(make_user("field_worker")), as_user(make_user("reviewer"))
+    text = {**SUBMISSION, "narrative": "Ukeketaji unaendelea kijijini",
+            "narrative_id": "6f0b1f9e-5f0c-4a53-9d8a-0c2f3f0d1e11"}
+    replies = [worker.post(path, json=text) for path in ("/api/narratives/submit", "/submit")]
+    assert [r.json()["status"] for r in replies] == ["created", "existing"]
+    assert [r.json()["analysis"] for r in replies] == [None, None]
+
+    def seen(client):
+        record = client.get("/api/narratives").json()[0]
+        stats = client.get("/api/stats").json()
+        return [record[k] for k in ANALYSIS_FIELDS] + [
+            stats[k] for k in ("by_category", "by_stance", "signals_by_sub_county")
+        ]
+
+    assert seen(worker) == [None] * 5 + [{}] * 3
+    assert seen(reviewer)[0] == "FGM" and None not in seen(reviewer) and {} not in seen(reviewer)
+    assert reviewer.post("/api/narratives/submit", json=SUBMISSION).json()["analysis"]
+    # What a category filter finds would give it away.
+    assert worker.get("/api/narratives", params={"category": "FGM"}).status_code == 403
+    assert len(reviewer.get("/api/narratives", params={"category": "FGM"}).json()) == 1
 
 
 @pytest.mark.parametrize(

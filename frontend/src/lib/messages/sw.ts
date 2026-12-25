@@ -147,6 +147,7 @@ export const sw: Record<Key, string> = {
   archive: "Hifadhi",
   explorerTitle: "Hifadhi ya simulizi",
   explorerDesc: "Rekodi zisizo na majina pekee. Uhak. = uhakika wa utabiri wa NLP.",
+  explorerDescOwn: "Simulizi ulizorekodi wewe. Ni wewe na shirika lako pekee mnaoziona.",
   exportCsv: "Pakua CSV",
   exportJson: "Pakua JSON",
   nothingExported: "Hakuna kilichopakuliwa.",

@@ -1,6 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { can } from '@shared/auth';
 import { api } from '../api/client';
+import { useAuth } from '../auth';
 import { Card, LoaderHeader, refreshControl, ui } from '../components/ui';
 import { useFocusLoader } from '../hooks/useFocusLoader';
 import { colors } from '../theme';
@@ -27,6 +29,7 @@ function Metric({ label, value, color }: { label: string; value: string | number
 }
 
 export default function StatsScreen() {
+  const maySeeAnalysis = can(useAuth().user?.role, 'seeAnalysis');
   const { data: stats, error, loading, refreshing, reload, refresh } = useFocusLoader(api.stats, 'Failed to load stats');
   return (
     <ScrollView style={ui.screen} contentContainerStyle={ui.container} refreshControl={refreshControl(refreshing, refresh)}>
@@ -38,9 +41,9 @@ export default function StatsScreen() {
             <Metric label="Consent recorded at submission" value={stats.by_consent.granted ?? 0} color={colors.primary} />
           </View>
           <Section title="By language" data={stats.by_language} />
-          <Section title="By category" data={stats.by_category} />
+          {maySeeAnalysis ? <Section title="By category" data={stats.by_category} /> : null}
           <Section title="By sub-county" data={stats.by_sub_county} />
-          <Section title="By stance" data={stats.by_stance} />
+          {maySeeAnalysis ? <Section title="By stance" data={stats.by_stance} /> : null}
         </>
       )}
     </ScrollView>

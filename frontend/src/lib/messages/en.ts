@@ -151,6 +151,7 @@ export const en = {
   archive: "Archive",
   explorerTitle: "Narrative explorer",
   explorerDesc: "Pseudonymised records only. Conf. = NLP prediction confidence.",
+  explorerDescOwn: "The narratives you recorded. Only you and your organisation see them.",
   exportCsv: "Export CSV",
   exportJson: "Export JSON",
   nothingExported: "Nothing was exported.",

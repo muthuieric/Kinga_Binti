@@ -33,6 +33,15 @@ EVERYONE = {FIELD_WORKER, REVIEWER, COORDINATOR, ADMIN}
 REVIEWERS = {REVIEWER, COORDINATOR, ADMIN}
 COORDINATORS = {COORDINATOR, ADMIN}
 
+
+def may_see_analysis(role: str) -> bool:
+    """
+    Field workers never get what the keywords suggest: they often have the narrator next to them,
+    and it is a prompt for reviewers, not a finding.
+    """
+    return role in REVIEWERS
+
+
 # No access token needed. Refresh and logout check the refresh token themselves.
 PUBLIC = {
     ("GET", "/api/health"),
@@ -76,8 +85,9 @@ ACCESS = {
     ("POST", "/api/jobs/translate"): EVERYONE,
     ("POST", "/api/jobs/translate/batch"): EVERYONE,
     ("POST", "/api/jobs/transcribe"): EVERYONE,
-    # Only for narratives that the user may read, and only the user's own jobs (see jobs.py).
-    ("POST", "/api/jobs/classify"): EVERYONE,
+    # Only for narratives that the user may read.
+    ("POST", "/api/jobs/classify"): REVIEWERS,
+    # Only the user's own jobs (see jobs.py).
     ("GET", "/api/jobs/{job_id}"): EVERYONE,
 }
 

@@ -27,10 +27,20 @@ from ..database import (
     save_narrative_record,
     save_narrative_records_bulk,
 )
-from ..security import CurrentUser
+from ..security import CurrentUser, may_see_analysis
 
 router = APIRouter(prefix="/narratives", tags=["Narratives"])
 NoNull = Annotated[str, AfterValidator(no_null_characters)]
+
+ANALYSIS_FIELDS = (
+    "prediction_label", "prediction_score", "discourse_stance", "detected_markers",
+    "cultural_context_notes",
+)
+
+
+def without_analysis(record: Dict[str, Any]) -> Dict[str, Any]:
+    return {**record, **dict.fromkeys(ANALYSIS_FIELDS)}
+
 
 @router.post("/submit", response_model=SubmitResponse, status_code=status.HTTP_201_CREATED)
 def submit_narrative(submission: NewNarrative, user: CurrentUser, response: Response):
@@ -43,6 +53,7 @@ def submit_narrative(submission: NewNarrative, user: CurrentUser, response: Resp
 
     An app that got no answer can safely send the same `narrative_id` again: if it was stored, the
     answer is 200 with "existing" instead of 201. Once consent is withdrawn it is always 410.
+    Field workers get no analysis back.
     """
     if not submission.consent_given:
         raise HTTPException(
@@ -99,13 +110,13 @@ def submit_narrative(submission: NewNarrative, user: CurrentUser, response: Resp
             message="This narrative was already stored.",
             narrative_id=narrative_id,
             status="existing",
-            analysis=stored_analysis,
+            analysis=stored_analysis if may_see_analysis(user.role) else None,
         )
     return SubmitResponse(
         message="Narrative successfully validated, analysed and stored with consent audit trail.",
         narrative_id=narrative_id,
         status="created",
-        analysis=analysis_result
+        analysis=analysis_result if may_see_analysis(user.role) else None,
     )
 
 
@@ -362,10 +373,15 @@ def list_narratives(
     Lists stored narratives, newest first, with optional filters for field validation (Objective 2).
     Returns one page; fewer narratives than `limit` means there are no more.
     """
+    shows_analysis = may_see_analysis(user.role)
+    if category and not shows_analysis:
+        # The matches would give away the analysis.
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your role cannot filter by category.")
     # This is the only way to read narrative texts besides the export, so it covers every read.
     log_action(user, "narratives_read", "narrative")
-    return get_records(
+    records = get_records(
         user, SHOWN + SYNTHETIC if include_synthetic else SHOWN,
         language=language, sub_county=sub_county, category=category, search=search,
         limit=limit, offset=offset,
     )
+    return records if shows_analysis else [without_analysis(r) for r in records]

@@ -20,7 +20,7 @@ export const LABEL_NOT_SURE = "Not sure";
 export const LABELS = [...Object.values(BACKEND_LABEL), LABEL_NOT_SURE];
 
 /** Maps any backend label or breakdown key to a category; unknown values become "none". */
-export function toCategory(label: string | undefined): Category {
+export function toCategory(label: string | null | undefined): Category {
   const l = (label ?? "").toLowerCase();
   if (l.includes("fgm")) return "fgm";
   if (l.includes("child")) return "child_marriage";
@@ -70,4 +70,4 @@ export const languageCode = (language: string | undefined) =>
 export const pseudonym = (narrativeId: string) => `KB-NAR-${narrativeId.slice(0, 8).toUpperCase()}`;
 
 /** 0.873 → 87 */
-export const toPercent = (ratio: number | undefined) => Math.round((ratio || 0) * 100);
+export const toPercent = (ratio: number | null | undefined) => Math.round((ratio || 0) * 100);

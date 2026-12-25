@@ -145,11 +145,13 @@ def test_classification_reads_the_stored_text_and_changes_nothing(owner, row):
     assert owner.execute("SELECT * FROM narrative_contents").fetchall() == before
 
 
-def test_classification_respects_withdrawal_and_ownership(make_user):
+def test_classification_respects_withdrawal_and_ownership(make_user, owner):
     narrative_id = client.post("/api/narratives/submit", json=SUBMISSION).json()["narrative_id"]
-    other = make_user("field_worker")["headers"]
+    owner.execute("INSERT INTO organizations (name, slug) VALUES ('Other', 'other')")
     body = {"narrative_id": narrative_id}
-    assert client.post("/api/jobs/classify", json=body, headers=other).status_code == 404
+    for user, expected in ((make_user("reviewer", org="other"), 404), (make_user("field_worker"), 403)):
+        res = client.post("/api/jobs/classify", json=body, headers=user["headers"])
+        assert res.status_code == expected
     job_id = start("classify", narrative_id=narrative_id)
     assert client.post(f"/api/ethics/withdraw-consent/{narrative_id}").status_code == 200
     work()

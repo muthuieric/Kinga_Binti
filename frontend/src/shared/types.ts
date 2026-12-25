@@ -63,11 +63,12 @@ export interface NarrativeRecord {
   consent_given: boolean;
   consent_status: ConsentStatus;
   date_collected: string;
-  prediction_label: string;
-  prediction_score: number;
-  discourse_stance: string;
-  detected_markers: DetectedMarker[];
-  cultural_context_notes: string;
+  // The analysis is null for field workers.
+  prediction_label: string | null;
+  prediction_score: number | null;
+  discourse_stance: string | null;
+  detected_markers: DetectedMarker[] | null;
+  cultural_context_notes: string | null;
   origin: "field" | "unverified" | "generated_sample" | "automated_test";
   is_synthetic: boolean;
 }
@@ -91,6 +92,7 @@ export interface SubCountySignals {
   advocacy: number;
 }
 
+/** Categories, signals and stances are empty for field workers. */
 export interface StatsResponse {
   total_narratives: number;
   by_language: Record<string, number>;

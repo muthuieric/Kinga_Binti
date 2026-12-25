@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextRequest } from "next/server";
 import { beforeEach, expect, it, vi } from "vitest";
 import { AppShell } from "@/components/AppShell";
@@ -156,6 +156,39 @@ it("does not ask for accuracy figures a field worker may not see", async () => {
   expect(await screen.findByText("Narratives stored")).toBeInTheDocument();
   expect(fetch.mock.calls.some(([url]) => url.includes("validation"))).toBe(false);
   expect(screen.queryByText("Macro F1")).not.toBeInTheDocument();
+});
+
+it.each<[Role, boolean]>([
+  ["field_worker", false],
+  ["reviewer", true],
+])("dashboard, archive and details show a %s the analysis: %s", async (role, shown) => {
+  const row = narrative({
+    label: "Not sure",
+    detected_markers: [{ term: "kisu", category: "FGM", meaning: "knife" }],
+    cultural_context_notes: "a note",
+  });
+  const signals = { total: 1, fgm: 1, child_marriage: 0, advocacy: 0 };
+  const stats = {
+    total_narratives: 1,
+    by_category: { FGM: 1 },
+    by_sub_county: { "Narok North": 1 },
+    signals_by_sub_county: { "Narok North": signals },
+  };
+  const report = { total_evaluated: 0 };
+  // Even if the server did send it.
+  stubFetch((url) =>
+    jsonResponse(url.endsWith("/stats") ? stats : url.includes("validation") ? report : [row]),
+  );
+  const { container } = renderWithQuery(<Overview />, { role });
+  expect(await screen.findByText("Mfano wa simulizi")).toBeInTheDocument();
+  expect(await screen.findByText("Narratives stored")).toBeInTheDocument();
+  expect(/FGM|signal/i.test(container.textContent!)).toBe(shown);
+
+  cleanup();
+  renderWithQuery(<ExplorerClient />, { role });
+  fireEvent.click(await screen.findByRole("button", { name: "Inspect" }));
+  expect(screen.getByRole("dialog")).toHaveTextContent("Mfano wa simulizi");
+  expect(/FGM|84%|NLP|kisu|a note|Descriptive/.test(document.body.textContent!)).toBe(shown);
 });
 
 it.each<[Role, boolean, boolean]>([

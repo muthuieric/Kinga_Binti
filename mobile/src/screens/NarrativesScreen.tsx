@@ -20,20 +20,23 @@ const Badge = ({ label }: { label: string }) => (
   <View style={styles.badge}><Text style={styles.badgeText}>{label || '—'}</Text></View>
 );
 
-const NarrativeCard = memo(function NarrativeCard({ r, onWithdraw }: {
-  r: NarrativeRecord; onWithdraw?: (r: NarrativeRecord) => void;
+const NarrativeCard = memo(function NarrativeCard({ r, showAnalysis, onWithdraw }: {
+  r: NarrativeRecord; showAnalysis: boolean; onWithdraw?: (r: NarrativeRecord) => void;
 }) {
   return (
     <Card style={styles.card}>
       <View style={styles.metaRow}>
         <Badge label={r.language} />
         <Badge label={r.sub_county} />
-        <View style={[styles.pred, { backgroundColor: catTone[r.prediction_label] || colors.muted }]}>
-          <Text style={styles.predText}>{r.prediction_label || '—'}</Text>
-        </View>
+        {showAnalysis ? (
+          <View style={[styles.pred, { backgroundColor: catTone[r.prediction_label ?? ''] || colors.muted }]}>
+            <Text style={styles.predText}>{r.prediction_label || '—'}</Text>
+          </View>
+        ) : null}
       </View>
       <Text style={styles.body} numberOfLines={4}>{r.narrative || ''}</Text>
-      <Text style={styles.note}>{(r.discourse_stance || '') + (r.prediction_score ? ` • ${toPercent(r.prediction_score)}%` : '')}</Text>
+      <Text style={styles.note}>{pseudonym(r.narrative_id)}</Text>
+      {showAnalysis ? <Text style={styles.note}>{(r.discourse_stance || '') + (r.prediction_score ? ` • ${toPercent(r.prediction_score)}%` : '')}</Text> : null}
       {onWithdraw ? <Text style={styles.withdraw} onPress={() => onWithdraw(r)} accessibilityRole="button">Withdraw consent</Text> : null}
     </Card>
   );
@@ -74,7 +77,9 @@ export default function NarrativesScreen() {
   const { data, error, loading, refreshing, reload, refresh } = useFocusLoader(loadNarratives, 'Failed to load narratives');
   const { older, hasMore, loadingMore, moreError, loadMore } = useOlderNarratives(data);
   const rows = useMemo(() => data ? [...new Map([...data, ...older].map((r) => [r.narrative_id, r])).values()] : [], [data, older]);
-  const mayWithdraw = can(useAuth().user?.role, 'withdrawConsent');
+  const role = useAuth().user?.role;
+  const mayWithdraw = can(role, 'withdrawConsent');
+  const maySeeAnalysis = can(role, 'seeAnalysis');
 
   const withdraw = useCallback((r: NarrativeRecord) => {
     const run = async () => {
@@ -93,8 +98,8 @@ export default function NarrativesScreen() {
   }, [reload]);
 
   const renderItem = useCallback<ListRenderItem<NarrativeRecord>>(
-    ({ item }) => <NarrativeCard r={item} onWithdraw={mayWithdraw ? withdraw : undefined} />,
-    [mayWithdraw, withdraw],
+    ({ item }) => <NarrativeCard r={item} showAnalysis={maySeeAnalysis} onWithdraw={mayWithdraw ? withdraw : undefined} />,
+    [maySeeAnalysis, mayWithdraw, withdraw],
   );
   return (
     <FlatList

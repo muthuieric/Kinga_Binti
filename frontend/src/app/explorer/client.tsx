@@ -29,13 +29,13 @@ const CSV_HEADER = [
   "date",
 ];
 
-const csvRow = (r: NarrativeRecord, predicted: string) => [
+const csvRow = (r: NarrativeRecord) => [
   r.narrative_id,
   languageCode(r.language),
   r.sub_county,
   r.label,
-  predicted,
-  r.prediction_score,
+  r.prediction_label ?? "",
+  r.prediction_score ?? "",
   (r.date_collected || "").slice(0, 10),
 ];
 
@@ -48,6 +48,7 @@ export default function ExplorerClient() {
   const [inspect, setInspect] = useState<NarrativeRecord | null>(null);
   const [exportError, setExportError] = useState("");
   const mayExport = useCan("exportNarratives");
+  const maySeeAnalysis = useCan("seeAnalysis");
   const search = useDebouncedValue(q, 300);
 
   const {
@@ -72,7 +73,7 @@ export default function ExplorerClient() {
       if (format === "json") {
         downloadFile("narratives.json", JSON.stringify(all, null, 2), "application/json");
       } else {
-        const lines = all.map((r) => csvRow(r, r.prediction_label));
+        const lines = all.map((r) => csvRow(r));
         downloadFile("narratives.csv", toCsv(CSV_HEADER, lines), "text/csv");
       }
     } catch (e) {
@@ -85,7 +86,7 @@ export default function ExplorerClient() {
       <PageHead
         eyebrow={t("archive")}
         title={t("explorerTitle")}
-        desc={t("explorerDesc")}
+        desc={maySeeAnalysis ? t("explorerDesc") : t("explorerDescOwn")}
         right={
           mayExport && (
             <div className="flex gap-2">
@@ -136,21 +137,29 @@ export default function ExplorerClient() {
             <option key={s.id}>{s.name}</option>
           ))}
         </select>
-        <select
-          aria-label={t("prediction")}
-          value={category}
-          onChange={(e) => setCategory(e.target.value as Category | "")}
-          className={sel}
-        >
-          <option value="">{t("allCategories")}</option>
-          {Object.entries(BACKEND_LABEL).map(([value, label]) => (
-            <option key={value} value={value}>
-              {optionLabel(t, label)}
-            </option>
-          ))}
-        </select>
+        {maySeeAnalysis && (
+          <select
+            aria-label={t("prediction")}
+            value={category}
+            onChange={(e) => setCategory(e.target.value as Category | "")}
+            className={sel}
+          >
+            <option value="">{t("allCategories")}</option>
+            {Object.entries(BACKEND_LABEL).map(([value, label]) => (
+              <option key={value} value={value}>
+                {optionLabel(t, label)}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
-      <NarrativesTable rows={rows} loading={isPending} error={error} onInspect={setInspect} />
+      <NarrativesTable
+        showAnalysis={maySeeAnalysis}
+        rows={rows}
+        loading={isPending}
+        error={error}
+        onInspect={setInspect}
+      />
       {hasNextPage && (
         <div className="mt-4 text-center">
           <button

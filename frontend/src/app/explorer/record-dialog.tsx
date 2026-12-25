@@ -67,6 +67,7 @@ export function RecordDialog({
 }) {
   const { t } = useT();
   const mayWithdraw = useCan("withdrawConsent");
+  const maySeeAnalysis = useCan("seeAnalysis");
   // The button that opened the dialog gets the focus back.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const details: [string, string][] = [
@@ -78,10 +79,15 @@ export function RecordDialog({
     [t("dateCollected"), r.date_collected],
     [t("origin"), t(`origin_${r.origin}`)],
     [t("groundTruth"), optionLabel(t, r.label)],
-    [t("prediction"), `${optionLabel(t, r.prediction_label)} (${toPercent(r.prediction_score)}%)`],
-    [t("stance"), r.discourse_stance],
     [t("consent"), t(`consent_${r.consent_status}`)],
   ];
+  if (maySeeAnalysis) {
+    const predicted = optionLabel(t, r.prediction_label ?? "—");
+    details.push(
+      [t("prediction"), `${predicted} (${toPercent(r.prediction_score)}%)`],
+      [t("stance"), r.discourse_stance ?? "—"],
+    );
+  }
   return (
     // Radix keeps the focus inside, and closes on Escape or a click outside.
     <Dialog.Root open onOpenChange={onClose}>
@@ -119,7 +125,7 @@ export function RecordDialog({
               <Section label={t("narrative")}>
                 <p className="mt-1 rounded-xl bg-muted p-3">{r.narrative}</p>
               </Section>
-              {r.detected_markers?.length > 0 && (
+              {maySeeAnalysis && !!r.detected_markers?.length && (
                 <Section label={t("detectedMarkers")}>
                   <div className="mt-1 flex flex-wrap gap-2">
                     {r.detected_markers.map((m, i) => (
@@ -130,7 +136,7 @@ export function RecordDialog({
                   </div>
                 </Section>
               )}
-              {r.cultural_context_notes && (
+              {maySeeAnalysis && r.cultural_context_notes && (
                 <Section label={t("contextNotes")}>
                   <p className="mt-1 rounded-xl bg-muted p-3 text-sm">{r.cultural_context_notes}</p>
                 </Section>

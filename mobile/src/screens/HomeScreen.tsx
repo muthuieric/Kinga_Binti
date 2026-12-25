@@ -16,10 +16,10 @@ const HOW = [
 ];
 
 const ACTIONS = [
-  { to: 'Capture', n: '01', title: 'Field collector', desc: 'Record a Swahili or Maa narrative with consent and get explainable analysis.' },
+  { to: 'Capture', n: '01', title: 'Field collector', desc: 'Ask for consent, then record a community narrative.' },
   { to: 'Translate', n: '02', title: 'Translator', desc: 'Draft English awareness messages in Maa for outreach teams.' },
-  { to: 'Narratives', n: '03', title: 'Archive', desc: 'Browse submitted narratives and review predictions.' },
-  { to: 'Stats', n: '04', title: 'Stats', desc: 'See corpus totals, categories, languages, and stance.' },
+  { to: 'Narratives', n: '03', title: 'Archive', desc: 'Browse submitted narratives.' },
+  { to: 'Stats', n: '04', title: 'Stats', desc: 'See totals by language and sub-county.' },
 ] as const;
 
 const TRUST = ['Permission comes first — always', 'Explainable signals, not black-box decisions', 'Consent can be withdrawn', 'Research aid — human review required'];
