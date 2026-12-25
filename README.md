@@ -65,12 +65,35 @@ The navigation bar shows the pages your role can open, next to the connection ba
 | Ethics ledger | `/ethics` | Coordinator, admin | When consent was given and withdrawn |
 | Users | `/admin/users` | Admin | Add users, change roles, set temporary passwords, deactivate accounts |
 
-### Submitting a narrative
+### Recording a story
 
-1. Open **Capture**, ask for consent, and tick it. Typing and recording are locked until then.
-2. Enter the narrative in English, Swahili or Maa.
-3. Answer every question. Nothing is filled in for you except the language and sub-county you used last, which are remembered for each user on the device.
-4. Save. The form is replaced by the narrative's reference and the next steps. **Record another** opens an empty form.
+Four screens, the same in the web and the phone app:
+
+1. **Consent.** Read the script aloud, in English or Kiswahili, and tap **Yes** or **No**. Nothing can be written or recorded before a yes. A later no deletes what was written.
+2. **Story.** Write it, or record the voice. Recordings are transcribed on your own server only and are not kept. If that fails, **Transcribe again** repeats it.
+3. **Details.** Nothing is filled in except the sub-county and language you used last, which are remembered for each user on the device. "Under 18" shows a notice: the partner organisation has to confirm its policy before field use.
+4. **Saved.** Shows the withdrawal code and **Record another**. Giving the code to the narrator is optional.
+
+**Withdrawal code.** `KB-NAR-` and the first 8 characters of the ID that the device chose. It is therefore known offline, and is the same in the consent records after the story was sent.
+
+**Drafts.** An unfinished story is saved on the device while it is written, encrypted like the waiting stories below, one per user. Opening the page again offers **Resume draft** or **Delete draft**. After a page reload the web app asks for the password first. Recordings are never part of a draft.
+
+### Privacy on the screen
+
+- **Hide**, at the top of every page, shows a neutral screen with a clock. Entered text is kept, but stays covered until you tap **Show story**.
+- Lists and records cover story texts until you tap **Show story**.
+- The phone app is also covered when it leaves the screen and when it starts, and then asks for the phone's fingerprint, face, PIN or pattern. Without a screen lock it can only warn. Screenshots and screen recordings are blocked while someone is logged in.
+
+### "Someone needs help now"
+
+The button is on every page, also without a login. Everything it shows, in both apps, comes from one file: `frontend/src/shared/safeguarding.json`. **It has placeholders only.** Before field use, enter what the partner organisation has confirmed, set `"confirmed": true`, and rebuild both apps:
+
+| Key | What it is |
+|---|---|
+| `contacts[].name`, `contacts[].note` | Who it is and when to call, in English (`en`) and Kiswahili (`sw`) |
+| `contacts[].phone` | The number to call. Empty: the app says that it is not configured |
+| `steps[]` | What to do first, in this order |
+| `confirmed` | While `false`, the app says that the page is not ready for field use |
 
 ### Offline use
 
@@ -91,7 +114,7 @@ If the server cannot be reached, a submitted narrative waits on the device. The 
 
 ### Translating the interface
 
-The web app's texts are in `frontend/src/lib/messages/`: `en.ts`, `sw.ts` and `maa.ts`. The language is remembered in the browser. The server always receives the English form values, so records stay comparable. The phone app is in English only.
+The web app's texts are in `frontend/src/shared/messages/`: `en.ts`, `sw.ts` and `maa.ts`. The language is remembered in the browser. The server always receives the English form values, so records stay comparable. The phone app is in English only.
 
 - **Kiswahili** (`sw.ts`) is complete but was drafted by the developers. A Kiswahili speaker should check it, above all the texts about consent and withdrawal.
 - **Maa** (`maa.ts`) has only short menu labels, and no Maa speaker has checked them. The app says so while Maa is selected and shows Kiswahili for everything else. Texts about consent, withdrawal or deleting must not be added before a Maa speaker has written or confirmed them; a test enforces this. Change that test together with the confirmed texts.

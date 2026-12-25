@@ -31,7 +31,8 @@ npx expo start -c    # scan QR with Expo Go (SDK 58)
 ## Capabilities
 - **Login:** required for everything; log out from the header.
 - **Home:** backend connectivity/status, web-style hero/roles and trust info.
-- **Capture:** English/Swahili/Maa narrative. Consent comes first and unlocks the form, no answers are suggested, and `/api/narratives/submit` stores it. Shows the reference and next steps; the analysis only to reviewers, coordinators and admins. Without a connection the narrative waits encrypted on the phone; see [Offline use](../README.md#offline-use).
+- **Recording a story:** four steps with consent first, text or voice, and encrypted drafts; see [Recording a story](../README.md#recording-a-story). Without a connection the story waits encrypted on the phone; see [Offline use](../README.md#offline-use).
+- **Privacy:** the app covers itself when it leaves the screen, and blocks screenshots; see [Privacy on the screen](../README.md#privacy-on-the-screen).
 - **Translate:** English→Maa as a [background job](../README.md#background-jobs) (draft aid; the first one takes minutes on a CPU, and the worker must be running; review by Maa speaker).
 - **Archive:** lists `/api/narratives` (field workers see their own) and withdraws consent.
 - **Stats:** shows `/api/stats` (totals, language/category/sub-county/stance).
@@ -40,7 +41,9 @@ npx expo start -c    # scan QR with Expo Go (SDK 58)
 - Expo SDK 58, React Native 0.88, React 19, React Navigation (tabs), New Architecture enabled.
 - Theming: `src/theme.ts` (web-matched palette), branded header with shuka stripe.
 - API client: `src/api/client.ts` (timeouts, clear network errors). App config: `app.json`.
-- Offline: `src/outboxStore.ts` (encrypted files), `src/outbox.ts` (when to send). Uses `expo-crypto`, `expo-file-system` and `expo-network`, so rebuild custom development builds after updating; Expo Go has them.
+- Offline: `src/vault.ts` (encryption), `src/outboxStore.ts` and `src/draftStore.ts` (files), `src/outbox.ts` (when to send).
+- Covering the app: `src/lock.ts` and `src/components/LockScreen.tsx`. Voice: `src/useVoice.ts`.
+- Uses the native modules `expo-audio`, `expo-crypto`, `expo-file-system`, `expo-local-authentication`, `expo-network` and `expo-screen-capture`: rebuild custom development builds after updating. Expo Go has them.
 - Shared with the web app: `../frontend/src/shared` (API endpoints and types, categories, translation modes), imported as `@shared/*`. It is wired up in `tsconfig.json` and `metro.config.js`, so this folder must stay next to `frontend/`.
 - Reusable UI and common styles: `src/components/ui.tsx`. Load/refresh logic: `src/hooks/useFocusLoader.ts`.
 
