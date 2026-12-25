@@ -472,19 +472,39 @@ def count_reviews(user: User, origins: Sequence[str] = SHOWN) -> Dict[str, int]:
     return {**dict.fromkeys(REVIEW_STATES, 0), **{r["status"]: r["n"] for r in rows}}
 
 
+class NotReviewedYet(RuntimeError):
+    """A reviewer asked for the analysis of a narrative that nobody has reviewed."""
+
+
 def get_narrative_text(narrative_id: str, user: User) -> Optional[Dict[str, Any]]:
-    """Text and language of one narrative, or None if the user may not see it."""
+    """
+    Text and language of one narrative for an analysis, or None if the user may not see it.
+    Raises NotReviewedYet for reviewers, who decide for themselves before they see a guess.
+    """
     with transaction() as conn:
         row = conn.execute(
             """
-            SELECT c.body AS narrative, c.language
-            FROM narratives n JOIN narrative_contents c ON c.narrative_id = n.id
+            SELECT c.body AS narrative, c.language, """ + _REVIEW_STATUS + """ AS review_status
+            FROM narratives n JOIN narrative_contents c ON c.narrative_id = n.id """ + _REVIEW + """
             WHERE n.id = %(narrative_id)s AND """ + _VISIBLE,
             {"narrative_id": narrative_id, "org_id": user.org_id, "role": user.role, "id": user.id},
         ).fetchone()
         if row:
+            if user.role == "reviewer" and row["review_status"] == "waiting":
+                raise NotReviewedYet
             audit(conn, "narrative_analysed", user, "narrative", narrative_id)
     return row
+
+
+def get_review_status(narrative_id: str, user: User) -> Optional[str]:
+    """"waiting" or the status of the review, or None if the user may not see the narrative."""
+    with transaction() as conn:
+        row = conn.execute(
+            "SELECT " + _REVIEW_STATUS + " AS status FROM narratives n " + _REVIEW
+            + " WHERE n.id = %(narrative_id)s AND " + _VISIBLE,
+            {"narrative_id": narrative_id, "org_id": user.org_id, "role": user.role, "id": user.id},
+        ).fetchone()
+    return row["status"] if row else None
 
 
 def get_consents(user: User) -> List[Dict[str, Any]]:

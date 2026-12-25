@@ -158,6 +158,53 @@ def test_classification_respects_withdrawal_and_ownership(make_user, owner):
     assert (read(job_id)["status"], read(job_id)["result"]) == ("failed", None)
 
 
+def test_reviewers_cannot_analyse_a_story_before_its_review(make_user, owner):
+    narrative_id = client.post("/api/narratives/submit", json=SUBMISSION).json()["narrative_id"]
+    body = {"narrative_id": narrative_id}
+    reviewer = make_user("reviewer")
+
+    def ask(user):
+        return client.post("/api/jobs/classify", json=body, headers=user["headers"])
+
+    def result(job, user):
+        return client.get(f"/api/jobs/{job.json()['id']}", headers=user["headers"])
+
+    refused = ask(reviewer)
+    assert refused.status_code == 409 and "Review this story first" in refused.json()["detail"]
+    counts = "SELECT (SELECT count(*) FROM jobs), count(*) FROM audit_logs WHERE action = 'narrative_analysed'"
+    assert owner.execute(counts).fetchone() == (0, 0)
+
+    # A coordinator still may, but not read the result after becoming a reviewer or field worker.
+    former = make_user("coordinator")
+    job = ask(former)
+    assert job.status_code == 202
+    work()
+    assert result(job, former).json()["result"]["analysis"]["prediction_label"]
+    for role, expected in (("reviewer", 409), ("field_worker", 404)):
+        owner.execute("UPDATE users SET role = %s WHERE id = %s", (role, former["id"]))
+        res = result(job, former)
+        assert res.status_code == expected and "prediction_label" not in res.text
+
+    # A job that was already waiting for the worker is refused there.
+    owner.execute(
+        "INSERT INTO jobs (job_type, payload_json, org_id, created_by_user_id)"
+        " VALUES ('classify', jsonb_build_object('narrative_id', %s::text, 'role', 'reviewer'), %s, %s)",
+        (narrative_id, reviewer["org_id"], reviewer["id"]),
+    )
+    work()
+    assert owner.execute(
+        "SELECT status, result_json FROM jobs WHERE created_by_user_id = %s", (reviewer["id"],)
+    ).fetchone() == ("failed", None)
+
+    review = {"label": "FGM", "stance": "harm_reported"}
+    assert client.post(
+        f"/api/reviews/{narrative_id}", json=review, headers=reviewer["headers"]
+    ).status_code == 200
+    job = ask(reviewer)
+    work()
+    assert result(job, reviewer).json()["result"]["analysis"]["prediction_label"]
+
+
 def test_only_the_creator_can_read_a_job(make_user):
     job_id = start()
     for role in ("admin", "field_worker"):

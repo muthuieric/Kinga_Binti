@@ -258,7 +258,8 @@ side; each needs memory for its own models. A failed job is tried again after 10
 worker dies, another one takes its job over after two minutes. `SIGTERM` lets the current job finish.
 
 Payloads can hold what a narrator said. A recording or text is deleted as soon as its job ends, and the
-job with its result an hour later. `classify` jobs (not for field workers) analyse a stored narrative with the current lexicon
+job with its result an hour later. `classify` jobs (not for field workers, and for reviewers only once the narrative
+has a review, else `409`) analyse a stored narrative with the current lexicon
 and leave the stored analysis unchanged. Each user can have five unfinished jobs (`429` above that).
 
 ### Logins, roles and organizations

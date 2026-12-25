@@ -15,7 +15,9 @@ from contextlib import contextmanager
 from typing import Any, Callable, Dict, Iterator, Optional
 
 from . import jobs
-from .database import User, StorageError, close_pool, get_narrative_text, open_pool
+from .database import (
+    NotReviewedYet, StorageError, User, close_pool, get_narrative_text, open_pool,
+)
 
 logger = logging.getLogger("worker")
 
@@ -82,7 +84,10 @@ def _classify(job: Dict[str, Any]) -> Dict[str, Any]:
 
     narrative_id = job["payload_json"]["narrative_id"]
     user = User(job["created_by_user_id"], job["org_id"], job["payload_json"]["role"], False, None)
-    stored = get_narrative_text(narrative_id, user)
+    try:
+        stored = get_narrative_text(narrative_id, user)
+    except NotReviewedYet:
+        raise JobRefused("Review this story first.")
     if stored is None:  # e.g. consent was withdrawn while the job was waiting
         raise JobRefused("There is no such narrative.")
     load_added_terms()
