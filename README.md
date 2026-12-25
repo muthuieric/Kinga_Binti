@@ -243,6 +243,8 @@ Translation and transcription run in the worker, one job at a time; further ones
 exports, text that a spreadsheet would run as a formula (starting with `=`, `+`, `-` or `@`) gets a
 leading apostrophe. The JSON export has the text unchanged.
 
+Every reply says `Cache-Control: no-store`, so that no browser or proxy keeps a story.
+
 ### Background jobs
 On a CPU a translation can take minutes, longer than phones and proxies keep a request open. So the
 web and mobile apps start a job and ask for it until it is done. There is no other way to translate or

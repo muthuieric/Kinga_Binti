@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Dict, Literal, Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel
 
 from ..database import NotReviewedYet, get_narrative_text, get_review_status
@@ -101,7 +101,7 @@ def start_classification(request: ClassifyRequest, user: CurrentUser) -> JobStar
 
 
 @router.get("/{job_id}")
-def read_job(job_id: uuid.UUID, user: CurrentUser, response: Response) -> Job:
+def read_job(job_id: uuid.UUID, user: CurrentUser) -> Job:
     """Only for the user who started the job."""
     job = get_job(job_id, user)
     if job is None:
@@ -115,5 +115,4 @@ def read_job(job_id: uuid.UUID, user: CurrentUser, response: Response) -> Job:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such narrative.")
         if not guess_is_visible(user.role, review_status):
             raise HTTPException(status.HTTP_409_CONFLICT, REVIEW_FIRST)
-    response.headers["Cache-Control"] = "no-store"
     return Job(**job)

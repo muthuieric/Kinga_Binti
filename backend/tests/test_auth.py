@@ -117,6 +117,16 @@ def test_mobile_uses_the_bearer_token(make_user):
     assert web().get("/api/auth/me", headers=headers).status_code == 401
 
 
+def test_no_reply_may_be_kept(make_user):
+    user = as_user(make_user())
+    replies = [
+        user.get("/api/narratives"), user.get("/api/export"), user.get("/api/stats"), web().get("/api/narratives"),
+        user.get("/api/none"), user.post("/api/narratives/submit", content=b"x" * (10 * 1024 * 1024 + 1)),
+    ]
+    assert [r.status_code for r in replies[:2]] == [200, 200] and replies[-1].status_code == 413
+    assert {r.headers.get("cache-control") for r in replies} == {"no-store"}
+
+
 def test_failed_logins_all_look_the_same(make_user, owner):
     user, inactive = make_user(), make_user()
     owner.execute("UPDATE users SET is_active = false WHERE id = %s", (inactive["id"],))

@@ -6,6 +6,7 @@ import logging
 
 from .config import settings
 from .body_limit import BodySizeLimitMiddleware
+from .no_store import NoStoreMiddleware
 from .database import StorageError, close_pool, open_pool, ping
 from .security import CurrentUser, check_access, check_settings
 
@@ -51,6 +52,9 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["Authorization", "Content-Type"],
 )
+
+# Added last, so that it also marks the replies of the two above.
+app.add_middleware(NoStoreMiddleware)
 
 from .routers import auth, narratives, export, stats, reviews, ethics, lexicon_router, translate, transcribe, jobs_router
 

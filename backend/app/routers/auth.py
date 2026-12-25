@@ -113,7 +113,6 @@ def _reply(
     response.set_cookie(
         SESSION_COOKIE, "1", max_age=settings.REFRESH_TOKEN_DAYS * 86400, path="/", **cookie
     )
-    response.headers["Cache-Control"] = "no-store"
     return TokenResponse(
         access_token=access_token,
         refresh_token=refresh_token if in_body else None,
