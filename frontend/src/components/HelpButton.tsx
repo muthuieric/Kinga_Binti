@@ -4,7 +4,6 @@ import { LifeBuoy, Phone } from "lucide-react";
 import { useRef } from "react";
 import { Notice } from "@/components/Notice";
 import { useT } from "@/lib/i18n";
-import { useOnHide } from "@/lib/privacy";
 import { helpIsReady, inLang, safeguarding, telLink } from "@/shared/safeguarding";
 
 /** On every page, also without a login. All contacts and steps come from safeguarding.json. */
@@ -12,7 +11,6 @@ export function HelpButton() {
   const { t, lang } = useT();
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
-  useOnHide(close);
   return (
     <>
       <button
@@ -35,7 +33,7 @@ export function HelpButton() {
             {t("helpButton")}
           </h2>
           {!helpIsReady(safeguarding) && (
-            <Notice tone="danger" role="note" className="font-medium">
+            <Notice tone="info" role="note">
               {t("helpNotReady")}
             </Notice>
           )}
@@ -58,14 +56,16 @@ export function HelpButton() {
               ))}
             </ul>
           </section>
-          <section>
-            <h3 className="type-card">{t("helpSteps")}</h3>
-            <ol className="mt-3 list-decimal space-y-2.5 pl-6 marker:font-semibold marker:text-primary">
-              {safeguarding.steps.map((step) => (
-                <li key={step.en}>{inLang(step, lang)}</li>
-              ))}
-            </ol>
-          </section>
+          {safeguarding.steps.length > 0 && (
+            <section>
+              <h3 className="type-card">{t("helpSteps")}</h3>
+              <ol className="mt-3 list-decimal space-y-2.5 pl-6 marker:font-semibold marker:text-primary">
+                {safeguarding.steps.map((step) => (
+                  <li key={step.en}>{inLang(step, lang)}</li>
+                ))}
+              </ol>
+            </section>
+          )}
           <button type="button" onClick={close} className="btn btn-secondary w-full">
             {t("close")}
           </button>

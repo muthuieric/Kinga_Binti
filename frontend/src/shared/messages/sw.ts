@@ -55,10 +55,7 @@ export const sw: Record<Key, string> = {
     "Kisha simulizi yako hufutwa kwenye programu. Hubaki tu nambari hiyo na nyakati za kutoa na kuondoa ridhaa. Nakala za akiba zilizosimbwa hufutwa baadaye, na shirika linapaswa kufuta faili zozote ambazo tayari lilikuwa limepakua.",
   homeContact: "Mawasiliano",
   homeContactText:
-    "Mawasiliano yatawekwa hapa baada ya shirika mshirika kuyathibitisha. Kwa sasa, zungumza na mfanyakazi aliyerekodi simulizi yako.",
-  leavePage: "Ondoka kwenye ukurasa huu",
-  leaveHint:
-    "“Ondoka kwenye ukurasa huu” hufungua Google badala yake. Haifuti ukurasa huu kwenye historia ya kivinjari chako.",
+    "Kwa msaada kuhusu ukeketaji, ndoa za utotoni au ukatili, piga simu 1195 au, kwa mtoto, 116. Zote ni nambari za kitaifa za bure nchini Kenya. Kukiwa na hatari ya sasa hivi, pigia polisi 999. Kuhusu simulizi yako, zungumza na mfanyakazi aliyeirekodi.",
 
   login: "Ingia",
   loggingIn: "Inaingia…",
@@ -262,14 +259,13 @@ export const sw: Record<Key, string> = {
   codeOptional: "Si lazima kumpa msimulizi nambari hii.",
   codeWarning:
     "Karatasi yenye nambari inaweza kumweka hatarini mtu akiiona. Muulize kwanza kama ni salama. Anaweza pia kuondoa ridhaa bila nambari, kupitia kwako au shirika lako.",
-  hide: "Ficha",
   open: "Fungua",
   storyShow: "Onyesha simulizi",
   storyMask: "Ficha simulizi",
   storyHidden: "Maandishi yamefichwa",
   helpButton: "Mtu anahitaji msaada sasa",
   helpNotReady:
-    "Haiko tayari kutumika uwandani: hizi ni nafasi tupu. Ukurasa huu hauwezi kumfikia mtu yeyote hadi shirika mshirika lithibitishe mawasiliano yake.",
+    "Hizi ni nambari za kitaifa za Kenya. Shirika mshirika bado halijaweka mawasiliano yake.",
   helpContacts: "Wa kupigia simu",
   helpSteps: "La kufanya",
   helpNoNumber: "Nambari ya simu — bado haijawekwa",

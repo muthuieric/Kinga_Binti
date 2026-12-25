@@ -57,10 +57,7 @@ export const en = {
     "Your story is then deleted from the app. Only the code and the times of consent and withdrawal are kept. Encrypted backup copies are deleted later, and the organisation has to delete any files it had already downloaded.",
   homeContact: "Contact",
   homeContactText:
-    "Contact details will be added here once our partner organisation has confirmed them. Until then, speak to the worker who recorded your story.",
-  leavePage: "Leave this page",
-  leaveHint:
-    "“Leave this page” opens Google instead. It does not delete this page from your browser history.",
+    "For help with cutting, child marriage or violence, call 1195 or, for a child, 116. Both are free national lines in Kenya. In immediate danger, call the police on 999. About your own story, speak to the worker who recorded it.",
 
   // Login and account
   login: "Log in",
@@ -267,14 +264,13 @@ export const en = {
   codeOptional: "Giving the code to the narrator is optional.",
   codeWarning:
     "A slip of paper could expose them if someone finds it. Ask first whether it is safe. They can also withdraw without the code, through you or your organisation.",
-  hide: "Hide",
   open: "Open",
   storyShow: "Show story",
   storyMask: "Hide story",
   storyHidden: "Text hidden",
   helpButton: "Someone needs help now",
   helpNotReady:
-    "Not ready for field use: these are placeholders. This page cannot reach anyone until the partner organisation has confirmed its contacts.",
+    "These are Kenya's national lines. The partner organisation has not added its own contact yet.",
   helpContacts: "Who to call",
   helpSteps: "What to do",
   helpNoNumber: "Phone number — to be configured",

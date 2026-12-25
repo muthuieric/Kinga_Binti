@@ -2,7 +2,6 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { beforeEach, expect, it, vi } from "vitest";
 import { SiteHeader } from "@/components/site-header";
 import { drafts } from "@/lib/outbox";
-import { PrivacyProvider } from "@/lib/privacy";
 import { rememberedKey } from "@/shared/capture";
 import type { Role } from "@/shared/types";
 import {
@@ -420,37 +419,9 @@ it("a refused story stays in the form", async () => {
   expect(screen.getByLabelText("Story")).toHaveValue(`  ${TEXT}\n`);
 });
 
-it("Hide covers the page at once and keeps the story covered afterwards", async () => {
-  renderWithQuery(
-    <PrivacyProvider>
-      <SiteHeader />
-      <CaptureClient />
-    </PrivacyProvider>,
-  );
-  await giveConsent();
-  choose("Story", TEXT);
-  const { title } = document;
-  click("Hide");
-  const neutral = screen.getByRole("dialog");
-  expect(neutral).not.toHaveTextContent(/Kinga|story/i);
-  expect(document.title).not.toMatch(/Kinga/);
-  // Escape does not bring the page back.
-  expect(fireEvent.keyDown(neutral, { key: "Escape" })).toBe(false);
-  fireEvent.click(within(neutral).getByRole("button", { name: "Open" }));
-  expect(screen.queryByDisplayValue(TEXT)).not.toBeInTheDocument();
-  expect(document.title).toBe(title);
-  click("Show story");
-  expect(screen.getByLabelText("Story")).toHaveValue(TEXT);
-});
-
-it("lists cover the stories until one is asked for, and Hide covers it again", async () => {
+it("lists and details cover the stories until one is asked for", async () => {
   stubFetch(() => jsonResponse([narrative()]));
-  renderWithQuery(
-    <PrivacyProvider>
-      <SiteHeader />
-      <ExplorerClient />
-    </PrivacyProvider>,
-  );
+  renderWithQuery(<ExplorerClient />);
   const show = await screen.findByRole("button", { name: "Show story KB-NAR-ABCDEF12" });
   expect(screen.queryByText("Mfano wa simulizi")).not.toBeInTheDocument();
   fireEvent.click(show);
@@ -458,21 +429,19 @@ it("lists cover the stories until one is asked for, and Hide covers it again", a
   fireEvent.click(screen.getByRole("button", { name: /^Details/ }));
   const record = screen.getByRole("dialog", { name: "About this story" });
   expect(record).not.toHaveTextContent("Mfano wa simulizi");
-  fireEvent.click(within(record).getByRole("button", { name: "Hide" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
-  expect(screen.queryByText("Mfano wa simulizi")).not.toBeInTheDocument();
-  expect(screen.queryByRole("dialog", { name: "About this story" })).not.toBeInTheDocument();
 });
 
-it("the help button shows placeholders and no telephone number", () => {
+it("the help button offers the national lines to call, also without a login", () => {
   renderWithQuery(<SiteHeader />, { auth: authAs(null) });
-  expect(screen.queryByRole("button", { name: "Hide" })).not.toBeInTheDocument();
   click("Someone needs help now");
-  const help = screen.getByRole("dialog", { name: "Someone needs help now" });
-  expect(help).toHaveTextContent(/Not ready for field use/);
-  expect(help).toHaveTextContent("Partner safeguarding contact — to be configured");
-  expect(help).not.toHaveTextContent(/\d/);
-  expect(help.querySelector("a")).toBeNull();
+  const help = within(screen.getByRole("dialog", { name: "Someone needs help now" }));
+  expect(help.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+    ["Call 1195", "tel:1195"],
+    ["Call 116", "tel:116"],
+    ["Call 999", "tel:999"],
+  ]);
+  expect(help.getByRole("note")).toHaveTextContent(/has not added its own contact yet/);
+  expect(help.queryByText("What to do")).not.toBeInTheDocument();
 });
 
 it("ledger withdraws consent only after a confirmation that names the record", async () => {

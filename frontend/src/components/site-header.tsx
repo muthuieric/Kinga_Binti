@@ -19,12 +19,10 @@ import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/lib/auth";
 import { useOutbox } from "@/lib/outbox";
 import { canOpen } from "@/lib/pages";
-import { useOnHide } from "@/lib/privacy";
 import { useT, type Key, type UiLang } from "@/lib/i18n";
 import type { Role } from "@/shared/types";
 import { AccountMenu } from "./AccountMenu";
 import { HelpButton } from "./HelpButton";
-import { HideButton } from "./HideButton";
 import { Notice } from "./Notice";
 import { PendingBadge } from "./OutboxPanel";
 
@@ -180,7 +178,7 @@ function Menu({ main, more, onClose }: { main: string[]; more: string[]; onClose
   );
 }
 
-/** One bar that stays at the top of every page, so that Help and Hide are always within reach. */
+/** One bar that stays at the top of every page, so that Help is always within reach. */
 export function SiteHeader() {
   const { user } = useAuth();
   const { t } = useT();
@@ -188,7 +186,6 @@ export function SiteHeader() {
   const button = useRef<HTMLButtonElement>(null);
   const panel = useId();
   const close = () => setOpen(false);
-  useOnHide(close);
 
   const mayOpen = user && !user.must_change_password;
   const main = mayOpen ? MAIN[user.role] : [];
@@ -235,7 +232,6 @@ export function SiteHeader() {
           <HelpButton />
           {user ? (
             <>
-              <HideButton />
               <button
                 ref={button}
                 type="button"

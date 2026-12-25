@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 
 /**
- * Whether the app is covered by a neutral screen: after Hide, whenever the app leaves the screen,
+ * Whether the app is covered by a neutral screen: whenever the app leaves the screen,
  * and when it starts. Only opening it again uncovers it. A login counts as opening it.
  */
 let state = {
@@ -24,7 +24,7 @@ export const useLock = () => useSyncExternalStore(subscribe, () => state);
 
 export const isCovered = () => state.locked;
 
-export const hide = () => { if (!state.locked) update({ locked: true, hides: state.hides + 1 }); };
+const hide = () => { if (!state.locked) update({ locked: true, hides: state.hides + 1 }); };
 export const open = () => { if (state.locked) update({ ...state, locked: false }); };
 
 // Android also reports "background" while a question of the system is on the screen.

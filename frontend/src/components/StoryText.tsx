@@ -1,8 +1,8 @@
 "use client";
 
 import { Eye, EyeOff } from "lucide-react";
+import { useState } from "react";
 import { useT } from "@/lib/i18n";
-import { useReveal } from "@/lib/privacy";
 
 export function RevealButton({
   shown,
@@ -41,7 +41,7 @@ export function StoryText({
   className?: string;
 }) {
   const { t } = useT();
-  const [shown, setShown] = useReveal();
+  const [shown, setShown] = useState(false);
   return (
     <div className="space-y-3">
       {shown && (

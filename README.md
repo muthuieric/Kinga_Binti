@@ -51,7 +51,7 @@ Open **http://localhost:3000** during local development, or `https://YOUR_DOMAIN
 
 ### Pages
 
-One bar stays at the top of every page, with **Help now**, **Hide** and **Menu**. On wide screens it also shows the main pages of your role. The menu has all other pages your role can open, the language (English, Kiswahili, Maa), your password and **Log out**. A strip below the bar appears only while you are offline or stories are waiting.
+One bar stays at the top of every page, with **Help now** and **Menu**. On wide screens it also shows the main pages of your role. The menu has all other pages your role can open, the language (English, Kiswahili, Maa), your password and **Log out**. A strip below the bar appears only while you are offline or stories are waiting.
 
 | Page | URL path | Who | What it does |
 |------|----------|-----|--------------|
@@ -81,20 +81,19 @@ Four screens, the same in the web and the phone app:
 
 ### Privacy on the screen
 
-- **Hide**, at the top of every page, shows a neutral screen with a clock. Entered text is kept, but stays covered until you tap **Show story**.
 - Lists and records cover story texts until you tap **Show story**.
 - The phone app is also covered when it leaves the screen and when it starts, and then asks for the phone's fingerprint, face, PIN or pattern. On a phone without a screen lock the app does not open, and says how to set one. Screenshots and screen recordings are blocked while someone is logged in.
 
 ### "Someone needs help now"
 
-The button is on every page, also without a login. Everything it shows, in both apps, comes from one file: `frontend/src/shared/safeguarding.json`. **It has placeholders only.** Before field use, enter what the partner organisation has confirmed, set `"confirmed": true`, and rebuild both apps:
+The button is on every page, also without a login. Everything it shows, in both apps, comes from one file: `frontend/src/shared/safeguarding.json`. It has Kenya's national lines: 1195 (gender-based violence), 116 (children) and 999 (police). Before field use, call each to check it, add what the partner organisation has confirmed, set `"confirmed": true`, and rebuild both apps:
 
 | Key | What it is |
 |---|---|
 | `contacts[].name`, `contacts[].note` | Who it is and when to call, in English (`en`) and Kiswahili (`sw`) |
 | `contacts[].phone` | The number to call. Empty: the app says that it is not configured |
-| `steps[]` | What to do first, in this order |
-| `confirmed` | While `false`, the app says that the page is not ready for field use |
+| `steps[]` | What to do first, in this order. Left out while empty |
+| `confirmed` | While `false`, the app says that the partner organisation's own contact is missing |
 
 ### Offline use
 

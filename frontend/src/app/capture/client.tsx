@@ -6,7 +6,6 @@ import { toAnalysis } from "@/lib/analysis";
 import { useAuth, useCan } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { drafts, newId, outbox, useDraftStatus } from "@/lib/outbox";
-import { useOnHide } from "@/lib/privacy";
 import {
   FIELD_LABEL,
   newAnswers,
@@ -111,7 +110,6 @@ export default function CaptureClient() {
       leaving();
     };
   }, []);
-  useOnHide(() => void drafts.flush());
 
   const answer = (name: keyof CaptureAnswers, value: string) => {
     setAnswers((current) => ({ ...current, [name]: value }));

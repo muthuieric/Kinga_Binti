@@ -69,21 +69,16 @@ it("shows the home page to anyone, with one login button and no data", async () 
   expect(fetch.mock.calls.every(([url]) => /auth\/(me|refresh)$/.test(url))).toBe(true);
   expect(router.replace).not.toHaveBeenCalled();
   const links = screen.getAllByRole("link").map((l) => l.getAttribute("href"));
-  expect(links).toEqual(["/", "/login", "https://www.google.com/"]);
+  expect(links).toEqual(["/", "/login"]);
   expect(screen.getByRole("main")).not.toHaveTextContent(/Choose your role|Who are you/);
-  // No telephone number that nobody confirmed.
-  expect(screen.getByRole("main").textContent!.replace("KB-NAR-1A2B3C4D", "")).not.toMatch(/\d{3}/);
+  // Only the national lines.
+  const text = screen.getByRole("main").textContent!.replace("KB-NAR-1A2B3C4D", "");
+  expect(text.match(/\d{3,}/g)).toEqual(["1195", "116", "999"]);
 });
 
-it("the home page can be left at once, and leads a logged-in user to work", () => {
-  const replace = vi.fn();
-  vi.stubGlobal("location", { ...window.location, replace });
+it("the home page leads a logged-in user to work", () => {
   renderWithQuery(<Home />, { role: "field_worker" });
   expect(screen.getByRole("link", { name: "Open the app" })).toHaveAttribute("href", "/capture");
-  fireEvent.click(screen.getByRole("link", { name: "Leave this page" }));
-  expect(replace).toHaveBeenCalledWith("https://www.google.com/");
-  expect(document.body.hidden).toBe(true);
-  document.body.hidden = false;
 });
 
 it("logs in, shows the page and forgets everything on logout", async () => {

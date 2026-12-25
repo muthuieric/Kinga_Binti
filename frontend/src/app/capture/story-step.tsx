@@ -3,7 +3,6 @@ import { useState } from "react";
 import { FormError, fieldClass } from "@/components/form-fields";
 import { RevealButton } from "@/components/StoryText";
 import { useT } from "@/lib/i18n";
-import { useReveal } from "@/lib/privacy";
 import {
   NARRATIVE_MAX_CHARS,
   NARRATIVE_MIN_CHARS,
@@ -39,8 +38,7 @@ export function StoryStep({
   children?: React.ReactNode;
 }) {
   const { t } = useT();
-  // Whoever is writing sees the text; after Hide it stays covered.
-  const [shown, setShown] = useReveal(true);
+  const [shown, setShown] = useState(true);
   const [error, setError] = useState("");
   const { state, transcript } = voice;
   const mayRecord = canRecordVoice(language);

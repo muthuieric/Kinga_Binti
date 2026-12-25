@@ -1,7 +1,6 @@
 import { MessageCircle, ShieldCheck, Undo2, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
-import { LeavePage } from "@/components/LeavePage";
 import { StartButton } from "@/components/StartButton";
 import { T, type Key } from "@/lib/i18n";
 
@@ -126,7 +125,7 @@ export default function Home() {
             </p>
           </div>
         </section>
-        {/* Add phone numbers only after the partner organisation has confirmed them. */}
+        {/* National lines only, the same as in safeguarding.json. */}
         <section
           aria-labelledby="contact"
           className="flex flex-col gap-4 rounded-2xl bg-muted p-6 sm:flex-row sm:p-8 md:col-span-2"
@@ -141,11 +140,7 @@ export default function Home() {
             </p>
           </div>
         </section>
-        <p className="type-meta md:col-span-2">
-          <T k="leaveHint" />
-        </p>
       </div>
-      <LeavePage />
     </div>
   );
 }

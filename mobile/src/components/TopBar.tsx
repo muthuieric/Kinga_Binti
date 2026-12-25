@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { helpIsReady, inLang, safeguarding, telLink } from '@shared/safeguarding';
 import { useAuth } from '../auth';
 import { useT } from '../i18n';
-import { hide, useLock } from '../lock';
+import { useLock } from '../lock';
 import { colors, radius, space, type } from '../theme';
 import { useOutbox } from '../outbox';
 import { Group, PrimaryButton, SecondaryButton, ui } from './ui';
@@ -31,10 +31,10 @@ function Help({ onClose }: { onClose: () => void }) {
               </View>
             ))}
           </Group>
-          <Group>
+          {safeguarding.steps.length ? <Group>
             <Text style={ui.h2} accessibilityRole="header">{t('helpSteps')}</Text>
             {safeguarding.steps.map((step, i) => <Text key={step.en} style={ui.text}>{i + 1}. {inLang(step, lang)}</Text>)}
-          </Group>
+          </Group> : null}
         </ScrollView>
         {/* Always in sight, however long the steps are. */}
         <View style={styles.close}><SecondaryButton label={t('close')} onPress={onClose} /></View>
@@ -56,7 +56,7 @@ function StatusStrip() {
   );
 }
 
-/** At the top of every screen: the same mark as in the web app, Help and Hide. */
+/** At the top of every screen: the same mark as in the web app, and Help. */
 export function TopBar() {
   const { t } = useT();
   const { user } = useAuth();
@@ -71,11 +71,6 @@ export function TopBar() {
         <Pressable style={({ pressed }) => [styles.button, styles.helpButton, pressed && ui.pressed]} onPress={() => setHelping(true)} accessibilityRole="button" accessibilityLabel={t('helpButton')}>
           <Text style={ui.buttonText}>{t('helpShort')}</Text>
         </Pressable>
-        {user ? (
-          <Pressable style={({ pressed }) => [styles.button, styles.hideButton, pressed && ui.pressed]} onPress={hide} accessibilityRole="button">
-            <Text style={[ui.buttonText, { color: colors.inkForeground }]}>{t('hide')}</Text>
-          </Pressable>
-        ) : null}
       </View>
       <StatusStrip />
       {/* A modal lies above everything, so it has to go when the app is covered. */}
@@ -96,10 +91,9 @@ const styles = StyleSheet.create({
   offline: { color: colors.inkForeground, backgroundColor: colors.ink },
   button: { minHeight: 48, justifyContent: 'center', borderRadius: radius.pill, paddingVertical: space.sm, paddingHorizontal: 18 },
   helpButton: { flexShrink: 1, backgroundColor: colors.primary },
-  hideButton: { backgroundColor: colors.ink },
   backdrop: { flex: 1, justifyContent: 'center', paddingHorizontal: space.lg, backgroundColor: 'rgba(0,0,0,0.6)' },
   sheet: { width: '100%', maxWidth: 560, maxHeight: '100%', alignSelf: 'center', borderRadius: radius.card, backgroundColor: colors.card, overflow: 'hidden' },
   help: { padding: space.xl, gap: space.xl },
   close: { paddingHorizontal: space.xl, paddingVertical: space.md, borderTopWidth: 1, borderTopColor: colors.border },
-  notReady: { ...type.label, borderWidth: 2, borderColor: colors.destructive, borderRadius: radius.field, padding: 14 },
+  notReady: { ...type.body, borderRadius: radius.field, padding: 14, backgroundColor: colors.muted },
 });

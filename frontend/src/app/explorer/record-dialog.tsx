@@ -2,12 +2,10 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { FormError } from "@/components/form-fields";
-import { HideButton } from "@/components/HideButton";
 import { RevealButton } from "@/components/StoryText";
 import { api } from "@/lib/api";
 import { useAuth, useCan } from "@/lib/auth";
 import { optionLabel, useT } from "@/lib/i18n";
-import { useOnHide, useReveal } from "@/lib/privacy";
 import { guessShown, recordedLabelShown } from "@/shared/auth";
 import { explain } from "@/shared/errors";
 import { kenyanDay, pseudonym, toPercent, stanceKey } from "@/shared/domain";
@@ -75,8 +73,7 @@ export function RecordDialog({
   const role = useAuth().user?.role;
   const maySeeGuess = guessShown(role, r.review_status);
   const maySeeLabel = recordedLabelShown(role, r.review_status);
-  const [shown, setShown] = useReveal();
-  useOnHide(onClose);
+  const [shown, setShown] = useState(false);
   // The button that opened the dialog gets the focus back.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const details: [string, string][] = [
@@ -121,11 +118,7 @@ export function RecordDialog({
           >
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
               <Dialog.Title className="type-section">{t("recordDetails")}</Dialog.Title>
-              <div className="flex gap-2">
-                {/* The page's own button cannot be reached while the dialog is open. */}
-                <HideButton />
-                <Dialog.Close className="btn btn-secondary">{t("close")}</Dialog.Close>
-              </div>
+              <Dialog.Close className="btn btn-secondary">{t("close")}</Dialog.Close>
             </div>
             <div className="space-y-6">
               <div className="grid gap-x-6 gap-y-4 min-[400px]:grid-cols-2">

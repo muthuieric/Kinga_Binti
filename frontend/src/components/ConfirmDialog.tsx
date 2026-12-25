@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useRef } from "react";
 import { useT } from "@/lib/i18n";
-import { useOnHide } from "@/lib/privacy";
 
 /** Asks before something that is hard to undo. Open for as long as it is rendered. */
 export function ConfirmDialog({
@@ -22,7 +21,6 @@ export function ConfirmDialog({
   const { t } = useT();
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
-  useOnHide(onCancel);
   useEffect(() => {
     const element = dialog.current!;
     element.showModal();

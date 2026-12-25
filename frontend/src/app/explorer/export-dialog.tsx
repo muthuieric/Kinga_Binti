@@ -4,13 +4,11 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FormError } from "@/components/form-fields";
-import { HideButton } from "@/components/HideButton";
 import { Notice } from "@/components/Notice";
 import { QueryNotice } from "@/components/QueryNotice";
 import { api } from "@/lib/api";
 import { downloadFile } from "@/lib/download";
 import { useT } from "@/lib/i18n";
-import { useOnHide } from "@/lib/privacy";
 import { explain } from "@/shared/errors";
 import { primaryButton } from "../capture/step-frame";
 import { describeFilters, type StoryFilters } from "./filters";
@@ -34,7 +32,6 @@ export function ExportDialog({ filters, onClose }: { filters: StoryFilters; onCl
     queryFn: () => api.countExport(filters),
     gcTime: 0,
   });
-  useOnHide(onClose);
   const scope = describeFilters(t, filters);
   const count = query.data?.count;
 
@@ -70,10 +67,7 @@ export function ExportDialog({ filters, onClose }: { filters: StoryFilters; onCl
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Dialog.Title className="type-section">{t("exportTitle")}</Dialog.Title>
-              <div className="flex gap-2">
-                <HideButton />
-                <Dialog.Close className="btn btn-secondary">{t("close")}</Dialog.Close>
-              </div>
+              <Dialog.Close className="btn btn-secondary">{t("close")}</Dialog.Close>
             </div>
             <div className="panel">
               {scope.length ? (
