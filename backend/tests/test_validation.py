@@ -9,7 +9,7 @@ from typing import get_args
 import pytest
 from fastapi.testclient import TestClient
 
-from app import body_limit, schemas
+from app import body_limit, schemas, signals
 from app.main import app
 from app.routers import narratives, transcribe, translate
 from test_storage import SUBMISSION
@@ -64,6 +64,10 @@ def test_forms_and_api_accept_the_same_values():
     assert ts_list("AGE_BANDS") == list(schemas.AGE_BANDS)
     assert ts_list("GENDERS") == list(get_args(schemas.Gender))
     assert ts_list("SUB_COUNTY_NAMES") == list(get_args(schemas.SubCounty))
+    assert ts_list("STANCES") == list(get_args(schemas.Stance))
+    assert ts_list("REVIEW_STATES") == list(schemas.REVIEW_STATES)
+    assert ts_number("REVIEW_NOTES_MAX_CHARS") == schemas.REVIEW_NOTES_MAX_CHARS
+    assert ts_number("MIN_REVIEWED") == signals.MIN_REVIEWED
     assert set(narratives.SUB_COUNTY_COORDS) == set(get_args(schemas.SubCounty))
     labels = re.search(r"BACKEND_LABEL.*?\{(.*?)\}", source, re.S)[1]
     not_sure = re.search(r'LABEL_NOT_SURE = "(.*?)"', source)[1]

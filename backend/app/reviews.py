@@ -26,7 +26,7 @@ def get_queue(
         rows = conn.execute(
             """
             SELECT n.id::text AS narrative_id, c.body AS narrative, c.language, n.sub_county,
-                   n.is_synthetic, n.collected_at, COALESCE(v.version, 0) AS version
+                   n.is_synthetic, n.collected_at, v.notes, COALESCE(v.version, 0) AS version
             """ + matching + " ORDER BY n.collected_at, n.id LIMIT %(limit)s OFFSET %(offset)s",
             {**params, "limit": limit, "offset": offset},
         ).fetchall()

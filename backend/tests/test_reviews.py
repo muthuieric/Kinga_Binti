@@ -56,7 +56,7 @@ def test_the_queue_is_oldest_first_and_gives_nothing_away():
     assert ids(queue(limit=2, offset=2)) == stories[2:]
     assert set(result["items"][0]) == {
         "narrative_id", "narrative", "language", "sub_county", "date_collected", "is_synthetic",
-        "version",
+        "notes", "version",
     }
     assert review(stories[0]).status_code == 200
     assert ids(queue()) == stories[1:]
@@ -138,10 +138,10 @@ def test_two_reviewers_cannot_overwrite_each_other(make_user, owner):
 
 def test_flagged_stories_can_get_a_second_look():
     story = submit()
-    review(story, label="Not sure", stance="needs_review")
+    review(story, label="Not sure", stance="needs_review", notes="Two dialects")
     assert queue()["total"] == 0
     [item] = queue(state="flagged")["items"]
-    assert (item["narrative_id"], item["version"]) == (story, 1)
+    assert (item["narrative_id"], item["version"], item["notes"]) == (story, 1, "Two dialects")
     review(story, version=1)
     assert queue(state="flagged")["total"] == 0
 

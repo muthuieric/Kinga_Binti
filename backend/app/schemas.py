@@ -164,6 +164,7 @@ class QueueItem(BaseModel):
     sub_county: str
     date_collected: str
     is_synthetic: bool
+    notes: Optional[str]  # left by whoever set it aside
     version: int  # to send back with the review; 0 if there is none yet
 
 class ReviewQueue(BaseModel):
