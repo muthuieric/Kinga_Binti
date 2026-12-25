@@ -54,7 +54,7 @@ const screenOptions = ({ top, bottom }: EdgeInsets, t: Translate) =>
     header: () => <View style={{ paddingTop: top, backgroundColor: colors.card }}><TopBar /></View>,
     tabBarActiveTintColor: colors.primary,
     tabBarInactiveTintColor: colors.mutedForeground,
-    tabBarStyle: [styles.tabBar, { height: 68 + bottom, paddingBottom: 8 + bottom }],
+    tabBarStyle: [styles.tabBar, { height: 72 + bottom, paddingBottom: 8 + bottom }],
     tabBarLabelStyle: styles.tabLabel,
     // Larger letters would not fit under the icons. All other texts follow the phone's setting.
     tabBarAllowFontScaling: false,
@@ -81,8 +81,8 @@ export default function AppNavigator() {
 
 const styles = StyleSheet.create({
   tabBar: { backgroundColor: colors.card, borderTopColor: colors.border, paddingTop: 6 },
-  tabLabel: { fontSize: 12, fontWeight: '600' },
-  icon: { minWidth: 32, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  tabLabel: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
+  icon: { width: 52, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   iconFocused: { backgroundColor: colors.primary },
   glyph: { color: colors.mutedForeground, fontSize: 16, fontWeight: '700' },
   glyphFocused: { color: colors.primaryForeground },

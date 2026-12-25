@@ -3,7 +3,7 @@ import {
   ActivityIndicator, Pressable, RefreshControl, StyleProp, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle,
 } from 'react-native';
 import { useT } from '../i18n';
-import { colors, shadowSoft } from '../theme';
+import { colors, radius, shadowSoft, space, type } from '../theme';
 
 export function Card({ style, children }: { style?: StyleProp<ViewStyle>; children: React.ReactNode }) {
   return <View style={[ui.card, style]}>{children}</View>;
@@ -11,6 +11,39 @@ export function Card({ style, children }: { style?: StyleProp<ViewStyle>; childr
 
 export function ErrorText({ children }: { children: string }) {
   return children ? <Text style={ui.error} accessibilityRole="alert">{children}</Text> : null;
+}
+
+/** A question and its answer, closer to each other than to the next question. */
+export function Group({ children }: { children: React.ReactNode }) {
+  return <View style={ui.group}>{children}</View>;
+}
+
+/** Where a list would be. */
+export function EmptyState({ glyph, children }: { glyph: string; children: string }) {
+  return (
+    <Card style={ui.empty}>
+      <View style={ui.emptyMark} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <Text allowFontScaling={false} style={ui.emptyGlyph}>{glyph}</Text>
+      </View>
+      <Text style={[ui.text, { textAlign: 'center' }]}>{children}</Text>
+    </Card>
+  );
+}
+
+/** The shape of the cards that are being loaded. */
+function Skeletons() {
+  const { t } = useT();
+  return (
+    <View style={{ gap: space.lg }} accessible accessibilityLabel={t('loading')}>
+      {[0, 1, 2].map((i) => (
+        <Card key={i}>
+          <View style={[ui.bone, { width: '45%' }]} />
+          <View style={[ui.bone, { width: '80%' }]} />
+          <View style={[ui.bone, { width: '60%' }]} />
+        </Card>
+      ))}
+    </View>
+  );
 }
 
 export function Field({ style, ...props }: TextInputProps) {
@@ -21,7 +54,7 @@ export function PrimaryButton({ label, busy, disabled = busy, onPress }: {
   label: string; busy: boolean; disabled?: boolean; onPress: () => void;
 }) {
   return (
-    <Pressable style={[ui.button, disabled && ui.dimmed]} onPress={onPress} disabled={disabled} accessibilityRole="button">
+    <Pressable style={({ pressed }) => [ui.button, disabled && ui.dimmed, pressed && ui.pressed]} onPress={onPress} disabled={disabled} accessibilityRole="button">
       {busy ? <ActivityIndicator color={colors.primaryForeground} /> : <Text style={ui.buttonText}>{label}</Text>}
     </Pressable>
   );
@@ -32,12 +65,24 @@ export function SecondaryButton({ label, disabled = false, onPress, destructive 
 }) {
   return (
     <Pressable
-      style={[ui.button, ui.secondary, destructive && { borderColor: colors.destructive }, disabled && ui.dimmed]}
+      style={({ pressed }) => [
+        ui.button, ui.secondary, destructive && { borderColor: colors.destructive }, disabled && ui.dimmed, pressed && ui.pressed,
+      ]}
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
     >
       <Text style={[ui.buttonText, { color: destructive ? colors.destructive : colors.foreground }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Opens something else: one line of a list, as wide as its card. */
+export function LinkRow({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable style={({ pressed }) => [ui.linkRow, pressed && ui.pressed]} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
+      <Text style={[ui.label, { flex: 1 }]}>{label}</Text>
+      <Text style={ui.chevron} importantForAccessibility="no" accessibilityElementsHidden>›</Text>
     </Pressable>
   );
 }
@@ -76,7 +121,7 @@ export const ChipGroup = memo(ChipGroupInner) as typeof ChipGroupInner;
 export function Collapsible({ title, children }: { title: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <View style={{ gap: 8 }}>
+    <View style={ui.group}>
       <Pressable style={ui.summary} onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }}>
         <Text style={ui.label}>{open ? '▾' : '▸'} {title}</Text>
       </Pressable>
@@ -85,19 +130,29 @@ export function Collapsible({ title, children }: { title: string; children: Reac
   );
 }
 
-/** Heading of a screen that loads data: title, Refresh button, spinner and error. */
-export function LoaderHeader({ title, loading, error, onReload }: {
-  title: string; loading: boolean; error: string; onReload: () => void;
+/** Heading of a screen that loads data: title, Refresh button and error. `empty` while there is nothing to show yet. */
+export function LoaderHeader({ title, loading, empty, error, onReload }: {
+  title: string; loading: boolean; empty: boolean; error: string; onReload: () => void;
 }) {
   const { t } = useT();
   return (
     <>
       <View style={ui.headerRow}>
         <Text style={[ui.h1, { flexShrink: 1 }]} accessibilityRole="header">{title}</Text>
-        <Pressable onPress={onReload} style={ui.refresh} accessibilityRole="button"><Text style={ui.refreshText}>{t('refresh')}</Text></Pressable>
+        <Pressable
+          onPress={onReload}
+          style={({ pressed }) => [ui.refresh, pressed && ui.pressed]}
+          accessibilityRole="button"
+          accessibilityLabel={t('refresh')}
+          accessibilityState={{ busy: loading }}
+        >
+          {/* The spinner takes the place of the word, so that nothing below moves. */}
+          <Text style={[ui.refreshText, loading && { opacity: 0 }]}>{t('refresh')}</Text>
+          {loading ? <ActivityIndicator style={StyleSheet.absoluteFill} color={colors.primary} /> : null}
+        </Pressable>
       </View>
-      {loading && <ActivityIndicator color={colors.primary} />}
       <ErrorText>{error}</ErrorText>
+      {loading && empty ? <Skeletons /> : null}
     </>
   );
 }
@@ -109,29 +164,45 @@ export const refreshControl = (refreshing: boolean, onRefresh: () => void) => (
 
 export const ui = StyleSheet.create({
   screen: { backgroundColor: colors.background },
-  container: { padding: 16, gap: 12, paddingBottom: 40 },
-  h1: { fontSize: 28, fontWeight: '700', color: colors.foreground },
-  h2: { fontSize: 20, fontWeight: '700', color: colors.foreground },
-  hint: { color: colors.mutedForeground, fontSize: 15, lineHeight: 21 },
-  text: { color: colors.foreground, fontSize: 16, lineHeight: 24 },
-  label: { color: colors.foreground, fontSize: 16, fontWeight: '700' },
-  notice: { color: colors.foreground, fontSize: 16, lineHeight: 24, borderWidth: 2, borderColor: colors.warning, borderRadius: 14, padding: 12 },
+  // Not wider than a line that is easy to read, for tablets.
+  container: { width: '100%', maxWidth: 640, alignSelf: 'center', padding: space.lg, paddingTop: space.xl, gap: space.lg, paddingBottom: 40 },
+  h1: type.page,
+  h2: type.section,
+  hint: type.meta,
+  text: type.body,
+  label: type.label,
+  head: { gap: space.xs },
+  group: { gap: space.sm },
+  notice: { ...type.body, borderWidth: 1.5, borderColor: colors.warning, borderRadius: radius.field, paddingVertical: space.md, paddingHorizontal: 14 },
+  panel: { gap: space.xs, borderRadius: radius.field, padding: space.lg, backgroundColor: colors.muted },
   summary: { minHeight: 48, justifyContent: 'center' },
-  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 20, padding: 16, gap: 10, ...shadowSoft },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  refresh: { borderWidth: 1, borderColor: colors.border, borderRadius: 999, minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, backgroundColor: colors.card },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, padding: space.xl, gap: space.lg, ...shadowSoft },
+  /** A card whose rows bring their own padding. */
+  list: { paddingVertical: space.xs, gap: 0 },
+  divided: { borderTopWidth: 1, borderTopColor: colors.border },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.md },
+  chevron: { fontSize: 22, lineHeight: 26, color: colors.mutedForeground },
+  headerRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: space.md },
+  refresh: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, minHeight: 48, justifyContent: 'center', paddingHorizontal: 18, backgroundColor: colors.card },
   refreshText: { color: colors.foreground, fontSize: 15, fontWeight: '600' },
-  input: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.mutedForeground, borderRadius: 14, minHeight: 48, padding: 12, fontSize: 16, color: colors.foreground },
-  multiline: { textAlignVertical: 'top' },
-  row: { flexDirection: 'row', gap: 8 },
-  rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: 999, minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, backgroundColor: colors.card },
+  input: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.mutedForeground, borderRadius: radius.field, minHeight: 52, paddingVertical: space.md, paddingHorizontal: 14, fontSize: 16, color: colors.foreground },
+  multiline: { textAlignVertical: 'top', lineHeight: 25 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  /** Two of these share a row, or stand below each other when large letters need the width. */
+  half: { flexGrow: 1, flexBasis: 120 },
+  rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, minHeight: 48, justifyContent: 'center', paddingVertical: space.sm, paddingHorizontal: 18, backgroundColor: colors.card },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { color: colors.foreground, fontSize: 15 },
+  chipText: { color: colors.foreground, fontSize: 15, lineHeight: 21, fontWeight: '500' },
   chipTextActive: { color: colors.primaryForeground, fontWeight: '700' },
-  button: { backgroundColor: colors.primary, borderRadius: 999, minHeight: 50, paddingVertical: 12, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  button: { backgroundColor: colors.primary, borderRadius: radius.pill, minHeight: 52, paddingVertical: space.md, paddingHorizontal: space.xl, alignItems: 'center', justifyContent: 'center' },
   secondary: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.mutedForeground },
-  buttonText: { color: colors.primaryForeground, fontWeight: '700', fontSize: 16, textAlign: 'center' },
+  buttonText: { color: colors.primaryForeground, fontWeight: '700', fontSize: 16, lineHeight: 22, textAlign: 'center' },
   dimmed: { opacity: 0.6 },
-  error: { color: colors.destructive, backgroundColor: colors.destructiveSoft, fontSize: 15, lineHeight: 21, padding: 12, borderRadius: 10 },
+  pressed: { opacity: 0.75 },
+  error: { ...type.meta, color: colors.destructive, backgroundColor: colors.destructiveSoft, fontWeight: '500', paddingVertical: space.md, paddingHorizontal: 14, borderRadius: radius.field, overflow: 'hidden' },
+  empty: { alignItems: 'center', paddingVertical: 36 },
+  emptyMark: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.muted },
+  emptyGlyph: { fontSize: 24, color: colors.mutedForeground },
+  bone: { height: 16, borderRadius: 8, backgroundColor: colors.muted },
 });

@@ -22,8 +22,8 @@ import { useT } from '../i18n';
 import { useOnHide, useReveal } from '../lock';
 import { drafts, outbox, useDraftStatus } from '../outbox';
 import { useStopOnHide, useVoice } from '../useVoice';
-import { Card, ChipGroup, Collapsible, ErrorText, Field, PrimaryButton, SecondaryButton, ui } from '../components/ui';
-import { colors } from '../theme';
+import { Card, ChipGroup, Collapsible, ErrorText, Field, Group, PrimaryButton, SecondaryButton, ui } from '../components/ui';
+import { colors, radius, space, type } from '../theme';
 
 /** Closed at first: whoever told the story may still be looking at the screen. */
 function ResultCard({ analysis: a }: { analysis: BackendAnalysis }) {
@@ -53,19 +53,37 @@ function ResultCard({ analysis: a }: { analysis: BackendAnalysis }) {
   );
 }
 
+/** How far the recording is, as in the web app. The text "Step 1 of 4" says the same to a screen reader. */
+function Stepper({ at }: { at: number }) {
+  return (
+    <View style={styles.stepper} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      {CAPTURE_STEPS.map((name, i) => (
+        <React.Fragment key={name}>
+          {i ? <View style={[styles.line, i <= at && styles.lineDone]} /> : null}
+          <View style={[styles.dot, i <= at && styles.dotDone]}>
+            <Text allowFontScaling={false} style={[styles.digit, i <= at && styles.digitDone]}>{i < at ? '✓' : i + 1}</Text>
+          </View>
+        </React.Fragment>
+      ))}
+    </View>
+  );
+}
+
 /** One screen of the recording: how far it is, its name, and its content. */
 function StepCard({ step, title, children }: { step: CaptureStep; title?: string; children: React.ReactNode }) {
   const { t } = useT();
   const at = CAPTURE_STEPS.indexOf(step);
   return (
-    <Card>
-      <Text style={ui.hint}>{t('stepOf', { n: at + 1, total: CAPTURE_STEPS.length })}</Text>
-      <View style={styles.progress} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        {CAPTURE_STEPS.map((name, i) => <View key={name} style={[styles.bar, i <= at && styles.barDone]} />)}
-      </View>
-      <Text style={styles.step} accessibilityRole="header" accessibilityLiveRegion="polite">{title ?? t(STEP_NAME[step])}</Text>
-      {children}
-    </Card>
+    <>
+      <Stepper at={at} />
+      <Card>
+        <View style={ui.head}>
+          <Text style={ui.hint}>{t('stepOf', { n: at + 1, total: CAPTURE_STEPS.length })}</Text>
+          <Text style={ui.h2} accessibilityRole="header" accessibilityLiveRegion="polite">{title ?? t(STEP_NAME[step])}</Text>
+        </View>
+        {children}
+      </Card>
+    </>
   );
 }
 
@@ -88,13 +106,13 @@ function DraftPrompt({ userId, savedAt, onResume, onDelete }: {
     }
   };
   return (
-    <Card style={{ borderWidth: 2, borderColor: colors.warning }}>
-      <Text style={styles.step} accessibilityRole="header">{t('draftTitle')}</Text>
-      <Text style={styles.text}>{t('draftFrom', { time: new Date(savedAt).toLocaleString() })}</Text>
+    <Card style={{ borderWidth: 1.5, borderColor: colors.warning }}>
+      <Text style={ui.h2} accessibilityRole="header">{t('draftTitle')}</Text>
+      <Text style={ui.text}>{t('draftFrom', { time: new Date(savedAt).toLocaleString() })}</Text>
       <ErrorText>{error}</ErrorText>
       {deleting ? (
         <>
-          <Text style={styles.text}>{t('draftDeleteSure')}</Text>
+          <Text style={ui.text}>{t('draftDeleteSure')}</Text>
           <SecondaryButton destructive label={t('withdrawYes')} disabled={busy} onPress={() => void attempt(onDelete)} />
           <SecondaryButton label={t('cancel')} onPress={() => setDeleting(false)} />
         </>
@@ -116,7 +134,7 @@ function ConsentStep({ hasStory, onYes, onNo }: { /** Whether a no deletes somet
   if (state === 'refused') {
     return (
       <StepCard step="consent" title={t('consentRefused')}>
-        <Text style={styles.text}>{t('consentRefusedText')}</Text>
+        <Text style={ui.text}>{t('consentRefusedText')}</Text>
         <PrimaryButton label={t('askAgain')} busy={false} onPress={() => setState('asking')} />
       </StepCard>
     );
@@ -129,7 +147,7 @@ function ConsentStep({ hasStory, onYes, onNo }: { /** Whether a no deletes somet
           <Pressable
             key={value}
             onPress={() => setScript(value)}
-            style={[ui.chip, styles.langChip, script === value && ui.chipActive]}
+            style={[ui.chip, ui.half, styles.langChip, script === value && ui.chipActive]}
             accessibilityRole="radio"
             accessibilityState={{ checked: script === value }}
           >
@@ -137,21 +155,21 @@ function ConsentStep({ hasStory, onYes, onNo }: { /** Whether a no deletes somet
           </Pressable>
         ))}
       </View>
-      <Text style={styles.label}>{t('readAloud')}</Text>
-      {script === 'sw' ? <View style={styles.notice}><Text style={styles.text}>{t('scriptUnchecked')}</Text></View> : null}
+      <Text style={ui.label}>{t('readAloud')}</Text>
+      {script === 'sw' ? <View style={styles.notice}><Text style={ui.text}>{t('scriptUnchecked')}</Text></View> : null}
       <View style={styles.script}>
-        <Text style={styles.scriptText}>{translate(script, 'scriptIntro')}</Text>
+        <Text style={type.script}>{translate(script, 'scriptIntro')}</Text>
         {CONSENT_SCRIPT.map(([title, text]) => (
-          <View key={title}>
-            <Text style={styles.label} accessibilityRole="header">{translate(script, title)}</Text>
-            <Text style={styles.scriptText}>{translate(script, text)}</Text>
+          <View key={title} style={styles.part}>
+            <Text style={ui.label} accessibilityRole="header">{translate(script, title)}</Text>
+            <Text style={type.script}>{translate(script, text)}</Text>
           </View>
         ))}
-        <Text style={[styles.scriptText, styles.bold]}>{translate(script, 'scriptAsk')}</Text>
+        <View style={styles.part}><Text style={[type.script, styles.bold]}>{translate(script, 'scriptAsk')}</Text></View>
       </View>
       {state === 'stopping' ? (
         <>
-          <Text style={[styles.text, styles.bold]} accessibilityLiveRegion="polite">{t('consentStop')}</Text>
+          <Text style={[ui.text, styles.bold]} accessibilityLiveRegion="polite">{t('consentStop')}</Text>
           <SecondaryButton destructive label={t('withdrawYes')} onPress={refuse} />
           <SecondaryButton label={t('cancel')} onPress={() => setState('asking')} />
         </>
@@ -179,13 +197,15 @@ function SavedStep({ saved, onRecordAnother }: { saved: Saved; onRecordAnother: 
   const { t } = useT();
   return (
     <StepCard step="saved" title={t(saved.queued ? 'savedTitle' : 'saved')}>
-      <Text style={styles.text}>{t(saved.queued ? 'savedHint' : 'savedOnServer')}</Text>
-      <View style={styles.code}>
+      <Text style={ui.text}>{t(saved.queued ? 'savedHint' : 'savedOnServer')}</Text>
+      <View style={ui.panel}>
         <Text style={ui.hint}>{t('withdrawalCode')}</Text>
         <Text style={styles.reference} selectable>{saved.code}</Text>
       </View>
-      <Text style={styles.label}>{t('codeOptional')}</Text>
-      <Text style={styles.text}>{t('codeWarning')}</Text>
+      <Group>
+        <Text style={ui.label}>{t('codeOptional')}</Text>
+        <Text style={ui.text}>{t('codeWarning')}</Text>
+      </Group>
       <PrimaryButton label={t('recordAnother')} busy={false} onPress={onRecordAnother} />
     </StepCard>
   );
@@ -310,7 +330,7 @@ export default function CaptureScreen() {
   };
 
   const label = (name: keyof CaptureAnswers) => (
-    <Text style={[styles.label, missing.includes(name) && styles.labelMissing]}>
+    <Text style={[ui.label, missing.includes(name) && styles.labelMissing]}>
       {t(FIELD_LABEL[name])}{missing.includes(name) ? ` — ${t('choose')}` : ''}
     </Text>
   );
@@ -343,41 +363,47 @@ export default function CaptureScreen() {
     if (step === 'story' && consent) {
       return (
         <StepCard step="story">
-          {label('language')}
-          <View style={ui.rowWrap} pointerEvents={voice.active ? 'none' : 'auto'}>
-            <ChipGroup options={NARRATIVE_LANGUAGES} value={answers.language} onChange={choose.language} format={format} />
-          </View>
-          <Text style={styles.label}>{t('narrative')}</Text>
-          {shown || !text ? (
-            <Field
-              accessibilityLabel={t('narrative')}
-              style={[ui.multiline, { minHeight: 160 }]}
-              multiline
-              maxLength={NARRATIVE_MAX_CHARS}
-              placeholder={t('narrativePlaceholder')}
-              value={text}
-              onChangeText={(next) => { setError(''); setShown(true); setText(next); }}
-              autoComplete="off"
-              importantForAutofill="no"
-              spellCheck={false}
+          <Group>
+            {label('language')}
+            <View style={ui.rowWrap} pointerEvents={voice.active ? 'none' : 'auto'}>
+              <ChipGroup options={NARRATIVE_LANGUAGES} value={answers.language} onChange={choose.language} format={format} />
+            </View>
+          </Group>
+          <Group>
+            <Text style={ui.label}>{t('narrative')}</Text>
+            {shown || !text ? (
+              <Field
+                accessibilityLabel={t('narrative')}
+                style={[ui.multiline, { minHeight: 160 }]}
+                multiline
+                maxLength={NARRATIVE_MAX_CHARS}
+                placeholder={t('narrativePlaceholder')}
+                value={text}
+                onChangeText={(next) => { setError(''); setShown(true); setText(next); }}
+                autoComplete="off"
+                importantForAutofill="no"
+                spellCheck={false}
+              />
+            ) : <View style={styles.covered}><Text style={ui.text}>{t('storyHidden')}</Text></View>}
+            {text ? <RevealButton shown={shown} onChange={setShown} /> : null}
+          </Group>
+          <Group>
+            <SecondaryButton
+              destructive={voice.state === 'recording'}
+              label={t(voice.state === 'recording' ? 'stopRecording' : 'oralCapture')}
+              disabled={voice.state === 'starting' || voice.transcript === 'busy'}
+              onPress={toggleRecording}
             />
-          ) : <View style={styles.covered}><Text style={styles.text}>{t('storyHidden')}</Text></View>}
-          {text ? <RevealButton shown={shown} onChange={setShown} /> : null}
-          <SecondaryButton
-            destructive={voice.state === 'recording'}
-            label={t(voice.state === 'recording' ? 'stopRecording' : 'oralCapture')}
-            disabled={voice.state === 'starting' || voice.transcript === 'busy'}
-            onPress={toggleRecording}
-          />
-          <Text style={ui.hint} accessibilityLiveRegion="polite">
-            {voice.transcript === 'busy' ? t('transcribing') : voice.transcript === 'done' ? t('transcribed') : voice.transcript === 'empty' ? t('noSpeech') : t('recordingPrivacy')}
-          </Text>
+            <Text style={ui.hint} accessibilityLiveRegion="polite">
+              {voice.transcript === 'busy' ? t('transcribing') : voice.transcript === 'done' ? t('transcribed') : voice.transcript === 'empty' ? t('noSpeech') : t('recordingPrivacy')}
+            </Text>
+          </Group>
           <ErrorText>{voice.error}</ErrorText>
           {voice.retry ? <SecondaryButton label={t('transcribeAgain')} disabled={voice.active} onPress={voice.retry} /> : null}
           <ErrorText>{error}</ErrorText>
           <View style={ui.row}>
-            <View style={styles.half}><SecondaryButton label={t('back')} disabled={voice.active} onPress={() => setStep('consent')} /></View>
-            <View style={styles.half}><PrimaryButton label={t('next')} busy={false} disabled={voice.active} onPress={toDetails} /></View>
+            <View style={ui.half}><SecondaryButton label={t('back')} disabled={voice.active} onPress={() => setStep('consent')} /></View>
+            <View style={ui.half}><PrimaryButton label={t('next')} busy={false} disabled={voice.active} onPress={toDetails} /></View>
           </View>
           <DraftNote />
         </StepCard>
@@ -386,26 +412,36 @@ export default function CaptureScreen() {
     if (step === 'details' && consent) {
       return (
         <StepCard step="details">
-          {label('age_band')}
-          <View style={ui.rowWrap}><ChipGroup options={AGE_BANDS} value={answers.age_band as (typeof AGE_BANDS)[number] | ''} onChange={choose.age_band} format={format} /></View>
+          <Group>
+            {label('age_band')}
+            <View style={ui.rowWrap}><ChipGroup options={AGE_BANDS} value={answers.age_band as (typeof AGE_BANDS)[number] | ''} onChange={choose.age_band} format={format} /></View>
+          </Group>
           {answers.age_band === UNDER_18 ? (
             <View style={[styles.notice, styles.alert]} accessibilityLiveRegion="assertive">
-              <Text style={[styles.text, styles.bold]}>{t('under18Title')}</Text>
-              <Text style={styles.text}>{t('under18Text')}</Text>
+              <Text style={[ui.text, styles.bold]}>{t('under18Title')}</Text>
+              <Text style={ui.text}>{t('under18Text')}</Text>
             </View>
           ) : null}
-          {label('gender')}
-          <View style={ui.rowWrap}><ChipGroup options={GENDERS} value={answers.gender as (typeof GENDERS)[number] | ''} onChange={choose.gender} format={format} /></View>
-          {label('sub_county')}
-          <View style={ui.rowWrap}><ChipGroup options={SUB_COUNTY_NAMES} value={answers.sub_county as (typeof SUB_COUNTY_NAMES)[number] | ''} onChange={choose.sub_county} /></View>
-          {label('source_org')}
-          <Field accessibilityLabel={t('sourceOrg')} editable={!busy} maxLength={SOURCE_ORG_MAX_CHARS} value={answers.source_org} onChangeText={choose.source_org} />
-          {label('label')}
-          <View style={ui.rowWrap}><ChipGroup options={LABELS} value={answers.label} onChange={choose.label} format={format} /></View>
+          <Group>
+            {label('gender')}
+            <View style={ui.rowWrap}><ChipGroup options={GENDERS} value={answers.gender as (typeof GENDERS)[number] | ''} onChange={choose.gender} format={format} /></View>
+          </Group>
+          <Group>
+            {label('sub_county')}
+            <View style={ui.rowWrap}><ChipGroup options={SUB_COUNTY_NAMES} value={answers.sub_county as (typeof SUB_COUNTY_NAMES)[number] | ''} onChange={choose.sub_county} /></View>
+          </Group>
+          <Group>
+            {label('source_org')}
+            <Field accessibilityLabel={t('sourceOrg')} editable={!busy} maxLength={SOURCE_ORG_MAX_CHARS} value={answers.source_org} onChangeText={choose.source_org} />
+          </Group>
+          <Group>
+            {label('label')}
+            <View style={ui.rowWrap}><ChipGroup options={LABELS} value={answers.label} onChange={choose.label} format={format} /></View>
+          </Group>
           <ErrorText>{error}</ErrorText>
           <View style={ui.row}>
-            <View style={styles.half}><SecondaryButton label={t('back')} disabled={busy} onPress={() => setStep('story')} /></View>
-            <View style={styles.half}><PrimaryButton label={t('saveNarrative')} busy={busy} onPress={submit} /></View>
+            <View style={ui.half}><SecondaryButton label={t('back')} disabled={busy} onPress={() => setStep('story')} /></View>
+            <View style={ui.half}><PrimaryButton label={t('saveNarrative')} busy={busy} onPress={submit} /></View>
           </View>
           <DraftNote />
         </StepCard>
@@ -422,7 +458,7 @@ export default function CaptureScreen() {
 
   return (
     <ScrollView ref={scroll} style={ui.screen} contentContainerStyle={ui.container} keyboardShouldPersistTaps="handled">
-      <Text style={ui.h2} accessibilityRole="header">{t('captureTitle')}</Text>
+      <Text style={ui.h1} accessibilityRole="header">{t('captureTitle')}</Text>
       {draftFrom === undefined ? null : screen()}
       <OutboxCard />
     </ScrollView>
@@ -430,22 +466,21 @@ export default function CaptureScreen() {
 }
 
 const styles = StyleSheet.create({
-  progress: { flexDirection: 'row', gap: 6 },
-  bar: { flex: 1, height: 8, borderRadius: 999, backgroundColor: colors.border },
-  barDone: { backgroundColor: colors.primary },
-  half: { flex: 1 },
-  langChip: { flex: 1, alignItems: 'center' },
-  script: { gap: 12, borderRadius: 14, padding: 14, backgroundColor: colors.muted },
-  scriptText: { fontSize: 18, lineHeight: 27, color: colors.foreground },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.sm },
+  dot: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  dotDone: { borderColor: colors.primary, backgroundColor: colors.primary },
+  digit: { fontSize: 15, fontWeight: '700', color: colors.mutedForeground },
+  digitDone: { color: colors.primaryForeground },
+  line: { flex: 1, height: 2, borderRadius: 1, backgroundColor: colors.border },
+  lineDone: { backgroundColor: colors.primary },
+  langChip: { alignItems: 'center' },
+  script: { gap: space.lg, borderRadius: radius.field, padding: space.lg, backgroundColor: colors.muted },
+  part: { gap: space.xs, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: space.lg },
   bold: { fontWeight: '700' },
-  notice: { borderWidth: 2, borderColor: colors.warning, borderRadius: 14, padding: 12, gap: 4 },
-  alert: { borderColor: colors.destructive },
-  code: { gap: 4, borderRadius: 14, padding: 14, backgroundColor: colors.muted },
-  covered: { minHeight: 160, borderRadius: 14, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.muted },
-  step: { fontSize: 24, fontWeight: '700', color: colors.foreground },
-  text: { fontSize: 16, lineHeight: 24, color: colors.foreground },
-  reference: { fontSize: 22, fontWeight: '700', color: colors.foreground },
+  notice: { borderWidth: 1.5, borderColor: colors.warning, borderRadius: radius.field, paddingVertical: space.md, paddingHorizontal: 14, gap: space.xs },
+  alert: { borderWidth: 2, borderColor: colors.destructive },
+  covered: { minHeight: 160, borderRadius: radius.field, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', padding: space.lg, backgroundColor: colors.muted },
+  reference: { ...type.section, fontFamily: undefined, fontVariant: ['tabular-nums'], letterSpacing: 0.5 },
   labelMissing: { color: colors.destructive },
-  label: { fontSize: 16, fontWeight: '700', color: colors.foreground, marginTop: 2 },
-  marker: { fontSize: 15, color: colors.foreground, backgroundColor: colors.highlight, borderRadius: 10, overflow: 'hidden', paddingVertical: 6, paddingHorizontal: 12 },
+  marker: { ...type.meta, color: colors.foreground, backgroundColor: colors.highlight, borderRadius: 10, overflow: 'hidden', paddingVertical: 6, paddingHorizontal: space.md },
 });

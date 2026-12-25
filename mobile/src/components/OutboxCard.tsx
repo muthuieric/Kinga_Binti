@@ -3,7 +3,7 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { localize } from '@shared/errors';
 import { useT } from '../i18n';
 import { outbox, useOutbox } from '../outbox';
-import { colors } from '../theme';
+import { colors, space } from '../theme';
 import { Card, ErrorText, PrimaryButton, SecondaryButton, ui } from './ui';
 
 /** Stories that wait on this phone. Shows no text, because anyone may be looking. */
@@ -18,8 +18,10 @@ export function OutboxCard() {
     ]);
   return (
     <Card>
-      <Text style={ui.h2} accessibilityLiveRegion="polite">{t('outboxTitle')}: {entries.length}</Text>
-      {entries.length ? <Text style={ui.hint}>{t('outboxHint')}</Text> : null}
+      <View style={ui.head}>
+        <Text style={ui.h2} accessibilityLiveRegion="polite">{t('outboxTitle')}: {entries.length}</Text>
+        {entries.length ? <Text style={ui.hint}>{t('outboxHint')}</Text> : null}
+      </View>
       <ErrorText>{localize(t, message)}</ErrorText>
       {entries.map((e) => (
         <View key={e.id} style={styles.row}>
@@ -36,5 +38,5 @@ export function OutboxCard() {
 }
 
 const styles = StyleSheet.create({
-  row: { gap: 6, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10 },
+  row: { gap: space.md, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: space.lg },
 });

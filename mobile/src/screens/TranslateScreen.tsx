@@ -4,9 +4,9 @@ import { TRANSLATE_MAX_CHARS } from '@shared/domain';
 import { explain } from '@shared/errors';
 import { EXAMPLES, LANGUAGE_NAME, TRANSLATION_MODES, TRANSLATION_MODE_KEYS, type TranslationMode } from '@shared/translation';
 import { api } from '../api/client';
-import { Card, ChipGroup, Collapsible, ErrorText, Field, PrimaryButton, ui } from '../components/ui';
+import { Card, ChipGroup, Collapsible, ErrorText, Field, Group, PrimaryButton, ui } from '../components/ui';
 import { useT } from '../i18n';
-import { colors } from '../theme';
+import { colors, radius, type } from '../theme';
 
 export default function TranslateScreen() {
   const { t } = useT();
@@ -41,24 +41,30 @@ export default function TranslateScreen() {
 
   return (
     <ScrollView style={ui.screen} contentContainerStyle={ui.container} keyboardShouldPersistTaps="handled">
-      <Text style={ui.h1} accessibilityRole="header">{t('translate')}</Text>
-      <Text style={ui.hint}>{t('trDesc')}</Text>
+      <View style={ui.head}>
+        <Text style={ui.h1} accessibilityRole="header">{t('translate')}</Text>
+        <Text style={ui.hint}>{t('trDesc')}</Text>
+      </View>
       <Card>
-        <Text style={ui.label}>{t('trPair')}</Text>
-        <View style={ui.rowWrap} pointerEvents={busy ? 'none' : 'auto'}>
-          <ChipGroup options={TRANSLATION_MODE_KEYS} value={mode} onChange={choose} format={pair} />
-        </View>
-        <Text style={ui.label}>{t('trMessage', { language: t(LANGUAGE_NAME[source]) })}</Text>
-        <Field
-          accessibilityLabel={t('trMessage', { language: t(LANGUAGE_NAME[source]) })}
-          style={[ui.multiline, { minHeight: 120 }]}
-          multiline
-          editable={!busy}
-          maxLength={TRANSLATE_MAX_CHARS}
-          value={text}
-          onChangeText={write}
-        />
-        <Text style={ui.hint}>{t('trChars', { n: text.length, max: TRANSLATE_MAX_CHARS })}</Text>
+        <Group>
+          <Text style={ui.label}>{t('trPair')}</Text>
+          <View style={ui.rowWrap} pointerEvents={busy ? 'none' : 'auto'}>
+            <ChipGroup options={TRANSLATION_MODE_KEYS} value={mode} onChange={choose} format={pair} />
+          </View>
+        </Group>
+        <Group>
+          <Text style={ui.label}>{t('trMessage', { language: t(LANGUAGE_NAME[source]) })}</Text>
+          <Field
+            accessibilityLabel={t('trMessage', { language: t(LANGUAGE_NAME[source]) })}
+            style={[ui.multiline, { minHeight: 120 }]}
+            multiline
+            editable={!busy}
+            maxLength={TRANSLATE_MAX_CHARS}
+            value={text}
+            onChangeText={write}
+          />
+          <Text style={ui.hint}>{t('trChars', { n: text.length, max: TRANSLATE_MAX_CHARS })}</Text>
+        </Group>
         <Collapsible title={t('trExamples')}>
           {EXAMPLES[source].map((example) => (
             <Pressable key={example} disabled={busy} onPress={() => write(example)} style={styles.example} accessibilityRole="button">
@@ -84,6 +90,6 @@ export default function TranslateScreen() {
 }
 
 const styles = StyleSheet.create({
-  example: { minHeight: 48, justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12 },
-  draft: { fontSize: 20, lineHeight: 30, color: colors.foreground, backgroundColor: colors.muted, borderRadius: 14, padding: 14 },
+  example: { minHeight: 48, justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: radius.field, paddingVertical: 10, paddingHorizontal: 14 },
+  draft: { ...type.script, fontSize: 20, lineHeight: 31, backgroundColor: colors.muted, borderRadius: radius.field, padding: 16, overflow: 'hidden' },
 });

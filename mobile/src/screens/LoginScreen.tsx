@@ -1,22 +1,24 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Text } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { localize } from '@shared/errors';
 import { useAuth } from '../auth';
 import { ChangePasswordForm } from '../components/ChangePasswordForm';
 import { LanguageChoice } from '../components/LanguageChoice';
-import { Card, ErrorText, Field, PrimaryButton, SecondaryButton, ui } from '../components/ui';
+import { Card, ErrorText, Field, Group, PrimaryButton, SecondaryButton, ui } from '../components/ui';
 import { useSubmit } from '../hooks/useSubmit';
 import { useT } from '../i18n';
-import { colors } from '../theme';
+import { colors, space } from '../theme';
 
 function Page({ title, hint, children }: { title: string; hint: string; children?: React.ReactNode }) {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView style={ui.screen} contentContainerStyle={ui.container} keyboardShouldPersistTaps="handled">
-        <Text style={ui.h1} accessibilityRole="header">{title}</Text>
-        <Text style={ui.hint}>{hint}</Text>
+      <ScrollView style={ui.screen} contentContainerStyle={[ui.container, styles.page]} keyboardShouldPersistTaps="handled">
+        <View style={styles.head}>
+          <Text style={[ui.h1, styles.centred]} accessibilityRole="header">{title}</Text>
+          <Text style={[ui.hint, styles.centred]}>{hint}</Text>
+        </View>
         {children}
-        <LanguageChoice />
+        <View style={styles.languages}><LanguageChoice centred /></View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -31,10 +33,14 @@ export function LoginScreen() {
   return (
     <Page title={t('login')} hint={t('loginHint')}>
       <Card>
-        <Text style={ui.label}>{t('email')}</Text>
-        <Field accessibilityLabel={t('email')} value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" />
-        <Text style={ui.label}>{t('password')}</Text>
-        <Field accessibilityLabel={t('password')} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="current-password" maxLength={128} />
+        <Group>
+          <Text style={ui.label}>{t('email')}</Text>
+          <Field accessibilityLabel={t('email')} value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" />
+        </Group>
+        <Group>
+          <Text style={ui.label}>{t('password')}</Text>
+          <Field accessibilityLabel={t('password')} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="current-password" maxLength={128} />
+        </Group>
         <ErrorText>{error}</ErrorText>
         <PrimaryButton label={t('login')} busy={busy} disabled={busy || !email || !password} onPress={submit} />
       </Card>
@@ -67,3 +73,11 @@ export function StartScreen() {
     </Page>
   );
 }
+
+const styles = StyleSheet.create({
+  // In the middle of the screen as long as there is room.
+  page: { maxWidth: 480, flexGrow: 1, justifyContent: 'center' },
+  head: { gap: space.xs, marginBottom: space.xs },
+  centred: { textAlign: 'center' },
+  languages: { gap: space.md, marginTop: space.sm },
+});

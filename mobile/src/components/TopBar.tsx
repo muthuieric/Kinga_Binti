@@ -1,36 +1,43 @@
 import React, { useState } from 'react';
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { helpIsReady, inLang, safeguarding, telLink } from '@shared/safeguarding';
 import { useAuth } from '../auth';
 import { useT } from '../i18n';
 import { hide, useLock } from '../lock';
-import { colors } from '../theme';
+import { colors, radius, space, type } from '../theme';
 import { useOutbox } from '../outbox';
-import { PrimaryButton, SecondaryButton, ui } from './ui';
+import { Group, PrimaryButton, SecondaryButton, ui } from './ui';
 
 /** All contacts and steps come from frontend/src/shared/safeguarding.json. */
 function Help({ onClose }: { onClose: () => void }) {
   const { t, lang } = useT();
+  const { top, bottom } = useSafeAreaInsets();
   return (
-    <View style={styles.backdrop}>
+    <View style={[styles.backdrop, { paddingTop: top + space.lg, paddingBottom: bottom + space.lg }]}>
       <View style={styles.sheet}>
-        <ScrollView contentContainerStyle={styles.help}>
-          <Text style={styles.title} accessibilityRole="header">{t('helpButton')}</Text>
+        <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={styles.help}>
+          <Text style={type.page} accessibilityRole="header">{t('helpButton')}</Text>
           {helpIsReady(safeguarding) ? null : <Text style={styles.notReady}>{t('helpNotReady')}</Text>}
-          <Text style={styles.heading} accessibilityRole="header">{t('helpContacts')}</Text>
-          {safeguarding.contacts.map(({ name, phone, note }) => (
-            <View key={name.en} style={styles.contact}>
-              <Text style={styles.name}>{inLang(name, lang)}</Text>
-              <Text style={styles.text}>{inLang(note, lang)}</Text>
-              {phone.trim()
-                ? <PrimaryButton label={t('helpCall', { phone })} busy={false} onPress={() => void Linking.openURL(telLink(phone))} />
-                : <Text style={styles.text}>{t('helpNoNumber')}</Text>}
-            </View>
-          ))}
-          <Text style={styles.heading} accessibilityRole="header">{t('helpSteps')}</Text>
-          {safeguarding.steps.map((step, i) => <Text key={step.en} style={styles.text}>{i + 1}. {inLang(step, lang)}</Text>)}
-          <SecondaryButton label={t('close')} onPress={onClose} />
+          <Group>
+            <Text style={ui.h2} accessibilityRole="header">{t('helpContacts')}</Text>
+            {safeguarding.contacts.map(({ name, phone, note }) => (
+              <View key={name.en} style={[ui.panel, { gap: space.sm }]}>
+                <Text style={ui.label}>{inLang(name, lang)}</Text>
+                <Text style={ui.text}>{inLang(note, lang)}</Text>
+                {phone.trim()
+                  ? <PrimaryButton label={t('helpCall', { phone })} busy={false} onPress={() => void Linking.openURL(telLink(phone))} />
+                  : <Text style={ui.text}>{t('helpNoNumber')}</Text>}
+              </View>
+            ))}
+          </Group>
+          <Group>
+            <Text style={ui.h2} accessibilityRole="header">{t('helpSteps')}</Text>
+            {safeguarding.steps.map((step, i) => <Text key={step.en} style={ui.text}>{i + 1}. {inLang(step, lang)}</Text>)}
+          </Group>
         </ScrollView>
+        {/* Always in sight, however long the steps are. */}
+        <View style={styles.close}><SecondaryButton label={t('close')} onPress={onClose} /></View>
       </View>
     </View>
   );
@@ -60,12 +67,12 @@ export function TopBar() {
     <View style={styles.wrap}>
       <View style={styles.bar}>
         <View style={styles.mark} accessible accessibilityLabel="Kinga Binti"><Text allowFontScaling={false} style={styles.markText}>K</Text></View>
-        <View style={{ flex: 1 }} />
-        <Pressable style={[styles.button, styles.helpButton]} onPress={() => setHelping(true)} accessibilityRole="button" accessibilityLabel={t('helpButton')}>
+        <View style={{ flexGrow: 1 }} />
+        <Pressable style={({ pressed }) => [styles.button, styles.helpButton, pressed && ui.pressed]} onPress={() => setHelping(true)} accessibilityRole="button" accessibilityLabel={t('helpButton')}>
           <Text style={ui.buttonText}>{t('helpShort')}</Text>
         </Pressable>
         {user ? (
-          <Pressable style={[styles.button, styles.hideButton]} onPress={hide} accessibilityRole="button">
+          <Pressable style={({ pressed }) => [styles.button, styles.hideButton, pressed && ui.pressed]} onPress={hide} accessibilityRole="button">
             <Text style={[ui.buttonText, { color: colors.inkForeground }]}>{t('hide')}</Text>
           </Pressable>
         ) : null}
@@ -81,22 +88,18 @@ export function TopBar() {
 
 const styles = StyleSheet.create({
   wrap: { backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 6 },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm },
   mark: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  markText: { color: colors.primaryForeground, fontWeight: '700', fontSize: 20 },
-  status: { paddingHorizontal: 16, paddingVertical: 6, fontSize: 14, fontWeight: '600', color: colors.foreground, backgroundColor: colors.muted },
+  markText: { ...type.section, color: colors.primaryForeground },
+  status: { paddingHorizontal: space.lg, paddingVertical: space.sm, fontSize: 14, lineHeight: 20, fontWeight: '600', color: colors.foreground, backgroundColor: colors.muted },
   // Light on dark, to be readable in the sun.
   offline: { color: colors.inkForeground, backgroundColor: colors.ink },
-  button: { minHeight: 48, justifyContent: 'center', borderRadius: 999, paddingHorizontal: 18 },
+  button: { minHeight: 48, justifyContent: 'center', borderRadius: radius.pill, paddingVertical: space.sm, paddingHorizontal: 18 },
   helpButton: { flexShrink: 1, backgroundColor: colors.primary },
   hideButton: { backgroundColor: colors.ink },
-  backdrop: { flex: 1, justifyContent: 'center', padding: 16, backgroundColor: 'rgba(0,0,0,0.6)' },
-  sheet: { maxHeight: '90%', borderRadius: 20, backgroundColor: colors.card, overflow: 'hidden' },
-  help: { padding: 18, gap: 12 },
-  title: { fontSize: 24, fontWeight: '700', color: colors.foreground },
-  notReady: { borderWidth: 2, borderColor: colors.destructive, borderRadius: 12, padding: 12, fontSize: 16, lineHeight: 23, fontWeight: '600', color: colors.foreground },
-  heading: { fontSize: 18, fontWeight: '700', color: colors.foreground, marginTop: 4 },
-  contact: { gap: 6, borderRadius: 14, padding: 14, backgroundColor: colors.muted },
-  name: { fontSize: 16, fontWeight: '700', color: colors.foreground },
-  text: { fontSize: 16, lineHeight: 23, color: colors.foreground },
+  backdrop: { flex: 1, justifyContent: 'center', paddingHorizontal: space.lg, backgroundColor: 'rgba(0,0,0,0.6)' },
+  sheet: { width: '100%', maxWidth: 560, maxHeight: '100%', alignSelf: 'center', borderRadius: radius.card, backgroundColor: colors.card, overflow: 'hidden' },
+  help: { padding: space.xl, gap: space.xl },
+  close: { paddingHorizontal: space.xl, paddingVertical: space.md, borderTopWidth: 1, borderTopColor: colors.border },
+  notReady: { ...type.label, borderWidth: 2, borderColor: colors.destructive, borderRadius: radius.field, padding: 14 },
 });

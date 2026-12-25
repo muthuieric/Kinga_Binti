@@ -7,28 +7,35 @@ import { OutboxCard } from '../components/OutboxCard';
 import { Card, PrimaryButton, SecondaryButton, ui } from '../components/ui';
 import { useT } from '../i18n';
 import type { TabParamList } from '../navigation/types';
-import { colors } from '../theme';
+import { colors, space, type } from '../theme';
 
 const HOW: [Key, Key][] = [['homeAsk', 'homeAskText'], ['homeTell', 'homeTellText'], ['homeRead', 'homeReadText']];
+const CONSENT: [Key, ...Key[]][] = [
+  ['homeKept', 'homeKeptText'], ['homeWho', 'homeWhoText'], ['homeWithdraw', 'homeWithdrawText', 'homeWithdrawEffect'],
+];
 
 export default function HomeScreen({ navigation }: BottomTabScreenProps<TabParamList, 'Home'>) {
   const { user, offline } = useAuth();
   const { t } = useT();
   return (
     <ScrollView style={ui.screen} contentContainerStyle={ui.container}>
-      <Text style={ui.h1} accessibilityRole="header">{t('homeTitle')}</Text>
-      {user ? <Text style={ui.hint}>{t('loggedInAs', { name: user.full_name, role: t(`role_${user.role}`) })}</Text> : null}
+      <View style={ui.head}>
+        <Text style={ui.h1} accessibilityRole="header">{t('homeTitle')}</Text>
+        {user ? <Text style={ui.hint}>{t('loggedInAs', { name: user.full_name, role: t(`role_${user.role}`) })}</Text> : null}
+      </View>
       {offline ? <Text style={ui.notice}>{t('offlineHint')}</Text> : null}
-      <PrimaryButton label={t('capture')} busy={false} onPress={() => navigation.navigate('Capture')} />
-      <SecondaryButton label={t('explorer')} onPress={() => navigation.navigate('Narratives')} />
+      <View style={styles.actions}>
+        <PrimaryButton label={t('capture')} busy={false} onPress={() => navigation.navigate('Capture')} />
+        <SecondaryButton label={t('explorer')} onPress={() => navigation.navigate('Narratives')} />
+      </View>
       <OutboxCard />
       {user && user.role !== 'field_worker' ? <Text style={ui.text}>{t('webOnly')}</Text> : null}
       <Card>
         <Text style={ui.h2} accessibilityRole="header">{t('homeHow')}</Text>
         {HOW.map(([title, text], i) => (
           <View key={title} style={styles.step}>
-            <Text style={styles.number}>{i + 1}</Text>
-            <View style={{ flex: 1 }}>
+            <View style={styles.number}><Text allowFontScaling={false} style={styles.digit}>{i + 1}</Text></View>
+            <View style={{ flex: 1, gap: 2 }}>
               <Text style={ui.label}>{t(title)}</Text>
               <Text style={ui.text}>{t(text)}</Text>
             </View>
@@ -37,19 +44,21 @@ export default function HomeScreen({ navigation }: BottomTabScreenProps<TabParam
       </Card>
       <Card>
         <Text style={ui.h2} accessibilityRole="header">{t('homeConsent')}</Text>
-        <Text style={ui.label}>{t('homeKept')}</Text>
-        <Text style={ui.text}>{t('homeKeptText')}</Text>
-        <Text style={ui.label}>{t('homeWho')}</Text>
-        <Text style={ui.text}>{t('homeWhoText')}</Text>
-        <Text style={ui.label}>{t('homeWithdraw')}</Text>
-        <Text style={ui.text}>{t('homeWithdrawText')}</Text>
-        <Text style={ui.text}>{t('homeWithdrawEffect')}</Text>
+        {CONSENT.map(([title, ...texts], i) => (
+          <View key={title} style={[ui.group, i > 0 && styles.part]}>
+            <Text style={ui.label}>{t(title)}</Text>
+            {texts.map((text) => <Text key={text} style={ui.text}>{t(text)}</Text>)}
+          </View>
+        ))}
       </Card>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  step: { flexDirection: 'row', gap: 12 },
-  number: { fontSize: 28, fontWeight: '700', color: colors.primary, width: 26 },
+  actions: { gap: space.md },
+  step: { flexDirection: 'row', gap: 14 },
+  number: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
+  digit: { ...type.label, color: colors.primaryForeground },
+  part: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: space.lg },
 });

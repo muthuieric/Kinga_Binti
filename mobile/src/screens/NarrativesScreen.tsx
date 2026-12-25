@@ -8,11 +8,11 @@ import { optionLabel } from '@shared/i18n';
 import type { NarrativeRecord, Role } from '@shared/types';
 import { api } from '../api/client';
 import { useAuth } from '../auth';
-import { Card, ErrorText, LoaderHeader, PrimaryButton, SecondaryButton, refreshControl, ui } from '../components/ui';
+import { Card, EmptyState, ErrorText, LoaderHeader, PrimaryButton, SecondaryButton, refreshControl, ui } from '../components/ui';
 import { StoryText } from '../components/StoryText';
 import { useFocusLoader } from '../hooks/useFocusLoader';
 import { useT } from '../i18n';
-import { colors } from '../theme';
+import { colors, radius, space } from '../theme';
 
 const loadNarratives = () => api.narratives({ limit: PAGE_SIZE });
 const keyExtractor = (r: NarrativeRecord, i: number) => r.narrative_id || String(i);
@@ -28,8 +28,10 @@ const NarrativeCard = memo(function NarrativeCard({ r, role, onWithdraw }: {
   const code = pseudonym(r.narrative_id);
   return (
     <Card>
-      <Text style={ui.label}>{code}</Text>
-      <Text style={ui.hint}>{kenyanDay(r.date_collected)}</Text>
+      <View style={styles.top}>
+        <Text style={[ui.label, styles.code]}>{code}</Text>
+        <Text style={ui.hint}>{kenyanDay(r.date_collected)}</Text>
+      </View>
       <View style={styles.badges}>
         <Badge label={optionLabel(t, r.language)} />
         <Badge label={r.sub_county} />
@@ -125,8 +127,8 @@ export default function NarrativesScreen() {
       ) : undefined}
       ListHeaderComponent={
         <View style={styles.header}>
-          <LoaderHeader title={t('explorer')} loading={loading} error={error} onReload={reload} />
-          {!loading && !error && !data?.length ? <Card><Text style={ui.text}>{t('noNarratives')}</Text></Card> : null}
+          <LoaderHeader title={t('explorer')} loading={loading} empty={!data} error={error} onReload={reload} />
+          {!loading && !error && !data?.length ? <EmptyState glyph="☰">{t('noNarratives')}</EmptyState> : null}
         </View>
       }
     />
@@ -134,8 +136,10 @@ export default function NarrativesScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { gap: 8 },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  badge: { backgroundColor: colors.muted, paddingVertical: 4, paddingHorizontal: 12, borderRadius: 999 },
-  badgeText: { fontSize: 14, color: colors.foreground, fontWeight: '600' },
+  header: { gap: space.lg },
+  top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: space.md },
+  code: { fontVariant: ['tabular-nums'], letterSpacing: 0.3 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  badge: { backgroundColor: colors.muted, paddingVertical: space.xs, paddingHorizontal: space.md, borderRadius: radius.pill },
+  badgeText: { fontSize: 14, lineHeight: 20, color: colors.foreground, fontWeight: '600' },
 });

@@ -14,13 +14,13 @@ import { colors } from './src/theme';
 /** The app's screens, or whatever has to happen before they may be shown. */
 function Root() {
   const { user } = useAuth();
-  const { top } = useSafeAreaInsets();
+  const { top, bottom } = useSafeAreaInsets();
   useOutboxSync();
   // A new key per user, so that no screen keeps the previous user's data.
   if (user && !user.must_change_password) return <PrivateScreens><AppNavigator key={user.id} /></PrivateScreens>;
   const start = (
-    <View style={{ flex: 1, paddingTop: top, backgroundColor: colors.background }}>
-      <TopBar />
+    <View style={{ flex: 1, paddingBottom: bottom, backgroundColor: colors.background }}>
+      <View style={{ paddingTop: top, backgroundColor: colors.card }}><TopBar /></View>
       {user === undefined ? <StartScreen /> : user ? <ChangePasswordScreen /> : <LoginScreen />}
     </View>
   );

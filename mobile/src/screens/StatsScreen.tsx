@@ -8,11 +8,11 @@ import { useAuth } from '../auth';
 import { Card, LoaderHeader, refreshControl, ui } from '../components/ui';
 import { useFocusLoader } from '../hooks/useFocusLoader';
 import { useT } from '../i18n';
-import { colors } from '../theme';
+import { space, type } from '../theme';
 
-function Row({ name, value }: { name: string; value: number }) {
+function Row({ name, value, first }: { name: string; value: number; first: boolean }) {
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, !first && ui.divided]}>
       <Text style={[ui.text, { flex: 1 }]}>{name}</Text>
       <Text style={styles.value}>{value}</Text>
     </View>
@@ -26,7 +26,7 @@ function Counts({ title, data }: { title: string; data: Record<string, number> }
     <Card>
       <Text style={ui.h2} accessibilityRole="header">{title}</Text>
       {entries.length
-        ? entries.map(([name, n]) => <Row key={name} name={optionLabel(t, name)} value={n} />)
+        ? <View style={styles.rows}>{entries.map(([name, n], i) => <Row key={name} first={!i} name={optionLabel(t, name)} value={n} />)}</View>
         : <Text style={ui.hint}>{t('noNarratives')}</Text>}
     </Card>
   );
@@ -39,9 +39,11 @@ function Reviewed({ stats }: { stats: StatsResponse }) {
   const sum = (key: 'harm' | 'advocacy') => places.reduce((total, p) => total + p[key], 0);
   return (
     <Card>
-      <Row name={t('waitingCard')} value={stats.by_review.waiting ?? 0} />
-      <Row name={t('sigHarm')} value={sum('harm')} />
-      <Row name={t('sigAdvocacy')} value={sum('advocacy')} />
+      <View style={styles.rows}>
+        <Row first name={t('waitingCard')} value={stats.by_review.waiting ?? 0} />
+        <Row first={false} name={t('sigHarm')} value={sum('harm')} />
+        <Row first={false} name={t('sigAdvocacy')} value={sum('advocacy')} />
+      </View>
       <Text style={ui.hint}>{t('reviewedOnly')}</Text>
     </Card>
   );
@@ -53,12 +55,12 @@ export default function StatsScreen() {
   const { data: stats, error, loading, refreshing, reload, refresh } = useFocusLoader(api.stats);
   return (
     <ScrollView style={ui.screen} contentContainerStyle={ui.container} refreshControl={refreshControl(refreshing, refresh)}>
-      <LoaderHeader title={t('dashboard')} loading={loading} error={error} onReload={reload} />
+      <LoaderHeader title={t('dashboard')} loading={loading} empty={!stats} error={error} onReload={reload} />
       {stats ? (
         <>
-          <Card>
-            <Text style={ui.text}>{t('narrativesStored')}</Text>
-            <Text style={styles.total}>{stats.total_narratives}</Text>
+          <Card style={{ gap: space.xs }}>
+            <Text style={ui.label}>{t('narrativesStored')}</Text>
+            <Text style={type.figure}>{stats.total_narratives}</Text>
           </Card>
           {mayReadReports ? <Reviewed stats={stats} /> : null}
           <Counts title={t('bySubCounty')} data={stats.by_sub_county} />
@@ -70,7 +72,8 @@ export default function StatsScreen() {
 }
 
 const styles = StyleSheet.create({
-  total: { fontSize: 36, fontWeight: '700', color: colors.foreground },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border },
-  value: { fontSize: 18, fontWeight: '700', color: colors.foreground },
+  // The rows bring their own padding.
+  rows: { marginVertical: -space.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48, paddingVertical: space.md },
+  value: { ...type.label, fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });

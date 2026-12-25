@@ -7,9 +7,10 @@ import { api, API_BASE } from '../api/client';
 import { useAuth } from '../auth';
 import { ChangePasswordForm } from '../components/ChangePasswordForm';
 import { LanguageChoice } from '../components/LanguageChoice';
-import { Card, Collapsible, SecondaryButton, ui } from '../components/ui';
+import { Card, Collapsible, LinkRow, SecondaryButton, ui } from '../components/ui';
 import { useT } from '../i18n';
 import type { TabParamList } from '../navigation/types';
+import { space } from '../theme';
 import { useOutbox } from '../outbox';
 
 /** Asks the server only when someone opens this part. */
@@ -25,7 +26,7 @@ function ServerStatus() {
   const failed = typeof health === 'object' && 'error' in health;
   const translation = typeof health === 'object' && !failed ? (health as HealthResponse).translation : undefined;
   return (
-    <>
+    <View style={{ gap: space.md, paddingBottom: space.lg }}>
       <Text style={ui.text} accessibilityLiveRegion="polite">
         {t('techServer')}: {t(health === 'checking' ? 'techChecking' : failed ? 'techUnreachable' : 'techReachable')}
       </Text>
@@ -39,7 +40,7 @@ function ServerStatus() {
       ) : null}
       {__DEV__ ? <Text style={ui.hint}>EXPO_PUBLIC_API_BASE_URL in mobile/.env sets the address. Restart Expo with -c after a change.</Text> : null}
       <SecondaryButton label={t('tryAgain')} disabled={health === 'checking'} onPress={() => void check()} />
-    </>
+    </View>
   );
 }
 
@@ -59,7 +60,7 @@ export default function MoreScreen({ navigation }: BottomTabScreenProps<TabParam
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView style={ui.screen} contentContainerStyle={ui.container} keyboardShouldPersistTaps="handled">
         <Text style={ui.h1} accessibilityRole="header">{t('more')}</Text>
-        <SecondaryButton label={t('translate')} onPress={() => navigation.navigate('Translate')} />
+        <Card style={ui.list}><LinkRow label={t('translate')} onPress={() => navigation.navigate('Translate')} /></Card>
         <Card>
           <Text style={ui.h2} accessibilityRole="header">{t('uiLanguage')}</Text>
           <LanguageChoice />
@@ -67,19 +68,19 @@ export default function MoreScreen({ navigation }: BottomTabScreenProps<TabParam
         <Card>
           {user ? <Text style={ui.text}>{t('loggedInAs', { name: user.full_name, role: t(`role_${user.role}`) })}</Text> : null}
           {password === 'open' ? (
-            <View style={{ gap: 10 }}>
+            <View style={{ gap: space.lg }}>
               <ChangePasswordForm onDone={() => setPassword('changed')} />
               <SecondaryButton label={t('cancel')} onPress={() => setPassword('closed')} />
             </View>
           ) : (
-            <>
+            <View style={{ gap: space.md }}>
               {password === 'changed' ? <Text style={ui.text} accessibilityLiveRegion="polite">{t('passwordChanged')}</Text> : null}
               <SecondaryButton label={t('changePassword')} onPress={() => setPassword('open')} />
               <SecondaryButton label={t('logout')} onPress={confirmLogout} />
-            </>
+            </View>
           )}
         </Card>
-        <Card><Collapsible title={t('technical')}><ServerStatus /></Collapsible></Card>
+        <Card style={ui.list}><Collapsible title={t('technical')}><ServerStatus /></Collapsible></Card>
       </ScrollView>
     </KeyboardAvoidingView>
   );

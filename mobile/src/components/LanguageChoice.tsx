@@ -8,11 +8,11 @@ const NAMES: Record<UiLang, string> = { en: 'English', sw: 'Kiswahili', maa: 'Ma
 const LANGS = Object.keys(NAMES) as UiLang[];
 const name = (lang: UiLang) => NAMES[lang];
 
-export function LanguageChoice() {
+export function LanguageChoice({ centred = false }: { centred?: boolean }) {
   const { lang, setLang, t } = useT();
   return (
     <>
-      <View style={ui.rowWrap} accessibilityLabel={t('uiLanguage')}>
+      <View style={[ui.rowWrap, centred && { justifyContent: 'center' }]} accessibilityLabel={t('uiLanguage')}>
         <ChipGroup options={LANGS} value={lang} onChange={setLang} format={name} />
       </View>
       {/* Unchecked translations must not look like checked ones. */}
