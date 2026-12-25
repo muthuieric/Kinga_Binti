@@ -91,10 +91,7 @@ ACCESS = {
     ("GET", "/api/lexicon"): EVERYONE,
     ("POST", "/api/lexicon/term"): {ADMIN},  # shared by all organizations
     ("GET", "/api/translate/status"): EVERYONE,
-    ("POST", "/api/translate"): EVERYONE,
-    ("POST", "/api/translate/batch"): EVERYONE,
     ("GET", "/api/transcribe/status"): EVERYONE,
-    ("POST", "/api/transcribe"): EVERYONE,
     ("POST", "/api/jobs/translate"): EVERYONE,
     ("POST", "/api/jobs/translate/batch"): EVERYONE,
     ("POST", "/api/jobs/transcribe"): EVERYONE,

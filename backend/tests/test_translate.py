@@ -4,11 +4,9 @@ Tests for the English -> Maa translation endpoints.
 These tests deliberately do NOT download or load the ~3.5 GB model. They verify:
   1. The routes are registered and reachable.
   2. The status endpoint reports availability honestly.
-  3. When torch/transformers/peft are absent (as in CI), translation returns a
-     clear 503 rather than crashing the app.
-  4. When the model stack IS present, translation is monkeypatched to a fake so
+  3. When the model stack IS present, translation is monkeypatched to a fake so
      the endpoint contract (fields, licence notice) is validated cheaply.
-  5. A real end-to-end translation runs only when weights are cached locally and
+  4. A real end-to-end translation runs only when weights are cached locally and
      RUN_MODEL_TESTS=1 is set.
 """
 
@@ -17,12 +15,32 @@ import sys
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
+import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+from app import worker  # noqa: E402
+from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
 from app.nlp import translator as translator_module  # noqa: E402
 
 client = TestClient(app)
+
+
+def translate(body, path="translate"):
+    """The result of a translation, which the worker makes."""
+    started = client.post(f"/api/jobs/{path}", json=body)
+    assert started.status_code == 202, started.text
+    assert worker.Worker().run_once()
+    job = client.get(f"/api/jobs/{started.json()['id']}").json()
+    assert job["status"] == "completed", job["error_message"]
+    return job["result"]
+
+
+@pytest.fixture(autouse=True)
+def packages_installed(monkeypatch):
+    """The routes look for them, but nothing here loads them."""
+    monkeypatch.setattr(settings, "TRANSLATOR_ENABLED", True)
+    monkeypatch.setattr(translator_module.importlib.util, "find_spec", lambda name: object())
 
 
 def _model_stack_installed() -> bool:
@@ -96,24 +114,9 @@ def test_health_includes_translation_block():
     assert "available" in data["translation"]
 
 
-def test_translate_graceful_when_model_stack_missing():
-    """
-    Without torch/transformers/peft the endpoint must return 503 with a helpful
-    message instead of a 500, so the frontend can show an explanatory notice.
-    """
-    if _model_stack_installed():
-        print("Model stack present; skipping missing-dependency 503 test.")
-        return
-
-    response = client.post("/api/translate", json={"text": "Female genital mutilation is harmful."})
-    assert response.status_code == 503
-    detail = response.json()["detail"].lower()
-    assert "transformers" in detail or "torch" in detail
-
-
 def test_translate_rejects_empty_text():
     """Empty text is rejected by request validation (422) before any model load."""
-    response = client.post("/api/translate", json={"text": ""})
+    response = client.post("/api/jobs/translate", json={"text": ""})
     assert response.status_code == 422
 
 
@@ -125,11 +128,7 @@ def test_translate_endpoint_contract_with_fake_model():
     original = translator_module._translator_instance
     try:
         translator_module._translator_instance = _FakeTranslator()
-        response = client.post(
-            "/api/translate", json={"text": "The community rejects harmful practices."}
-        )
-        assert response.status_code == 200
-        data = response.json()
+        data = translate({"text": "The community rejects harmful practices."})
         assert data["translated_text"] == "[fake maa output]"
         assert data["source_language"] == "English"
         assert data["target_language"] == "Maa"
@@ -147,12 +146,7 @@ def test_translate_swahili_endpoint_contract_with_fake_model():
     original = translator_module._translator_instance
     try:
         translator_module._translator_instance = _FakeTranslator()
-        response = client.post(
-            "/api/translate",
-            json={"text": "Protect our children.", "target_language": "swahili"},
-        )
-        assert response.status_code == 200
-        data = response.json()
+        data = translate({"text": "Protect our children.", "target_language": "swahili"})
         assert data["translated_text"] == "[fake swahili output]"
         assert data["source_language"] == "English"
         assert data["target_language"] == "Swahili"
@@ -170,16 +164,11 @@ def test_translate_swahili_to_english_endpoint_contract():
     original = translator_module._translator_instance
     try:
         translator_module._translator_instance = _FakeTranslator()
-        response = client.post(
-            "/api/translate",
-            json={
+        data = translate({
                 "text": "Komesha ndoa za utotoni.",
                 "source_language": "swahili",
                 "target_language": "english",
-            },
-        )
-        assert response.status_code == 200
-        data = response.json()
+            })
         assert data["translated_text"] == "[fake english output]"
         assert data["source_language"] == "Swahili"
         assert data["target_language"] == "English"
@@ -195,11 +184,7 @@ def test_batch_translation_contract_with_fake_model():
     original = translator_module._translator_instance
     try:
         translator_module._translator_instance = _FakeTranslator()
-        response = client.post(
-            "/api/translate/batch", json={"texts": ["One.", "Two."]}
-        )
-        assert response.status_code == 200
-        data = response.json()
+        data = translate({"texts": ["One.", "Two."]}, "translate/batch")
         assert data["count"] == 2
         assert len(data["results"]) == 2
     finally:
@@ -209,7 +194,7 @@ def test_batch_translation_contract_with_fake_model():
 def test_batch_translation_rejects_over_limit():
     """More than 20 texts per request is rejected to bound latency on CPU."""
     payload = {"texts": [f"Sentence number {i}." for i in range(21)]}
-    response = client.post("/api/translate/batch", json=payload)
+    response = client.post("/api/jobs/translate/batch", json=payload)
     assert response.status_code == 422
 
 
@@ -227,25 +212,8 @@ def test_real_translation_when_available():
         print(f"Skipping real translation: {report.get('reason')}")
         return
 
-    response = client.post(
-        "/api/translate", json={"text": "We want to protect our daughters from harm."}
-    )
-    assert response.status_code == 200
-    data = response.json()
+    data = translate({"text": "We want to protect our daughters from harm."})
     assert isinstance(data["translated_text"], str)
     assert data["translated_text"].strip() != ""
     print(f"Real translation output: {data['translated_text']!r}")
 
-
-if __name__ == "__main__":
-    test_translation_status_endpoint()
-    test_health_includes_translation_block()
-    test_translate_graceful_when_model_stack_missing()
-    test_translate_rejects_empty_text()
-    test_translate_endpoint_contract_with_fake_model()
-    test_translate_swahili_endpoint_contract_with_fake_model()
-    test_translate_swahili_to_english_endpoint_contract()
-    test_batch_translation_contract_with_fake_model()
-    test_batch_translation_rejects_over_limit()
-    test_real_translation_when_available()
-    print("All translation tests passed!")

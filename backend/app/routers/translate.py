@@ -1,48 +1,19 @@
 """
-English -> Maa translation endpoints backed by NLLB-200 + LoRA adapter.
+Translation requests, and whether translation works on this server.
 
-The model is heavy (~3.5 GB on first download) and CPU inference is synchronous,
-so translation runs in a worker thread and the model is loaded lazily on first use.
-
-These routes answer when the translation is done, which suits scripts and short texts. The apps use
-/api/jobs/translate instead: it cannot time out, and only the worker process holds the model.
+The translations themselves are jobs (/api/jobs/translate): they cannot time out, each user can have
+only a few at a time, and only the worker process holds the model.
 """
 
-import logging
+from typing import Annotated, Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
-from typing import Annotated, Any, Callable, Dict, List, Optional
 
-from ..ai_worker import AIWorker
-from ..nlp.translator import (
-    MaaTranslator, TranslatorUnavailable, check_availability, get_translator, with_notices,
-)
+from ..nlp.translator import check_availability
 from ..schemas import no_null_characters
 
-logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/translate", tags=["English to Maa Translation"])
-_worker = AIWorker("translator")
-
-
-async def _run(job: Callable[[MaaTranslator], Any]) -> Any:
-    """Runs a translation in the worker thread, loading (or downloading) the model first."""
-    try:
-        return await _worker.run(lambda: job(get_translator()))
-    except (ImportError, TranslatorUnavailable) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc),
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-    except Exception:
-        logger.exception("Translation error")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Translation failed. Please try again.",
-        )
-
+router = APIRouter(prefix="/translate", tags=["Translation"])
 
 TRANSLATE_MAX_CHARS = 2_000  # same as in frontend/src/shared/domain.ts
 
@@ -93,44 +64,3 @@ def translation_status() -> Dict[str, Any]:
     a failed request.
     """
     return check_availability()
-
-
-@router.post("", include_in_schema=True)
-@router.post("/", include_in_schema=False)
-async def translate_text(request: TranslationRequest) -> Dict[str, Any]:
-    """
-    Translates English text into Maa using the community-trained LoRA adapter.
-
-    The first call downloads the base model and adapter (~3.5 GB) and can take
-    several minutes; subsequent calls take a few seconds on CPU.
-
-    Note: the adapter was trained on a small parallel corpus (sacreBLEU 7.2,
-    chrF++ 36.5). Output captures the meaning but may vary in spelling from
-    standard orthography, so it should be reviewed by a Maa speaker before it is
-    relied on for anything community-facing.
-    """
-    return with_notices(await _run(
-        lambda translator: translator.translate(
-            request.text,
-            request.target_language,
-            request.max_new_tokens,
-            request.source_language,
-        )
-    ))
-
-
-@router.post("/batch")
-async def translate_batch(request: BatchTranslationRequest) -> Dict[str, Any]:
-    """Translates several short texts across supported language pairs."""
-    results = await _run(
-        lambda translator: translator.translate_batch(
-            request.texts, request.target_language, request.source_language
-        )
-    )
-
-    return {
-        "count": len(results),
-        "results": results,
-        "license": "cc-by-nc-4.0 (non-commercial use only)",
-        "review_recommended": True,
-    }

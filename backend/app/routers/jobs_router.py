@@ -63,7 +63,7 @@ def _refuse_without_translator() -> None:
 
 @router.post("/translate", status_code=status.HTTP_202_ACCEPTED)
 def start_translation(request: TranslationRequest, user: CurrentUser) -> JobStarted:
-    """The result is what POST /api/translate returns."""
+    """The result is the translation, its languages and license, and whether a speaker must check it."""
     _refuse_without_translator()
     return _start(user, "translate", request.model_dump())
 
@@ -78,7 +78,7 @@ def start_batch_translation(request: BatchTranslationRequest, user: CurrentUser)
 def start_transcription(
     user: CurrentUser, audio: UploadFile = File(...), language: str = Form("english", pattern=r"^\w{0,20}$")
 ) -> JobStarted:
-    """The result is what POST /api/transcribe returns. The recording is deleted afterwards."""
+    """The result has the transcript, language and model. The recording is deleted afterwards."""
     check_language(language)
     return _start(user, "transcribe", {"language": language}, read_upload(audio))
 

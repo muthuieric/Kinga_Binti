@@ -20,7 +20,7 @@ class BodySizeLimitMiddleware:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
 
-        is_upload = scope["path"].startswith(("/api/transcribe", "/api/jobs/transcribe"))
+        is_upload = scope["path"].startswith("/api/jobs/transcribe")
         limit = MAX_UPLOAD_BYTES if is_upload else MAX_JSON_BYTES
         declared = dict(scope["headers"]).get(b"content-length", b"")
         if declared.isdigit() and int(declared) > limit:

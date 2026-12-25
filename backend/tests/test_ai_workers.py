@@ -2,7 +2,6 @@
 
 import io
 import tempfile
-import threading
 import time
 import wave
 from concurrent.futures import ThreadPoolExecutor
@@ -11,6 +10,7 @@ from contextlib import contextmanager
 import pytest
 from fastapi.testclient import TestClient
 
+from app import worker
 from app.config import settings
 from app.main import app
 from app.nlp import translator as translator_module
@@ -138,36 +138,6 @@ def test_an_unknown_start_is_refused(monkeypatch):
         MaaTranslator()
 
 
-def test_other_requests_are_answered_during_a_translation(monkeypatch):
-    started, release = threading.Event(), threading.Event()
-
-    class Slow:
-        _loaded = True
-
-        def translate(self, *_):
-            started.set()
-            assert release.wait(10)
-            return {"target_language": "Maa"}
-
-    monkeypatch.setattr(translator_module, "_translator_instance", Slow())
-    # One client, entered once: all requests share one event loop, as on a server.
-    from app import database
-
-    monkeypatch.setattr("app.main.open_pool", lambda: None)
-    monkeypatch.setattr("app.main.close_pool", lambda: None)
-    assert database._pool is not None
-    with client, ThreadPoolExecutor(60) as pool:
-        # More translations than the 40 threads that answer ordinary requests.
-        waiting = [pool.submit(client.post, "/api/translate", json={"text": "x"}) for _ in range(50)]
-        try:
-            assert started.wait(10)
-            assert pool.submit(client.get, "/api/narratives").result(5).status_code == 200
-            assert not any(w.done() for w in waiting)
-        finally:
-            release.set()
-        assert {w.result(20).status_code for w in waiting} == {200}
-
-
 def cache_model(root, name, *files, commit="abc", ref="abc"):
     model = root / ("models--" + name.replace("/", "--"))
     (model / "snapshots" / commit).mkdir(parents=True)
@@ -229,15 +199,24 @@ class Whisper:
         return iter([type("Segment", (), {"text": " Habari "})]), None
 
 
+def transcribe_job(audio):
+    """The job after the worker had it, or the reply if it was refused at once."""
+    res = client.post("/api/jobs/transcribe", files={"audio": ("a.webm", audio, "audio/webm")})
+    if res.status_code != 202:
+        return res
+    assert worker.Worker().run_once()
+    return client.get(f"/api/jobs/{res.json()['id']}")
+
+
 @pytest.mark.parametrize(
     "audio, broken, status, text",
     [
-        (recording(1), False, 200, '"transcript":"Habari"'),
-        (recording(1), True, 500, "Please try again"),
-        (b"not audio", False, 400, "could not be read"),
-        (recording(1)[:20], False, 400, "could not be read"),
-        (recording(0), False, 400, "detail"),
-        (b"", False, 400, "empty"),
+        (recording(1), False, "completed", '"transcript":"Habari"'),
+        (recording(1), True, "queued", "Please try again"),  # it is tried again later
+        (b"not audio", False, "failed", "could not be read"),
+        (recording(1)[:20], False, "failed", "could not be read"),
+        (recording(0), False, "failed", "error_message"),
+        (b"", False, None, "empty"),
     ],
 )
 def test_transcription_leaves_no_files_behind(monkeypatch, tmp_path, audio, broken, status, text):
@@ -245,8 +224,8 @@ def test_transcription_leaves_no_files_behind(monkeypatch, tmp_path, audio, brok
     model.broken = broken
     monkeypatch.setattr(transcribe, "_load_model", lambda: (model, "cpu"))
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
-    res = client.post("/api/transcribe", files={"audio": ("a.webm", audio, "audio/webm")})
-    assert res.status_code == status, res.text
+    res = transcribe_job(audio)
+    assert res.json().get("status") == status, res.text
     assert text in res.text
     assert "secret" not in res.text
     assert list(tmp_path.iterdir()) == []
@@ -254,5 +233,5 @@ def test_transcription_leaves_no_files_behind(monkeypatch, tmp_path, audio, brok
 
 def test_missing_ffmpeg_is_not_blamed_on_the_recording(monkeypatch, tmp_path):
     monkeypatch.setenv("PATH", str(tmp_path))
-    res = client.post("/api/transcribe", files={"audio": ("a.wav", recording(1), "audio/wav")})
-    assert res.status_code == 503
+    res = transcribe_job(recording(1))
+    assert res.json()["status"] != "completed" and "could not be read" not in res.text

@@ -160,7 +160,6 @@ The web app's texts are in `frontend/src/shared/messages/`: `en.ts`, `sw.ts` and
 │   │   ├── config.py               # Settings
 │   │   ├── security.py             # Passwords, tokens and the role table (ACCESS)
 │   │   ├── accounts.py             # Users, sessions and the audit log
-│   │   ├── ai_worker.py            # One thread per AI model, for the routes that answer directly
 │   │   ├── jobs.py                 # The job queue
 │   │   ├── worker.py               # Runs the jobs: python -m app.worker
 │   │   ├── database.py             # PostgreSQL connection pool and queries
@@ -224,8 +223,6 @@ The web app's texts are in `frontend/src/shared/messages/`: `en.ts`, `sw.ts` and
 | `GET` | `/api/lexicon` | Cultural and dialect lexicon used by the classifier |
 | `POST` | `/api/lexicon/term` | Add a term (admins). Stored in PostgreSQL and used for every later analysis, in all organizations |
 | `GET` | `/api/translate/status` | Whether English→Maasai translation is available (deps/weights) |
-| `POST` | `/api/translate` | Translate English text into Maasai (NLLB + LoRA adapter) |
-| `POST` | `/api/translate/batch` | Translate up to 20 English texts per request |
 | `POST` | `/api/jobs/translate`, `/translate/batch`, `/transcribe`, `/classify` | Start a background job; answers `202` with its `id` |
 | `GET` | `/api/jobs/{id}` | Status (`queued`, `running`, `completed`, `failed`) and result of one of your own jobs |
 | `POST` | `/api/auth/login`, `/refresh`, `/logout` | Start, renew and end a session. The web gets HttpOnly cookies; other clients send `Authorization: Bearer <access_token>` |
@@ -242,15 +239,14 @@ text over the limit gets `422`. Narratives can have 10,000 characters, translati
 25 MB and 10 minutes, and other request bodies 10 MB (`413` above that). If stored data cannot be
 read, the API answers `503`, never an empty list.
 
-Translation and transcription each run one job at a time; further requests wait their turn. In CSV
+Translation and transcription run in the worker, one job at a time; further ones wait their turn. In CSV
 exports, text that a spreadsheet would run as a formula (starting with `=`, `+`, `-` or `@`) gets a
 leading apostrophe. The JSON export has the text unchanged.
 
 ### Background jobs
 On a CPU a translation can take minutes, longer than phones and proxies keep a request open. So the
-web and mobile apps start a job and ask for it every few seconds. `/api/translate` and
-`/api/transcribe` still answer directly, which suits scripts, but they load a second copy of the model
-into the API.
+web and mobile apps start a job and ask for it until it is done. There is no other way to translate or
+transcribe, so only the worker ever holds a model.
 
 The worker takes one job at a time with `FOR UPDATE SKIP LOCKED`, so more workers can run side by
 side; each needs memory for its own models. A failed job is tried again after 10 and 20 seconds. If a

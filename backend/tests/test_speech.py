@@ -26,10 +26,9 @@ def no_model(monkeypatch):
     monkeypatch.setattr(transcribe, "_load_model", load)
 
 
-@pytest.mark.parametrize("path", ["/api/transcribe", "/api/jobs/transcribe"])
 @pytest.mark.parametrize("language", ["maa", "Maa", "mas", "Maasai", "masai", "luo"])
-def test_maa_and_unknown_languages_are_refused(path, language, no_model, owner):
-    res = client.post(path, files={"audio": ("a.webm", b"voice")}, data={"language": language})
+def test_maa_and_unknown_languages_are_refused(language, no_model, owner):
+    res = client.post("/api/jobs/transcribe", files={"audio": ("a.webm", b"voice")}, data={"language": language})
     assert res.status_code == 400, res.text
     expected = "Unknown language" if language == "luo" else "Please type the story"
     assert expected in res.json()["detail"]

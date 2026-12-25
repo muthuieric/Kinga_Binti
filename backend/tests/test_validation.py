@@ -9,7 +9,7 @@ from typing import get_args
 import pytest
 from fastapi.testclient import TestClient
 
-from app import body_limit, schemas, signals
+from app import body_limit, schemas, signals, worker
 from app.main import app
 from app.routers import narratives, transcribe, translate
 from test_storage import SUBMISSION
@@ -80,8 +80,8 @@ def test_forms_and_api_accept_the_same_values():
 
 @pytest.mark.parametrize("text", ["   ", "x" * (translate.TRANSLATE_MAX_CHARS + 1)], ids=["blank", "too long"])
 def test_translation_text_is_limited(text):
-    assert client.post("/api/translate", json={"text": text}).status_code == 422
-    assert client.post("/api/translate/batch", json={"texts": ["ok", text]}).status_code == 422
+    assert client.post("/api/jobs/translate", json={"text": text}).status_code == 422
+    assert client.post("/api/jobs/translate/batch", json={"texts": ["ok", text]}).status_code == 422
 
 
 @pytest.mark.parametrize("chunked", [False, True])
@@ -98,7 +98,16 @@ def test_oversized_bodies_are_refused(monkeypatch, chunked):
 
 
 def upload(data):
-    return client.post("/api/transcribe", files={"audio": ("a.wav", data, "audio/wav")})
+    return client.post("/api/jobs/transcribe", files={"audio": ("a.wav", data, "audio/wav")})
+
+
+def problem_with(data):
+    """Why the worker refused a recording."""
+    job_id = upload(data).json()["id"]
+    assert worker.Worker().run_once()
+    job = client.get(f"/api/jobs/{job_id}").json()
+    assert job["status"] == "failed"
+    return job["error_message"]
 
 
 def test_audio_is_limited_before_any_model_loads(monkeypatch):
@@ -109,9 +118,7 @@ def test_audio_is_limited_before_any_model_loads(monkeypatch):
     monkeypatch.setattr(transcribe, "MAX_AUDIO_BYTES", 100_000)
     assert upload(b"x" * 100_001).status_code == 413
 
-    bad = upload(b"not audio")
-    assert bad.status_code == 400
-    assert "ffmpeg" not in bad.text
+    assert "ffmpeg" not in problem_with(b"not audio")
 
     monkeypatch.setattr(transcribe, "MAX_AUDIO_SECONDS", 2)
     long_recording = io.BytesIO()
@@ -120,6 +127,4 @@ def test_audio_is_limited_before_any_model_loads(monkeypatch):
         wf.setsampwidth(2)
         wf.setframerate(8000)
         wf.writeframes(b"\0\0" * 8000 * 4)
-    res = upload(long_recording.getvalue())
-    assert res.status_code == 400
-    assert "long" in res.json()["detail"]
+    assert "long" in problem_with(long_recording.getvalue())

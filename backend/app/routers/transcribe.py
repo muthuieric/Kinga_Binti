@@ -1,8 +1,7 @@
 """
 Speech-to-text with faster-whisper (CTranslate2, INT8) on CPU.
 
-Accepts an audio file (webm/ogg/wav/mp4) in multipart form data and returns the transcribed text.
-The apps use /api/jobs/transcribe instead, which cannot time out.
+Recordings (webm/ogg/wav/mp4) come in as jobs (/api/jobs/transcribe), and the worker transcribes them.
 
 STT_MODEL in .env chooses the model:
   whisper-small       the default (~480 MB), downloaded on first use
@@ -24,10 +23,8 @@ import wave
 from functools import lru_cache
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
-from fastapi.concurrency import run_in_threadpool
+from fastapi import APIRouter, HTTPException, UploadFile, status
 
-from ..ai_worker import AIWorker
 from ..config import settings
 
 logger = logging.getLogger(__name__)
@@ -42,7 +39,6 @@ class InvalidAudio(ValueError):
 
 
 router = APIRouter(prefix="/transcribe", tags=["Speech to Text"])
-_worker = AIWorker("transcriber")
 
 # ---------------------------------------------------------------------------
 # Languages
@@ -242,37 +238,3 @@ def read_upload(audio: UploadFile) -> bytes:
 def transcribe_status() -> Dict[str, Any]:
     """Which speech model this server uses, and whether it is ready."""
     return _check_availability()
-
-
-@router.post("")
-@router.post("/")
-async def transcribe_audio(
-    audio: UploadFile = File(..., description="Audio file (webm/ogg/wav/mp4)"),
-    language: Optional[str] = Form(
-        default="english",
-        description="Source language: english | swahili | auto",
-    ),
-) -> Dict[str, Any]:
-    """
-    Transcribes uploaded audio with the model in STT_MODEL. Answers 400 for Maa.
-
-    Returns:
-        { "transcript": str, "language": str, "model": str }
-    """
-    check_language(language)
-    audio_bytes = await run_in_threadpool(read_upload, audio)
-    try:
-        return await _worker.run(transcribe_recording, audio_bytes, language)
-    except InvalidAudio as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-    except RuntimeError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc),
-        )
-    except Exception:
-        logger.exception("Transcription error")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Transcription failed. Please try again.",
-        )

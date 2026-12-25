@@ -44,8 +44,6 @@ def test_an_engine_that_is_not_set_up_is_reported_and_not_retried(engine, name, 
     engine(name)
     status = client.get("/api/translate/status").json()
     assert status["available"] is False and reason in status["reason"]
-    res = client.post("/api/translate", json={"text": "Hello.", "target_language": "swahili"})
-    assert res.status_code == 503 and reason in res.json()["detail"]
     job = {"payload_json": {"text": "Hello.", "target_language": "maa", "source_language": "english",
                             "max_new_tokens": 9}}
     with pytest.raises(worker.JobRefused, match="not available on this server"):

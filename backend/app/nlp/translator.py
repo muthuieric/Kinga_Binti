@@ -11,7 +11,7 @@ Design notes
   first call to get_translator(). This keeps the API bootable on machines that
   have not provisioned the model (and on CI).
 - CPU friendly: inference is synchronous and can take seconds on CPU, so callers
-  must run it in a worker thread (see ai_worker.py) to avoid blocking the event loop.
+  must keep it out of the API: app/worker.py runs it as a job.
 - One translation at a time: the source language is set on the shared tokenizer and
   the Maa adapter is switched on the shared model, so a lock covers each translation.
 - Availability reporting: check_availability() returns a structured report so the
