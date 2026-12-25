@@ -321,20 +321,26 @@ it("a reviewer sees the app's guess and the recorded label on Overview and Stori
     expect(within(page(name)).queryByText("Shown after a review")).not.toBeInTheDocument();
   }
   const after = await details();
-  for (const part of ["FGM", "84%", "kisu", "a note", "Child marriage"]) expect(after).toContain(part);
+  for (const part of ["FGM", "84%", "kisu", "a note", "Child marriage"])
+    expect(after).toContain(part);
 });
 
 it.each<[Role, boolean]>([
   ["reviewer", true],
   ["coordinator", false],
-])("tells a %s that the guess and label filters find only reviewed stories: %s", async (role, told) => {
-  stories();
-  renderWithQuery(<ExplorerClient />, { role });
-  click("Filters");
-  expect(screen.getByLabelText("The app's guess")).toBeInTheDocument();
-  // Under the filters for the app's guess and for the label.
-  expect(screen.queryAllByText(/only stories that have been reviewed/)).toHaveLength(told ? 2 : 0);
-});
+])(
+  "tells a %s that the guess and label filters find only reviewed stories: %s",
+  async (role, told) => {
+    stories();
+    renderWithQuery(<ExplorerClient />, { role });
+    click("Filters");
+    expect(screen.getByLabelText("The app's guess")).toBeInTheDocument();
+    // Under the filters for the app's guess and for the label.
+    expect(screen.queryAllByText(/only stories that have been reviewed/)).toHaveLength(
+      told ? 2 : 0,
+    );
+  },
+);
 
 it.each<[Role, boolean]>([
   ["reviewer", false],

@@ -235,7 +235,9 @@ export default function ReviewClient() {
       <QueryNotice query={query} what={t("what_review")} />
       {!!query.data?.own && (
         <div className="mb-5">
-          <Notice tone="info" role="note">{t("reviewOwn", { n: query.data.own })}</Notice>
+          <Notice tone="info" role="note">
+            {t("reviewOwn", { n: query.data.own })}
+          </Notice>
         </div>
       )}
       {item && (
