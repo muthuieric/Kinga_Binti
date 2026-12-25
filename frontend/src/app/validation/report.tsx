@@ -5,10 +5,11 @@ import { EmptyState } from "@/components/EmptyState";
 import { Notice } from "@/components/Notice";
 import { QueryNotice } from "@/components/QueryNotice";
 import { useValidationReport } from "@/hooks/use-queries";
-import { useT } from "@/lib/i18n";
+import { optionLabel, useT } from "@/lib/i18n";
 import {
   BACKEND_LABEL,
   MACRO_F1_TARGET,
+  NARRATIVE_LANGUAGES,
   REVIEW_STATES,
   SMALL_SAMPLE,
   type Category,
@@ -155,10 +156,46 @@ function Figures({ report }: { report: ValidationReport }) {
             })}
           </dl>
         </section>
-        <Reviews counts={report.reviews} />
+        <div className="space-y-6">
+          {report.by_language && <Languages scores={report.by_language} />}
+          <Reviews counts={report.reviews} />
+        </div>
       </div>
       <Technical report={report} small={small} />
     </>
+  );
+}
+
+/** One figure for all languages could hide that the app does badly in one of them. */
+function Languages({ scores }: { scores: NonNullable<ValidationReport["by_language"]> }) {
+  const { t } = useT();
+  const names = [...new Set<string>([...NARRATIVE_LANGUAGES, ...Object.keys(scores)])];
+  return (
+    <section className="card-soft p-5 sm:p-6">
+      <h2 className="type-section">{t("accLanguages")}</h2>
+      <dl className="mt-2 divide-y">
+        {names.map((name) => {
+          const s = scores[name];
+          return (
+            <div key={name} className="flex flex-wrap justify-between gap-x-4 py-3.5">
+              <dt>{optionLabel(t, name)}</dt>
+              <dd className={s ? "font-semibold tabular-nums" : "type-meta"}>
+                {s
+                  ? t("accOf", { k: Math.round(s.accuracy * s.stories), n: s.stories })
+                  : t("accNoTopic")}
+              </dd>
+              {s && (
+                <dd className="type-meta w-full tabular-nums">
+                  {s.stories < SMALL_SAMPLE
+                    ? t("accLanguageSmall")
+                    : `Macro F1: ${s.macro_f1.toFixed(2)}`}
+                </dd>
+              )}
+            </div>
+          );
+        })}
+      </dl>
+    </section>
   );
 }
 

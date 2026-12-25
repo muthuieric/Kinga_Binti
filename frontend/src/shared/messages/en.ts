@@ -408,6 +408,8 @@ export const en = {
   accTopics: "What the app found, by topic",
   accFound: "Found {k} of {n}",
   accNoTopic: "No stories to compare",
+  accLanguages: "Matched people, by language",
+  accLanguageSmall: "Too few stories to judge this language",
   accPeople: "Do reviewers agree with each other?",
   accPeopleDesc:
     "Two reviewers read each story without knowing of each other's answer. Where they differ, someone else decides.",

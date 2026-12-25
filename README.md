@@ -27,7 +27,7 @@ Narratives can be entered in **English**, **Swahili (Kiswahili)** or **Maa**, ar
 2. **Consent gate** — Submissions without explicit consent (`consent_given: false`) are rejected immediately with HTTP 400. Nothing is stored or analysed without it.
 3. **Trilingual NLP analysis** — The backend matches the text against keyword lexicons for English, Swahili and Maa dialect terms; a trained model can take over the topic later, see [Training a topic model](#training-a-topic-model). It returns a suggested category (FGM / Child Marriage / Other harmful norm / None), a score with per-class breakdown, detected cultural markers, and a stance. Keywords cannot tell support from survivor testimony or denial, so matches without advocacy terms are marked **Needs review** for a person to assess. Everyday uses such as "cutting trees" or "nywele kukatwa" do not count as FGM, but are still marked for review. "Mahali" (place) counts as bride price only in phrases such as "mahali kulipwa", where it stands for "mahari".
 4. **Explainable result** — After saving, "What the app noticed" marks the detected words in the story. It is closed at first, because the narrator may still see the screen; weights and scores are under "Technical details". Field workers never get the analysis, because the narrator is often next to them. Reviewers get it only once the story has a saved review, so that it cannot influence their answer. The server leaves it out of its replies in both cases.
-5. **Review** — A reviewer reads each story in the review queue and says what it is about, and whether it reports harm, speaks in favour of or against the practice, or none of these. The app's guess is shown only after that answer is saved, here and on every other page. The accuracy page compares the guesses with these answers, and warns while there are fewer than 30 stories to compare. "Not sure" is left out.
+5. **Review** — A reviewer reads each story in the review queue and says what it is about, and whether it reports harm, speaks in favour of or against the practice, or none of these. The app's guess is shown only after that answer is saved, here and on every other page. The accuracy page compares the guesses with these answers, for all stories and for each language, and warns while there are fewer than 30 stories to compare. "Not sure" is left out.
 6. **Signals & downloads** — "Signals recorded" counts per sub-county what reviewers found, without a risk level. The map is shaded by how many stories were reviewed, not by what was found; with fewer than 5 reviewed stories it says "Too few stories to tell". Stories can be searched and filtered, and downloaded with exactly the filters on the screen: as a table without the story text (CSV), or with the full text (JSON) after a second confirmation.
 7. **Works offline** — If the server cannot be reached, narratives are kept encrypted on the phone or in the browser and sent later. See [Offline use](#offline-use).
 
@@ -493,6 +493,10 @@ into a cloud service that the approval does not name, and delete the download af
    ```
    This prints macro F1, Cohen's Kappa and the measured tokens per second for the model, next to the
    keywords on the same stories, and saves them in `report.json`.
+   With few stories, also run `crossvalidate` instead of `train`, with the same options. It divides the
+   stories into 5 folds (`--folds`) with a similar mix of topics and languages, trains 5 models, and tests
+   each story once with a model that has not seen it. It takes about 5 times as long, never uses the
+   `--holdout-org`, prints the average and the spread, and saves no model.
 4. Copy `backend/models/topic-classifier` to the server, set `TOPIC_CLASSIFIER=model` in `.env` and restart.
    The app refuses a model that was not better than the keywords.
 
@@ -724,6 +728,7 @@ weights cached locally), opt in explicitly:
 
 ## 10. Security & Consent
 
+- **Ethical model.** [docs/ethical-model.md](docs/ethical-model.md) is a draft on consent, data sovereignty and trust. It lists what the app enforces, what people must do, and what is still to be decided before field use.
 - **Consent is mandatory.** No narrative is stored or analysed without `consent_given: true`.
 - **Pseudonymisation.** Narrative text is separated from metadata; records receive a pseudonymised token (`KB-NAR-XXXXXXXX`).
 - **Consent ledger.** At `/ethics`, coordinators and admins see what the consent log says about each narrative of their organization: recorded at submission, stated in the old files, withdrawn, or nothing. It does not claim legal compliance, or that anyone checked the consent independently.

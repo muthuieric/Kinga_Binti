@@ -218,6 +218,8 @@ def get_corpus_validation_report(user: CurrentUser, include_synthetic: bool = Fa
 
     return {
         **classifier_engine.compute_validation_metrics(gts, preds),
+        "by_language": classifier_engine.metrics_by_language(
+            gts, preds, [r["language"] for r in valid_records]),
         "reviewed": sum(r["review_label"] is not None for r in valid_records),
         "reviews": count_reviews(user),
         # Between two reviewers; everything above is between people and the app.

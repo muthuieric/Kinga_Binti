@@ -403,6 +403,8 @@ export const sw: Record<Key, string> = {
   accTopics: "Kile programu ilichotambua, kwa mada",
   accFound: "Ilitambua {k} kati ya {n}",
   accNoTopic: "Hakuna simulizi za kulinganisha",
+  accLanguages: "Ililingana na watu, kwa lugha",
+  accLanguageSmall: "Simulizi ni chache mno kuipima lugha hii",
   accPeople: "Je, wakaguzi wanakubaliana?",
   accPeopleDesc:
     "Wakaguzi wawili husoma kila simulizi bila kujua jibu la mwenzake. Wakitofautiana, mtu mwingine huamua.",

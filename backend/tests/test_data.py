@@ -211,6 +211,7 @@ def test_not_sure_is_stored_as_such_and_never_evaluated(owner):
 
     report = client.get("/api/narratives/validation-report").json()
     assert (report["total_evaluated"], report["confusion_matrix"]["None"]["None"]) == (2, 1)
+    assert {name: part["stories"] for name, part in report["by_language"].items()} == {"Swahili": 2}
     assert client.get("/api/narratives/lexicon-evaluation").json()["total_evaluated"] == 2
     items = [{**SUBMISSION, "label": label} for label in ("None", "Not sure")]
     imported = client.post("/api/narratives/batch-import", json={"narratives": items}).json()

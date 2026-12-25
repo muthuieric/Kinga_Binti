@@ -713,3 +713,17 @@ it.each([
   ];
   expect(cells.slice(0, 4).map((c) => c.textContent)).toEqual([String(n - 1), "0", "0", "1"]);
 });
+
+it("shows the accuracy of each language, and which one has too few stories", async () => {
+  const by_language = {
+    Swahili: { stories: 40, accuracy: 0.9, macro_f1: 0.81 },
+    Maa: { stories: 5, accuracy: 0.2, macro_f1: 0.1 },
+  };
+  stubFetch(() => jsonResponse({ ...EMPTY_REPORT, total_evaluated: 45, by_language }));
+  renderWithQuery(<Report />);
+  await screen.findByRole("heading", { name: "Matched people, by language" });
+  const row = (name: string) => screen.getByText(name).parentElement!;
+  expect(row("Kiswahili")).toHaveTextContent("Kiswahili36 of 40Macro F1: 0.81");
+  expect(row("Maa")).toHaveTextContent("Maa1 of 5Too few stories to judge this language");
+  expect(row("English")).toHaveTextContent("EnglishNo stories to compare");
+});

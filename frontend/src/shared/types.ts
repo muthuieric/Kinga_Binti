@@ -198,6 +198,8 @@ export interface ValidationReport {
     string,
     { precision: number; recall: number; f1_score: number; support: number }
   >;
+  /** Keyed by the English name of the language. Missing from a server that is older than the page. */
+  by_language?: Record<string, { stories: number; accuracy: number; macro_f1: number }>;
   /** Annotated label → predicted label → count. */
   confusion_matrix: Record<string, Record<string, number>>;
 }

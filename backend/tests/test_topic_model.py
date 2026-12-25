@@ -193,3 +193,46 @@ def test_too_few_stories(tmp_path, tiny_base, capsys):
     assert json.loads((output / "report.json").read_text())["usable"] is False
     script.main(["check", str(stories)])
     assert "Not enough yet" in capsys.readouterr().out
+
+
+def test_folds_are_alike_and_share_no_text():
+    stories = [script.Story(f"simulizi {i}", ("Swahili", "Maa")[i % 8 // 4], LABELS[i % 4]) for i in range(200)]
+    stories += [s._replace(text=s.text.upper() + "!") for s in stories[:5]]
+    folds = script.make_folds(stories, 5)
+    assert sorted(s for fold in folds for s in fold) == sorted(stories)
+    # The order of the file makes no difference.
+    assert [set(fold) for fold in folds] == [set(fold) for fold in script.make_folds(stories[::-1], 5)]
+    for i, fold in enumerate(folds):
+        texts = {script._normal(s.text) for s in fold}
+        for label in LABELS:
+            for language in ("Swahili", "Maa"):
+                assert len({script._normal(s.text) for s in fold if s[1:] == (language, label)}) == 5
+        for other in folds[i + 1:]:
+            assert not texts & {script._normal(s.text) for s in other}
+
+
+def test_cross_validation(tmp_path, tiny_base, monkeypatch, capsys):
+    stories = write(tmp_path, [record(i, LABELS[i % 4]) for i in range(160)]
+                    + [record(i, LABELS[i % 4], source_org="Group B") for i in range(500, 520)])
+    arguments = ["crossvalidate", str(stories), "--holdout-org", "Group B", "--folds", "4",
+                 "--base-model", str(tiny_base), "--learning-rate", "0.01", "--epochs", "20", "--patience", "20"]
+    before, fit, seen = set(tmp_path.rglob("*")), script.fit, []
+
+    def watch(parts, args):
+        texts = {name: {s.text for s in part} for name, part in parts.items()}
+        assert not (texts["test"] & texts["learn"] or texts["test"] & texts["choose"] or texts["choose"] & texts["learn"])
+        seen.extend(texts["test"])
+        return fit(parts, args)
+
+    monkeypatch.setattr(script, "fit", watch)
+    script.main(arguments)
+    printed = capsys.readouterr().out
+    assert len(seen) == len(set(seen)) == 160  # each once, and none of the external organisation
+    assert "4-fold cross-validation: 160 stories, each tested once" in printed
+    assert "standard deviation" in printed and "Swahili: macro F1" in printed
+    assert "simulizi" not in printed
+    assert set(tmp_path.rglob("*")) == before  # saves nothing
+
+    few = write(tmp_path, [record(i, LABELS[i % 4]) for i in range(40)])
+    with pytest.raises(SystemExit, match="Not enough reviewed stories"):
+        script.main(["crossvalidate", str(few), "--base-model", str(tiny_base)])

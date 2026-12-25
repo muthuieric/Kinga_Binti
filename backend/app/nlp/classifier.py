@@ -244,5 +244,17 @@ class HarmfulPracticeClassifier:
             "confusion_matrix": matrix
         }
 
+    def metrics_by_language(
+        self, ground_truths: List[str], predictions: List[str], languages: List[str]
+    ) -> Dict[str, Dict[str, Any]]:
+        """The scores of each language, so that a good one cannot hide a bad one."""
+        result = {}
+        for language in sorted(set(languages)):
+            rows = [i for i, name in enumerate(languages) if name == language]
+            part = self.compute_validation_metrics(
+                [ground_truths[i] for i in rows], [predictions[i] for i in rows])
+            result[language] = {"stories": len(rows), "accuracy": part["accuracy"], "macro_f1": part["macro_f1"]}
+        return result
+
 
 classifier_engine = HarmfulPracticeClassifier()

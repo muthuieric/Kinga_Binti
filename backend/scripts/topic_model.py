@@ -4,6 +4,7 @@ Trains and tests a model that says what a story is about (FGM, child marriage, o
     python -m scripts.topic_model check    stories.json [--holdout-org NAME]
     python -m scripts.topic_model train    stories.json [--holdout-org NAME] [--output FOLDER]
     python -m scripts.topic_model evaluate stories.json [--holdout-org NAME] [--model FOLDER]
+    python -m scripts.topic_model crossvalidate stories.json [--holdout-org NAME] [--folds 5]
 
 stories.json is the JSON download from the Stories page. It contains what people said: keep it on an
 encrypted disk, never upload it to a service that the ethics approval does not name, and delete it
@@ -16,6 +17,8 @@ tests, unverified records, and answers of "Not sure".
 - Stories of a --holdout-org (repeatable) are never learned from. They are the external test.
 - The others are divided by their text: 70 % to learn, 15 % to choose the best round, 15 % to test.
   A story stays in its part when more are added, and the same text is never in two parts.
+- `crossvalidate` ignores that division. It trains one model per fold, tests each on stories it has
+  not seen, and keeps none of them. The result is steadier when there are few stories.
 
 Training needs a GPU to finish in reasonable time. `check` only counts and needs nothing.
 """
@@ -26,6 +29,7 @@ import json
 import os
 import random
 import re
+import statistics
 import sys
 import time
 from collections import Counter
@@ -124,19 +128,20 @@ def _range(truth: List[str], guesses: List[str]) -> List[float]:
     return [scores[12], scores[487]]
 
 
+def guess_labels(model: TopicModel, stories: List[Story]) -> List[str]:
+    """The model's answers. As in the app, the keywords answer for stories that are too long."""
+    keywords = keyword_labels([s.text for s in stories], [s.language for s in stories])
+    guesses = [model.predict(s.text) for s in stories]
+    return [max(g, key=g.get) if g else word for g, word in zip(guesses, keywords)]
+
+
 def _scores(stories: List[Story], guesses: List[str]) -> Dict[str, Any]:
     truth = [s.label for s in stories]
     all_scores = classifier_engine.compute_validation_metrics(truth, guesses)
-    by_language = {}
-    for language in sorted({s.language for s in stories}):
-        rows = [i for i, s in enumerate(stories) if s.language == language]
-        part = classifier_engine.compute_validation_metrics(
-            [truth[i] for i in rows], [guesses[i] for i in rows])
-        by_language[language] = {"stories": len(rows), "accuracy": part["accuracy"], "macro_f1": part["macro_f1"]}
     return {
         **{k: all_scores[k] for k in ("accuracy", "macro_f1", "cohens_kappa", "per_class", "confusion_matrix")},
         "macro_f1_95_percent": _range(truth, guesses),
-        "by_language": by_language,
+        "by_language": classifier_engine.metrics_by_language(truth, guesses, [s.language for s in stories]),
     }
 
 
@@ -233,11 +238,7 @@ def fit(parts: Dict[str, List[Story]], args: argparse.Namespace) -> TopicModel:
             schedule.step()
             optimizer.zero_grad()
             losses.append(loss.item())
-        guesses = []
-        current = TopicModel(model, tokenizer)
-        for s in parts["choose"]:
-            guess = current.predict(s.text)
-            guesses.append(max(guess, key=guess.get) if guess else keyword_labels([s.text], [s.language])[0])
+        guesses = guess_labels(TopicModel(model, tokenizer), parts["choose"])
         f1 = classifier_engine.compute_validation_metrics(
             [s.label for s in parts["choose"]], guesses)["macro_f1"]
         print(f"Round {epoch}: loss {sum(losses) / len(losses):.3f}, macro F1 {f1:.2f}", flush=True)
@@ -295,10 +296,73 @@ def train(parts: Dict[str, List[Story]], args: argparse.Namespace) -> None:
         print("To use it, set TOPIC_CLASSIFIER=model in .env and restart.")
 
 
+# --- Cross-validation --------------------------------------------------------------------------
+
+
+def make_folds(stories: List[Story], k: int) -> List[List[Story]]:
+    """k folds with a similar mix of topics and languages. The same text is never in two folds."""
+    same_text: Dict[str, List[Story]] = {}
+    for s in stories:
+        same_text.setdefault(_normal(s.text), []).append(s)
+    # The hash mixes the order, and gives the same folds every time.
+    groups = sorted(same_text.items(), key=lambda item: (
+        item[1][0].label, item[1][0].language, hashlib.sha256(item[0].encode()).hexdigest()))
+    folds: List[List[Story]] = [[] for _ in range(k)]
+    for i, (_, group) in enumerate(groups):
+        folds[i % k] += group
+    return folds
+
+
+def cross_validate(parts: Dict[str, List[Story]], args: argparse.Namespace) -> None:
+    """Every story is tested once, by a model that neither learned from it nor was chosen with it."""
+    k = args.folds
+    folds = make_folds(parts["learn"] + parts["choose"] + parts["test"], k)
+    rounds = [{
+        "test": folds[i],
+        "choose": folds[(i + 1) % k],
+        "learn": [s for j, fold in enumerate(folds) if j not in (i, (i + 1) % k) for s in fold],
+    } for i in range(k)]
+    found = [f"fold {i}, {problem}" for i, r in enumerate(rounds, 1) for problem in problems(r)]
+    if found and not args.try_out:
+        raise SystemExit("Not enough reviewed stories yet:\n  " + "\n  ".join(found))
+    if not all(folds):
+        raise SystemExit("Even trying it out needs stories in every fold.")
+
+    stories: List[Story] = []
+    answers: Dict[str, List[str]] = {"model": [], "keywords": []}
+    f1: Dict[str, List[float]] = {"model": [], "keywords": []}
+    for i, part in enumerate(rounds, 1):
+        print(f"\nFold {i} of {k}: {len(part['learn'])} stories to learn from, {len(part['test'])} to test")
+        test = part["test"]
+        guesses = {
+            "model": guess_labels(fit(part, args), test),
+            "keywords": keyword_labels([s.text for s in test], [s.language for s in test]),
+        }
+        stories += test
+        for who, labels in guesses.items():
+            answers[who] += labels
+            f1[who].append(classifier_engine.compute_validation_metrics(
+                [s.label for s in test], labels)["macro_f1"])
+        print(f"Fold {i}: macro F1 {f1['model'][-1]:.2f}, keywords {f1['keywords'][-1]:.2f}", flush=True)
+
+    print(f"\n{k}-fold cross-validation: {len(stories)} stories, each tested once")
+    for who in ("model", "keywords"):
+        r = _scores(stories, answers[who])
+        print(f"  {who:<9} macro F1 {statistics.mean(f1[who]):.2f} on average"
+              f" (standard deviation {statistics.stdev(f1[who]):.2f} between folds)")
+        print(f"  {'':<9} all folds together: macro F1 {r['macro_f1']:.2f},"
+              f" kappa {r['cohens_kappa']:.2f}, accuracy {r['accuracy']:.2f}")
+        for language, x in r["by_language"].items():
+            print(f"  {'':<9} {language}: macro F1 {x['macro_f1']:.2f} from {x['stories']} stories")
+    print("No model was saved. These figures are about the way of training, not about one model.")
+    if found:
+        print("Only a try-out with too few stories: the figures mean nothing.")
+
+
 def main(arguments: Optional[List[str]] = None) -> None:
     parser = argparse.ArgumentParser(description="Train and test the topic model.")
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("check", "train", "evaluate"):
+    for name in ("check", "train", "evaluate", "crossvalidate"):
         sub = commands.add_parser(name)
         sub.add_argument("stories", type=Path, help="JSON download from the Stories page")
         sub.add_argument("--holdout-org", action="append", default=[], help="organisation to test with only")
@@ -306,6 +370,9 @@ def main(arguments: Optional[List[str]] = None) -> None:
             sub.add_argument("--model", type=Path, default=MODEL_DIR)
         if name == "train":
             sub.add_argument("--output", type=Path, default=MODEL_DIR)
+        if name == "crossvalidate":
+            sub.add_argument("--folds", type=int, default=5, choices=range(3, 11), help="3 to 10")
+        if name in ("train", "crossvalidate"):
             sub.add_argument("--base-model", default=BASE_MODEL)
             sub.add_argument("--revision", help="commit of the base model")
             sub.add_argument("--epochs", type=int, default=10)
@@ -313,7 +380,7 @@ def main(arguments: Optional[List[str]] = None) -> None:
             sub.add_argument("--batch-size", type=int, default=16)
             sub.add_argument("--learning-rate", type=float, default=2e-5)
             sub.add_argument("--try-out", action="store_true",
-                             help="also with too few stories; the app refuses the result")
+                             help="also with too few stories; the figures mean nothing then")
     args = parser.parse_args(arguments)
     parts = read_stories(args.stories, args.holdout_org)
     print_counts(parts)
@@ -322,6 +389,8 @@ def main(arguments: Optional[List[str]] = None) -> None:
         print("\n".join(["Not enough yet:", *found]) if found else "Enough to train.")
     elif args.command == "train":
         train(parts, args)
+    elif args.command == "crossvalidate":
+        cross_validate(parts, args)
     else:
         model = TopicModel.load(args.model)
         for name, title in (("test", "Test"), ("external", "External test")):

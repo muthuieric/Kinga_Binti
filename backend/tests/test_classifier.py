@@ -146,3 +146,10 @@ def test_mahali_does_not_hide_fgm():
     result = analyse("Ukeketaji ulifanyika mahali pa siri.", "Swahili")
     assert result["prediction_label"] == "FGM"
     assert [m["term"] for m in result["detected_markers"]] == ["ukeketaji"]
+
+
+def test_a_good_language_does_not_hide_a_bad_one():
+    scores = classifier_engine.metrics_by_language(
+        ["FGM", "None", "FGM", "None"], ["FGM", "None", "None", "None"], ["Swahili", "Swahili", "Maa", "Maa"])
+    assert {name: (x["stories"], x["accuracy"]) for name, x in scores.items()} == {
+        "Swahili": (2, 1.0), "Maa": (2, 0.5)}
