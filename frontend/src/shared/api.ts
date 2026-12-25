@@ -31,8 +31,10 @@ const TRANSLATE_LIMIT_MS = 10 * 60_000;
 // A 10-minute recording takes minutes on a CPU, and the first one downloads the model.
 const TRANSCRIBE_LIMIT_MS = 15 * 60_000;
 const UPLOAD_TIMEOUT_MS = 5 * 60_000;
-const POLL_FIRST_MS = 500;
-const POLL_MAX_MS = 3_000;
+// Asks often at first, so that a result is shown soon after it is ready.
+const POLL_FIRST_MS = 300;
+const POLL_GROWTH = 1.2;
+const POLL_MAX_MS = 2_000;
 const EXPORT_TIMEOUT_MS = 120_000;
 
 const send = (method: "POST" | "PATCH", body?: unknown): RequestInit => ({
@@ -56,7 +58,11 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function waitForJob<T>(request: RequestFn, id: string, limitMs: number): Promise<T> {
   const end = Date.now() + limitMs;
   let started = false;
-  for (let wait = POLL_FIRST_MS; Date.now() < end; wait = Math.min(wait * 1.5, POLL_MAX_MS)) {
+  for (
+    let wait = POLL_FIRST_MS;
+    Date.now() < end;
+    wait = Math.min(wait * POLL_GROWTH, POLL_MAX_MS)
+  ) {
     await pause(wait);
     let job: Job<T>;
     try {

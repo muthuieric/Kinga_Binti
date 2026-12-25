@@ -21,7 +21,8 @@ from .database import (
 
 logger = logging.getLogger("worker")
 
-POLL_SECONDS = 1
+# Short, because someone is waiting. The question is one small query.
+POLL_SECONDS = 0.25
 CLEAN_UP_SECONDS = 60
 RENEW_SECONDS = 20
 
