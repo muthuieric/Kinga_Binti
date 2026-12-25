@@ -85,25 +85,26 @@ export function createRequest({
     const timer = controller && setTimeout(() => controller.abort(), timeoutMs);
     // FormData must set its own multipart boundary.
     const isForm = typeof FormData !== "undefined" && init.body instanceof FormData;
+    const headers = {
+      ...(isForm ? {} : { "Content-Type": "application/json" }),
+      ...auth?.headers?.(),
+      ...(init.headers as Record<string, string> | undefined),
+    };
     try {
       const res = await fetch(`${baseUrl}${path}`, {
         ...init,
         ...(controller ? { signal: controller.signal } : {}),
         ...(credentials ? { credentials } : {}),
-        headers: {
-          ...(isForm ? {} : { "Content-Type": "application/json" }),
-          ...auth?.headers?.(),
-          ...(init.headers as Record<string, string> | undefined),
-        },
+        headers,
       });
       if (!res.ok) throw new HttpError(await readErrorDetail(res), res.status);
       return (res.status === 204 ? undefined : await res.json()) as T;
     } catch (e) {
-      if (controller && (e as Error | undefined)?.name === "AbortError") {
-        throw new NetworkError(timeoutMessage);
-      }
-      if (e instanceof TypeError) throw new NetworkError(networkErrorMessage ?? e.message);
-      throw e;
+      // An answer that is not JSON is still an answer.
+      if (e instanceof HttpError || e instanceof SyntaxError) throw e;
+      if (controller?.signal.aborted) throw new NetworkError(timeoutMessage);
+      // Browsers throw a TypeError for a failed connection, Expo an error class of its own.
+      throw new NetworkError(networkErrorMessage ?? errorMessage(e, "The server was not reached."));
     } finally {
       if (timer) clearTimeout(timer);
     }

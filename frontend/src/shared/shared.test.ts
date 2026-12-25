@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { jsonResponse, stubFetch } from "@/test/helpers";
 import { createApi } from "./api";
 import { languageCode, pseudonym, toCategory } from "./domain";
-import { createRequest, insecureAddress } from "./http";
+import { createRequest, insecureAddress, isUnreachable } from "./http";
 
 const api = createApi(createRequest({ baseUrl: "http://api" }));
 
@@ -191,4 +191,28 @@ it.each([
   [() => job({ status: "running" }), "taking too long"],
 ])("says why a job gave no result (%#)", async (reply, message) => {
   expect((await translateWith([reply])).outcome).toContain(message);
+});
+
+it.each([
+  ["a browser", new TypeError("Failed to fetch")],
+  ["the phone app", new Error("fetch failed: Unable to resolve host")],
+])("knows a failed connection in %s, so that the story is kept", async (_, failure) => {
+  vi.stubGlobal("fetch", () => Promise.reject(failure));
+  const error = await createRequest({ baseUrl: "http://x" })("/api/y").catch((e: unknown) => e);
+  expect(isUnreachable(error)).toBe(true);
+  expect((error as Error).message).toBe(failure.message);
+});
+
+it("knows a timeout whatever the error is called", async () => {
+  vi.stubGlobal(
+    "fetch",
+    (_: string, { signal }: RequestInit) =>
+      new Promise((_resolve, reject) =>
+        signal!.addEventListener("abort", () => reject(new Error("fetch failed: aborted"))),
+      ),
+  );
+  const request = createRequest({ baseUrl: "", defaultTimeoutMs: 10, timeoutMessage: "Too slow" });
+  const error = await request("/x").catch((e: unknown) => e);
+  expect(isUnreachable(error)).toBe(true);
+  expect((error as Error).message).toBe("Too slow");
 });
