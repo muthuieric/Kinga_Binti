@@ -12,6 +12,7 @@ const NAV: { href: string; k: Key }[] = [
   { href: "/dashboard", k: "dashboard" },
   { href: "/capture", k: "capture" },
   { href: "/translate", k: "translate" },
+  { href: "/review", k: "review" },
   { href: "/explorer", k: "explorer" },
   { href: "/map", k: "map" },
   { href: "/validation", k: "validation" },

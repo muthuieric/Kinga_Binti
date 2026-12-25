@@ -156,9 +156,10 @@ it("asks for a new password before anything else", async () => {
   expect(auth.changePassword).toHaveBeenCalledWith("temporary one", "my own password");
 });
 
-const PAGES = ["/", "/dashboard", "/capture", "/translate", "/explorer", "/map", "/validation"];
+const WORKER = ["/", "/dashboard", "/capture", "/translate", "/explorer"];
+const PAGES = [...WORKER.slice(0, 4), "/review", "/explorer", "/map", "/validation"];
 it.each<[Role, string[]]>([
-  ["field_worker", PAGES.slice(0, 5)],
+  ["field_worker", WORKER],
   ["reviewer", PAGES],
   ["coordinator", [...PAGES, "/ethics"]],
   ["admin", [...PAGES, "/ethics", "/admin/users"]],
@@ -178,12 +179,17 @@ it("explains a page that the role may not open", () => {
 });
 
 it("does not ask for accuracy figures a field worker may not see", async () => {
-  const stats = { total_narratives: 1, by_category: {}, by_sub_county: {} };
+  const stats = {
+    total_narratives: 1,
+    by_sub_county: {},
+    signals_by_sub_county: {},
+    by_review: {},
+  };
   const fetch = stubFetch((url) => jsonResponse(url.endsWith("/stats") ? stats : []));
   renderWithQuery(<Overview />, { role: "field_worker" });
-  expect(await screen.findByText("Narratives stored")).toBeInTheDocument();
+  expect(await screen.findByText("Stories stored")).toBeInTheDocument();
   expect(fetch.mock.calls.some(([url]) => url.includes("validation"))).toBe(false);
-  expect(screen.queryByText("Macro F1")).not.toBeInTheDocument();
+  expect(screen.queryByText("App matched people")).not.toBeInTheDocument();
 });
 
 it.each<[Role, boolean]>([
@@ -195,14 +201,15 @@ it.each<[Role, boolean]>([
     detected_markers: [{ term: "kisu", category: "FGM", meaning: "knife" }],
     cultural_context_notes: "a note",
   });
-  const signals = { total: 1, fgm: 1, child_marriage: 0, advocacy: 0 };
+  const signals = { total: 1, harm: 1, advocacy: 0, neutral: 0, needs_review: 0, enough: false };
   const stats = {
     total_narratives: 1,
     by_category: { FGM: 1 },
     by_sub_county: { "Narok North": 1 },
     signals_by_sub_county: { "Narok North": signals },
+    by_review: { waiting: 1 },
   };
-  const report = { total_evaluated: 0 };
+  const report = { total_evaluated: 0, accuracy: 0 };
   // Even if the server did send it.
   stubFetch((url) =>
     jsonResponse(url.endsWith("/stats") ? stats : url.includes("validation") ? report : [row]),
@@ -210,16 +217,18 @@ it.each<[Role, boolean]>([
   const { container } = renderWithQuery(<Overview />, { role });
   fireEvent.click(await screen.findByRole("button", { name: /^Show story/ }));
   expect(screen.getByText("Mfano wa simulizi")).toBeInTheDocument();
-  expect(await screen.findByText("Narratives stored")).toBeInTheDocument();
-  expect(/FGM|signal/i.test(container.textContent!)).toBe(shown);
+  expect(await screen.findByText("Stories stored")).toBeInTheDocument();
+  expect(/FGM|signal|guess|harm/i.test(container.textContent!)).toBe(shown);
 
   cleanup();
   renderWithQuery(<ExplorerClient />, { role });
-  fireEvent.click(await screen.findByRole("button", { name: "Inspect" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Details/ }));
   const dialog = within(screen.getByRole("dialog"));
   fireEvent.click(dialog.getByRole("button", { name: "Show story" }));
   expect(dialog.getByText("Mfano wa simulizi")).toBeInTheDocument();
-  expect(/FGM|84%|NLP|kisu|a note|Descriptive/.test(document.body.textContent!)).toBe(shown);
+  expect(/FGM|84%|guess|kisu|a note|Descriptive|Reviewed/.test(document.body.textContent!)).toBe(
+    shown,
+  );
 });
 
 it.each<[Role, boolean, boolean]>([
@@ -229,8 +238,8 @@ it.each<[Role, boolean, boolean]>([
 ])("explorer offers a %s export: %s, withdrawal: %s", async (role, exports, withdraws) => {
   stubFetch(() => jsonResponse([narrative()]));
   renderWithQuery(<ExplorerClient />, { role });
-  const inspect = await screen.findByRole("button", { name: "Inspect" });
-  expect(!!screen.queryByRole("button", { name: "Export CSV" })).toBe(exports);
+  const inspect = await screen.findByRole("button", { name: /^Details/ });
+  expect(!!screen.queryByRole("button", { name: "Download…" })).toBe(exports);
   fireEvent.click(inspect);
   expect(!!screen.queryByRole("button", { name: "Withdraw consent" })).toBe(withdraws);
 });
@@ -243,24 +252,12 @@ it("explorer withdraws consent only after a confirmation", async () => {
     return jsonResponse({ status: "revoked" });
   });
   renderWithQuery(<ExplorerClient />, { role: "field_worker" });
-  fireEvent.click(await screen.findByRole("button", { name: "Inspect" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Details/ }));
   fireEvent.click(screen.getByRole("button", { name: "Withdraw consent" }));
   expect(fetch).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole("button", { name: "Yes, delete it" }));
-  expect(await screen.findByText(/No narratives match/)).toBeInTheDocument();
-  expect(screen.queryByText("Record details")).not.toBeInTheDocument();
-});
-
-it("exports go through the logged export route", async () => {
-  const fetch = stubFetch((url) =>
-    url.includes("/export")
-      ? jsonResponse({ detail: "db down" }, 503)
-      : jsonResponse([narrative()]),
-  );
-  renderWithQuery(<ExplorerClient />);
-  fireEvent.click(await screen.findByRole("button", { name: "Export CSV" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Nothing was exported. db down");
-  expect(fetch.mock.calls.at(-1)![0]).toContain("/api/export");
+  expect(await screen.findByText(/No stories match/)).toBeInTheDocument();
+  expect(screen.queryByText("About this story")).not.toBeInTheDocument();
 });
 
 it("admins add, change and deactivate users, but not themselves", async () => {
@@ -319,6 +316,7 @@ it("returns only to pages of this app after the login", () => {
     expect(next(bad)).toBe("/dashboard");
   }
   expect(nextPage("", "field_worker")).toBe("/capture");
+  expect(nextPage("", "reviewer")).toBe("/review");
 });
 
 it("the server redirects page requests without a session", () => {

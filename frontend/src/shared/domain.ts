@@ -15,6 +15,28 @@ export const BACKEND_LABEL: Record<Category, string> = {
   none: "None",
 };
 
+/** What a reviewer says a story does. Speaking against a practice is never counted as harm. */
+export const STANCES = [
+  "harm_reported",
+  "opposition_or_advocacy",
+  "neutral_or_context",
+  "needs_review",
+] as const;
+/** Verified and corrected: the reviewer chose the same label as the app, or another one. */
+export const REVIEW_STATES = ["waiting", "verified", "corrected", "flagged"] as const;
+export const REVIEW_NOTES_MAX_CHARS = 500;
+/** A sub-county with fewer reviewed stories is not described. The server decides. */
+export const MIN_REVIEWED = 5;
+
+/** With fewer compared stories, accuracy figures are shown with a warning. A rule of thumb. */
+export const SMALL_SAMPLE = 30;
+
+/** The day in Kenya (UTC+3), as the server's date filters count it: 2026-12-31. */
+export const kenyanDay = (iso: string) => {
+  const time = Date.parse(iso);
+  return Number.isNaN(time) ? "" : new Date(time + 3 * 3_600_000).toISOString().slice(0, 10);
+};
+
 /** For a field worker who cannot tell. Such narratives are left out of the accuracy figures. */
 export const LABEL_NOT_SURE = "Not sure";
 export const LABELS = [...Object.values(BACKEND_LABEL), LABEL_NOT_SURE];

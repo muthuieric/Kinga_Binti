@@ -9,7 +9,7 @@ import { useCan } from "@/lib/auth";
 import { optionLabel, useT } from "@/lib/i18n";
 import { useOnHide, useReveal } from "@/lib/privacy";
 import { errorMessage } from "@/shared/http";
-import { pseudonym, toPercent } from "@/shared/domain";
+import { kenyanDay, pseudonym, toPercent } from "@/shared/domain";
 import type { NarrativeRecord } from "@/shared/types";
 
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
@@ -51,7 +51,7 @@ function Withdraw({ id, onWithdrawn }: { id: string; onWithdrawn: () => void }) 
       <button
         disabled={step === "busy"}
         onClick={step === "idle" ? () => setStep("confirm") : withdraw}
-        className="rounded-full border border-destructive/40 px-4 py-1.5 text-sm text-destructive disabled:opacity-50"
+        className="min-h-12 rounded-full border border-destructive/40 px-5 text-sm text-destructive disabled:opacity-50"
       >
         {step === "busy" ? t("withdrawing") : step === "confirm" ? t("withdrawYes") : t("withdraw")}
       </button>
@@ -81,17 +81,19 @@ export function RecordDialog({
     [t("ageBand"), optionLabel(t, r.age_band)],
     [t("gender"), optionLabel(t, r.gender)],
     [t("sourceOrg"), r.source_org],
-    [t("dateCollected"), r.date_collected],
+    [t("dateCollected"), kenyanDay(r.date_collected)],
     [t("origin"), t(`origin_${r.origin}`)],
-    [t("groundTruth"), optionLabel(t, r.label)],
     [t("consent"), t(`consent_${r.consent_status}`)],
+    [t(r.review_label ? "reviewRecorded" : "groundTruth"), optionLabel(t, r.label)],
   ];
   if (maySeeAnalysis) {
-    const predicted = optionLabel(t, r.prediction_label ?? "—");
-    details.push(
-      [t("prediction"), `${predicted} (${toPercent(r.prediction_score)}%)`],
-      [t("stance"), r.discourse_stance ?? "—"],
-    );
+    details.push([t("reviewStatus"), t(`state_${r.review_status ?? "waiting"}`)]);
+    if (r.review_label && r.review_stance)
+      details.push(
+        [t("reviewAnswer"), optionLabel(t, r.review_label)],
+        [t("reviewStance"), t(`stance_${r.review_stance}`)],
+      );
+    details.push([t("prediction"), optionLabel(t, r.prediction_label ?? "—")]);
   }
   return (
     // Radix keeps the focus inside, and closes on Escape or a click outside.
@@ -107,7 +109,7 @@ export function RecordDialog({
             }}
             className="max-h-[85vh] w-full max-w-2xl overflow-auto rounded-2xl bg-card p-6"
           >
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex flex-wrap items-center gap-2 justify-between">
               <Dialog.Title className="font-display text-xl">{t("recordDetails")}</Dialog.Title>
               <div className="flex gap-2">
                 {/* The page's own button cannot be reached while the dialog is open. */}
@@ -118,10 +120,7 @@ export function RecordDialog({
               </div>
             </div>
             <div className="space-y-3 text-sm">
-              <div className="grid grid-cols-2 gap-3">
-                <Section label={t("record")}>
-                  <p className="font-mono">{r.narrative_id}</p>
-                </Section>
+              <div className="grid gap-3 min-[400px]:grid-cols-2">
                 <Section label={t("pseudonym")}>
                   <p className="font-mono">{pseudonym(r.narrative_id)}</p>
                 </Section>
@@ -147,7 +146,7 @@ export function RecordDialog({
                   <div className="mt-1 flex flex-wrap gap-2">
                     {r.detected_markers.map((m, i) => (
                       <span key={i} className="rounded-full border px-3 py-1 text-xs">
-                        <b>{m.term}</b> · {m.meaning} · w {m.weight}
+                        <b>{m.term}</b> · {m.meaning}
                       </span>
                     ))}
                   </div>
@@ -158,6 +157,26 @@ export function RecordDialog({
                   <p className="mt-1 rounded-xl bg-muted p-3 text-sm">{r.cultural_context_notes}</p>
                 </Section>
               )}
+              <details>
+                <summary className="flex min-h-12 cursor-pointer items-center font-medium">
+                  {t("technical")}
+                </summary>
+                <div className="space-y-3">
+                  <Section label={t("fullId")}>
+                    <p className="font-mono break-all">{r.narrative_id}</p>
+                  </Section>
+                  {maySeeAnalysis && (
+                    <>
+                      <Section label={t("guessScore")}>
+                        <p>{toPercent(r.prediction_score)}%</p>
+                      </Section>
+                      <Section label={t("guessStance")}>
+                        <p>{r.discourse_stance ?? "—"}</p>
+                      </Section>
+                    </>
+                  )}
+                </div>
+              </details>
               {mayWithdraw && <Withdraw id={r.narrative_id} onWithdrawn={onWithdrawn} />}
             </div>
           </Dialog.Content>

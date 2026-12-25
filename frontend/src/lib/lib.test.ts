@@ -1,11 +1,9 @@
 import { expect, it, vi } from "vitest";
 import { api } from "./api";
 import { toAnalysis } from "./analysis";
-import { SUB_COUNTY_NAMES } from "@/shared/domain";
-import { toCsv } from "./csv";
+import { SUB_COUNTY_NAMES, kenyanDay } from "@/shared/domain";
 import { ruleBasedGlossary } from "./glossary";
 import { SUB_COUNTIES } from "./kingabinti";
-import { buildCountyData, riskLevel } from "./risk-map";
 
 it("converts a backend analysis for the result panel", () => {
   const a = toAnalysis(
@@ -44,52 +42,13 @@ it("drafts from the glossary, longest phrases first, repeatably", () => {
   expect(ruleBasedGlossary("Stop child marriage")).toEqual(expected);
 });
 
-it("counts only real narratives on the risk map", () => {
-  const empty = buildCountyData({});
-  expect(empty).toHaveLength(11);
-  for (const c of empty) {
-    expect(c).toMatchObject({ fgm: 0, cm: 0, total: 0, advocacy: 0 });
-    expect(riskLevel(c, "risk")).toBe(0);
-  }
-  const live = buildCountyData({
-    "Narok North": { total: 2, fgm: 1, child_marriage: 0, advocacy: 1 },
-    Elsewhere: { total: 9, fgm: 9, child_marriage: 0, advocacy: 0 },
-  }).find((c) => c.name === "Narok North")!;
-  expect(live).toMatchObject({ fgm: 1, cm: 0, total: 2, advocacy: 1 });
-  expect(riskLevel(live, "adv")).toBe(1);
-  expect(riskLevel(live, "risk")).toBe(1);
-  expect(riskLevel({ ...live, fgm: 41, cm: 22 }, "risk")).toBe(4);
+it("counts days as the server does, in Kenyan time", () => {
+  expect(kenyanDay("2026-03-01T20:59:00+00:00")).toBe("2026-03-01");
+  expect(kenyanDay("2026-03-01T21:00:00+00:00")).toBe("2026-03-02");
+  expect(kenyanDay("")).toBe("");
 });
 
-it("puts each CSV record on its own line", () => {
-  expect(
-    toCsv(
-      ["id", "n"],
-      [
-        ["a", 1],
-        ["b", 2],
-      ],
-    ),
-  ).toBe("id,n\na,1\nb,2");
-});
-
-it("quotes CSV cells and never exports a formula", () => {
-  const rows = [
-    ["a,b", 'say "x"', "two\nlines"],
-    ["=1+1", "+254", "-x"],
-    ["@a", '\t=HYPERLINK("x")', -5],
-  ];
-  expect(toCsv(["h,1", "b", "c"], rows)).toBe(
-    [
-      '"h,1",b,c',
-      '"a,b","say ""x""","two\nlines"',
-      "'=1+1,'+254,'-x",
-      `'@a,"'\t=HYPERLINK(""x"")",-5`,
-    ].join("\n"),
-  );
-});
-
-it("has a risk-map entry for every backend sub-county", () => {
+it("lists every backend sub-county", () => {
   expect(SUB_COUNTIES.map((s) => s.name).sort()).toEqual([...SUB_COUNTY_NAMES].sort());
 });
 

@@ -8,6 +8,9 @@ import type {
   NarrativeRecord,
   NarrativeSubmission,
   NewUser,
+  ReviewQueue,
+  ReviewResult,
+  ReviewSubmission,
   SessionResponse,
   StatsResponse,
   SubmitResponse,
@@ -39,7 +42,7 @@ const send = (method: "POST" | "PATCH", body?: unknown): RequestInit => ({
 
 const post = (body?: unknown) => send("POST", body);
 
-function toQuery(params: NarrativeFilters): string {
+function toQuery(params: NarrativeFilters & { format?: "csv" | "json" }): string {
   const qs = Object.entries(params)
     .filter(([, v]) => v)
     .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
@@ -112,8 +115,28 @@ export function createApi(request: RequestFn) {
     /** One page, newest first. */
     narratives: (filters: NarrativeFilters = {}) =>
       request<NarrativeRecord[]>(`/api/narratives${toQuery(filters)}`),
-    exportNarratives: () =>
-      request<NarrativeRecord[]>("/api/export?format=json", undefined, EXPORT_TIMEOUT_MS),
+    /** One story at a time, so that no more of them are in memory than needed. */
+    reviewQueue: (state: "waiting" | "flagged", skip: number) =>
+      request<ReviewQueue>(`/api/reviews/queue?state=${state}&limit=1&offset=${skip}`),
+    review: (id: string, review: ReviewSubmission) =>
+      request<ReviewResult>(`/api/reviews/${id}`, post(review)),
+    /** How many stories an export with these filters contains. */
+    countExport: (filters: NarrativeFilters) =>
+      request<{ count: number }>(`/api/export/count${toQuery(filters)}`),
+    /** A table without the stories. */
+    exportCsv: (filters: NarrativeFilters) =>
+      request<string>(
+        `/api/export${toQuery({ ...filters, format: "csv" })}`,
+        undefined,
+        EXPORT_TIMEOUT_MS,
+      ),
+    /** With the full text of the stories. */
+    exportJson: (filters: NarrativeFilters) =>
+      request<NarrativeRecord[]>(
+        `/api/export${toQuery({ ...filters, format: "json" })}`,
+        undefined,
+        EXPORT_TIMEOUT_MS,
+      ),
     stats: () => request<StatsResponse>("/api/stats"),
     validationReport: () => request<ValidationReport>("/api/narratives/validation-report"),
     ethicsLedger: async () => {

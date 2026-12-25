@@ -2,29 +2,32 @@ import { memo } from "react";
 import { CatBadge } from "@/components/CatBadge";
 import { StoryText } from "@/components/StoryText";
 import { optionLabel, useT, type Key } from "@/lib/i18n";
-import { languageCode, pseudonym, toCategory, toPercent } from "@/shared/domain";
+import { kenyanDay, pseudonym, toCategory } from "@/shared/domain";
 import type { NarrativeRecord } from "@/shared/types";
 
-const COLUMNS: Key[] = [
-  "record",
-  "narrative",
-  "lang",
-  "subCounty",
-  "groundTruth",
-  "prediction",
-  "conf",
-  "inspect",
-];
-
-const ANALYSIS_COLUMNS: Key[] = ["prediction", "conf"];
+const COLUMNS: Key[] = ["record", "narrative", "language", "subCounty", "groundTruth"];
+const ANALYSIS_COLUMNS: Key[] = ["reviewStatus", "prediction"];
 
 function MessageRow({ children }: { children: React.ReactNode }) {
   return (
-    <tr>
-      <td colSpan={COLUMNS.length} className="px-4 py-12 text-center text-muted-foreground">
+    <tr className="block md:table-row">
+      <td
+        colSpan={COLUMNS.length + ANALYSIS_COLUMNS.length + 1}
+        className="block px-4 py-12 text-center text-muted-foreground md:table-cell"
+      >
         {children}
       </td>
     </tr>
+  );
+}
+
+/** On a phone, each cell is a line of a card and says what it is. */
+function Cell({ name, children }: { name?: string; children: React.ReactNode }) {
+  return (
+    <td className="block py-1.5 md:table-cell md:px-4 md:py-3 md:align-top">
+      {name && <span className="mr-2 text-sm text-muted-foreground md:hidden">{name}:</span>}
+      {children}
+    </td>
   );
 }
 
@@ -46,19 +49,21 @@ export const NarrativesTable = memo(function NarrativesTable({
   onInspect,
 }: NarrativesTableProps) {
   const { t } = useT();
+  const columns = [...COLUMNS, ...(showAnalysis ? ANALYSIS_COLUMNS : [])];
   return (
-    <div className="card-soft overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead className="bg-muted text-left text-xs uppercase tracking-wider text-muted-foreground">
+    <div className="md:card-soft md:overflow-x-auto">
+      <table className="block w-full text-sm md:table">
+        <thead className="hidden bg-muted text-left text-muted-foreground md:table-header-group">
           <tr>
-            {COLUMNS.filter((c) => showAnalysis || !ANALYSIS_COLUMNS.includes(c)).map((h) => (
+            {columns.map((h) => (
               <th key={h} className="px-4 py-3 font-semibold">
                 {t(h)}
               </th>
             ))}
+            <td />
           </tr>
         </thead>
-        <tbody className="divide-y">
+        <tbody className="block space-y-3 md:table-row-group md:divide-y">
           {loading && <MessageRow>{t("loading")}</MessageRow>}
           {error && (
             <MessageRow>
@@ -67,33 +72,38 @@ export const NarrativesTable = memo(function NarrativesTable({
           )}
           {!loading && !error && !rows.length && <MessageRow>{t("noMatches")}</MessageRow>}
           {rows.map((r) => (
-            <tr key={r.narrative_id} className="hover:bg-muted/50">
-              <td className="px-4 py-3 font-mono text-xs">
-                {r.narrative_id}
-                <p className="text-muted-foreground">{(r.date_collected || "").slice(0, 10)}</p>
-              </td>
-              <td className="max-w-md px-4 py-3">
+            <tr key={r.narrative_id} className="card-soft block p-4 md:table-row">
+              <Cell>
+                <span className="font-mono font-semibold whitespace-nowrap">
+                  {pseudonym(r.narrative_id)}
+                </span>
+                <span className="ml-3 text-muted-foreground md:ml-0 md:block">
+                  {kenyanDay(r.date_collected)}
+                </span>
+              </Cell>
+              <td className="block max-w-md py-1.5 md:table-cell md:px-4 md:py-3 md:align-top">
                 <StoryText text={r.narrative} code={pseudonym(r.narrative_id)} />
               </td>
-              <td className="px-4 py-3 uppercase text-xs font-bold">{languageCode(r.language)}</td>
-              <td className="px-4 py-3">{r.sub_county}</td>
-              <td className="px-4 py-3">{optionLabel(t, r.label)}</td>
+              <Cell name={t("language")}>{optionLabel(t, r.language)}</Cell>
+              <Cell name={t("subCounty")}>{r.sub_county}</Cell>
+              <Cell name={t("groundTruth")}>{optionLabel(t, r.review_label ?? r.label)}</Cell>
               {showAnalysis && (
                 <>
-                  <td className="px-4 py-3">
+                  <Cell name={t("reviewStatus")}>{t(`state_${r.review_status ?? "waiting"}`)}</Cell>
+                  <Cell name={t("prediction")}>
                     <CatBadge c={toCategory(r.prediction_label)} />
-                  </td>
-                  <td className="px-4 py-3">{toPercent(r.prediction_score)}%</td>
+                  </Cell>
                 </>
               )}
-              <td className="px-4 py-3">
+              <Cell>
                 <button
                   onClick={() => onInspect(r)}
-                  className="rounded-full border px-3 py-1 text-xs"
+                  className="min-h-12 w-full rounded-full border bg-card px-4 text-sm md:w-auto"
                 >
                   {t("inspect")}
+                  <span className="sr-only"> {pseudonym(r.narrative_id)}</span>
                 </button>
-              </td>
+              </Cell>
             </tr>
           ))}
         </tbody>

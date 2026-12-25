@@ -8,6 +8,7 @@ export const queryKeys = {
   stats: ["stats"] as const,
   validationReport: ["validation-report"] as const,
   ethicsLedger: ["ethics-ledger"] as const,
+  reviewQueue: ["review-queue"] as const,
 };
 
 /** All narratives that match, one page at a time. */
@@ -26,6 +27,18 @@ export const useLatestNarratives = (limit: number) =>
   useQuery({
     queryKey: [...queryKeys.narratives, "latest", limit],
     queryFn: () => api.narratives({ limit }),
+  });
+
+/**
+ * The next story to review after the ones that were skipped. `round` asks again after a review.
+ * It is not asked for again in between, because the story must not change while someone reads it.
+ */
+export const useReviewQueue = (state: "waiting" | "flagged", skip: number, round: number) =>
+  useQuery({
+    queryKey: [...queryKeys.reviewQueue, state, skip, round],
+    queryFn: () => api.reviewQueue(state, skip),
+    staleTime: Infinity,
+    gcTime: 0,
   });
 
 export const useStats = () => useQuery({ queryKey: queryKeys.stats, queryFn: api.stats });

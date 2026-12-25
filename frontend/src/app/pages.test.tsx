@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { SafetyBar } from "@/components/SafetyBar";
 import { drafts } from "@/lib/outbox";
@@ -22,7 +22,7 @@ import CaptureClient from "./capture/client";
 import { Overview } from "./dashboard/overview";
 import { Ledger } from "./ethics/ledger";
 import ExplorerClient from "./explorer/client";
-import MapClient from "./map/client";
+import SignalsClient from "./map/client";
 import { Report } from "./validation/report";
 
 let stored: Map<string, string>;
@@ -38,10 +38,10 @@ beforeEach(async () => {
 it("explorer debounces search and opens record details", async () => {
   const fetch = stubFetch(() => jsonResponse([narrative()]));
   renderWithQuery(<ExplorerClient />);
-  fireEvent.click(await screen.findByRole("button", { name: "Inspect" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Details/ }));
   expect(screen.getByRole("dialog")).toHaveTextContent("KB-NAR-ABCDEF12");
 
-  const box = screen.getByPlaceholderText(/Search text/);
+  const box = screen.getByPlaceholderText(/Search the text/);
   for (const value of ["m", "ma", "mah"]) fireEvent.change(box, { target: { value } });
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   expect(fetch.mock.calls[1]![0]).toContain("search=mah");
@@ -50,10 +50,10 @@ it("explorer debounces search and opens record details", async () => {
 it("record details are a real dialog", async () => {
   stubFetch(() => jsonResponse([narrative()]));
   renderWithQuery(<ExplorerClient />);
-  const inspect = await screen.findByRole("button", { name: "Inspect" });
+  const inspect = await screen.findByRole("button", { name: /^Details/ });
   inspect.focus();
   fireEvent.click(inspect);
-  const dialog = screen.getByRole("dialog", { name: "Record details" });
+  const dialog = screen.getByRole("dialog", { name: "About this story" });
   expect(dialog).toHaveAttribute("aria-modal", "true");
   await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
 
@@ -63,7 +63,9 @@ it("record details are a real dialog", async () => {
 });
 
 it("explorer loads further pages, then stops", async () => {
-  const all = Array.from({ length: 51 }, (_, i) => narrative({ narrative_id: `id-${i}` }));
+  const all = Array.from({ length: 51 }, (_, i) =>
+    narrative({ narrative_id: `id-${String(i).padStart(5, "0")}` }),
+  );
   const fetch = stubFetch((url) => {
     // Something was recorded in between, so the second page repeats a row.
     const offset = Number(new URL(url, "http://x").searchParams.get("offset") ?? 0);
@@ -71,8 +73,10 @@ it("explorer loads further pages, then stops", async () => {
   });
   renderWithQuery(<ExplorerClient />);
   fireEvent.click(await screen.findByRole("button", { name: "Load more" }));
-  expect(await screen.findByText("id-50")).toBeInTheDocument();
-  expect(screen.getAllByRole("button", { name: "Inspect" })).toHaveLength(51);
+  expect(
+    await screen.findByRole("button", { name: "Details KB-NAR-ID-00050" }),
+  ).toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: /^Details/ })).toHaveLength(51);
   expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
   expect(fetch.mock.calls.map(([url]) => url.split("?")[1])).toEqual([
     "limit=50",
@@ -417,13 +421,13 @@ it("lists cover the stories until one is asked for, and Hide covers it again", a
   expect(screen.queryByText("Mfano wa simulizi")).not.toBeInTheDocument();
   fireEvent.click(show);
   expect(screen.getByText("Mfano wa simulizi")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Inspect" }));
-  const record = screen.getByRole("dialog", { name: "Record details" });
+  fireEvent.click(screen.getByRole("button", { name: /^Details/ }));
+  const record = screen.getByRole("dialog", { name: "About this story" });
   expect(record).not.toHaveTextContent("Mfano wa simulizi");
   fireEvent.click(within(record).getByRole("button", { name: "Hide" }));
   fireEvent.click(await screen.findByRole("button", { name: "Open" }));
   expect(screen.queryByText("Mfano wa simulizi")).not.toBeInTheDocument();
-  expect(screen.queryByRole("dialog", { name: "Record details" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog", { name: "About this story" })).not.toBeInTheDocument();
 });
 
 it("the help button shows placeholders and no telephone number", () => {
@@ -446,7 +450,7 @@ it("ledger withdraws consent only after a confirmation that names the record", a
   renderWithQuery(<Ledger />);
   const buttons = await screen.findAllByRole("button", { name: "Withdraw consent" });
   fireEvent.click(buttons[1]!);
-  expect(screen.getByText(/permanently deletes the narrative KB-NAR-N2/)).toBeInTheDocument();
+  expect(screen.getByText(/permanently deletes the story KB-NAR-N2/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(screen.queryByText(/permanently deletes/)).not.toBeInTheDocument();
@@ -493,6 +497,7 @@ const EMPTY_STATS = {
   by_sub_county: {},
   by_stance: {},
   signals_by_sub_county: {},
+  by_review: {},
   by_consent: {},
 };
 const EMPTY_REPORT = {
@@ -502,6 +507,8 @@ const EMPTY_REPORT = {
   cohens_kappa: 0,
   per_class: {},
   confusion_matrix: {},
+  reviewed: 0,
+  reviews: { waiting: 0, verified: 0, corrected: 0, flagged: 0 },
 };
 const backend =
   (stats: object, report: object, rows: object[]) =>
@@ -513,7 +520,7 @@ const backend =
 it.each([
   ["dashboard", <Overview key="d" />, 3],
   ["validation", <Report key="v" />, 1],
-  ["map", <MapClient key="m" />, 1],
+  ["map", <SignalsClient key="m" />, 1],
   ["ledger", <Ledger key="l" />, 1],
 ])("%s shows an error and no figures when the backend fails", async (_, page, alerts) => {
   stubFetch(() => jsonResponse({ detail: "db down" }, 503));
@@ -525,52 +532,87 @@ it.each([
   expect(container).not.toHaveTextContent(/\d/);
 });
 
-it("map and hotspots use the server's counts of all narratives", async () => {
-  const signals = { total: 90, fgm: 60, child_marriage: 7, advocacy: 3 };
-  const stats = { ...EMPTY_STATS, signals_by_sub_county: { "Narok West": signals } };
-  stubFetch(backend(stats, EMPTY_REPORT, [narrative()]));
-  renderWithQuery(<MapClient />);
-  expect(await screen.findByText("90")).toBeInTheDocument();
-  renderWithQuery(<Overview />);
-  expect(await screen.findByText("67")).toBeInTheDocument();
+const SIGNALS = {
+  total: 9,
+  harm: 4,
+  advocacy: 2,
+  neutral: 1,
+  needs_review: 2,
+  harm_fgm: 3,
+  harm_child_marriage: 1,
+  enough: true,
+};
+const FEW = { ...SIGNALS, total: 3, harm: 1, advocacy: 0, neutral: 0, harm_fgm: 1, enough: false };
+
+it("the signals page shows plain numbers and never a risk level", async () => {
+  const places = { "Narok West": SIGNALS, "Kajiado East": FEW };
+  const stats = { ...EMPTY_STATS, total_narratives: 12, signals_by_sub_county: places };
+  stubFetch(backend(stats, EMPTY_REPORT, []));
+  const { container } = renderWithQuery(<SignalsClient />);
+  const west = (await screen.findByRole("heading", { name: "Narok West" })).closest("li")!;
+  expect(west).toHaveTextContent(
+    /Harm or concern reported4FGM: 3 · Child marriage: 1Speaking against it2Neither1Not reviewed, or unclear2$/,
+  );
+  const east = screen.getByRole("heading", { name: "Kajiado East" }).closest("li")!;
+  expect(east).toHaveTextContent(/Too few stories to tell. At least 5 must/);
+  expect(screen.getAllByText("No stories recorded")).toHaveLength(9);
+  expect(container).not.toHaveTextContent(/risk|critical|moderate|%/i);
 });
 
-it("dashboard shows the backend's figures", async () => {
-  const stats = { ...EMPTY_STATS, total_narratives: 8, by_category: { FGM: 6 } };
-  const report = { ...EMPTY_REPORT, total_evaluated: 7, macro_f1: 0.6981 };
+it("the overview counts reviews, and warns about a small comparison", async () => {
+  const stats = {
+    ...EMPTY_STATS,
+    total_narratives: 12,
+    by_review: { waiting: 5 },
+    signals_by_sub_county: { "Narok West": SIGNALS, "Kajiado East": FEW },
+  };
+  const report = { ...EMPTY_REPORT, total_evaluated: 7, accuracy: 0.7143 };
   stubFetch(backend(stats, report, [narrative()]));
   renderWithQuery(<Overview />);
-  expect(await screen.findByText("75% of narratives")).toBeInTheDocument();
-  expect(await screen.findByText("0.70")).toBeInTheDocument();
-  fireEvent.click(await screen.findByRole("button", { name: /^Show story/ }));
-  expect(screen.getByText("Mfano wa simulizi")).toBeInTheDocument();
-  expect(screen.getByText("0% of narratives")).toBeInTheDocument();
+  const card = async (label: string) =>
+    (await screen.findAllByText(label))[0]!.parentElement!.textContent;
+  expect(await card("Waiting for review")).toMatch(/review5Nobody/);
+  expect(await card("Harm or concern reported")).toMatch(/reported5Found/);
+  expect(await card("Speaking against it")).toMatch(/it2Found/);
+  expect(await card("App matched people")).toBe("App matched people5 of 7Too few to judge");
+  expect(await screen.findByText("Too few stories to tell")).toBeInTheDocument();
 });
 
-it("dashboard, validation and map have empty states", async () => {
+it("overview, accuracy and signals have empty states", async () => {
   stubFetch(backend(EMPTY_STATS, EMPTY_REPORT, []));
   renderWithQuery(<Overview />);
-  expect(await screen.findByText("No verified field narratives yet")).toBeInTheDocument();
-  expect(await screen.findByText("No signals recorded yet.")).toBeInTheDocument();
+  expect(await screen.findAllByText("No stories recorded yet.")).toHaveLength(2);
+  cleanup();
   renderWithQuery(<Report />);
-  expect(await screen.findByText(/nothing to evaluate/)).toBeInTheDocument();
-  renderWithQuery(<MapClient />);
-  expect(await screen.findAllByText("No data")).toHaveLength(11);
+  expect(await screen.findByText(/nothing to compare yet/)).toBeInTheDocument();
+  cleanup();
+  renderWithQuery(<SignalsClient />);
+  expect(await screen.findAllByText("No stories recorded")).toHaveLength(11);
+  expect(screen.getByRole("status")).toHaveTextContent("No stories recorded yet.");
 });
 
-it("validation shows the backend's report", async () => {
+it.each([
+  [5, true],
+  [40, false],
+])("accuracy of %s stories comes with a warning: %s", async (n, warned) => {
   const report = {
     ...EMPTY_REPORT,
-    total_evaluated: 5,
+    total_evaluated: n,
+    accuracy: 0.8,
     macro_f1: 0.4,
-    kappa_interpretation: "Moderate Agreement",
-    per_class: { FGM: { precision: 0.9, recall: 0.8, f1_score: 0.85, support: 5 } },
-    confusion_matrix: { FGM: { FGM: 4, None: 1 } },
+    kappa_interpretation: "Substantial Agreement",
+    per_class: { FGM: { precision: 0.9, recall: 0.8, f1_score: 0.85, support: n } },
+    confusion_matrix: { FGM: { FGM: n - 1, None: 1 } },
   };
   stubFetch(() => jsonResponse(report));
   renderWithQuery(<Report />);
-  expect(await screen.findByText("Moderate Agreement")).toBeInTheDocument();
-  const [matrix] = screen.getAllByRole("table");
-  const cells = [...matrix!.querySelectorAll("td")].map((c) => c.textContent);
-  expect(cells.slice(0, 4)).toEqual(["4", "0", "0", "1"]);
+  expect(await screen.findByText(new RegExp(`in ${n * 0.8} of ${n} stories`))).toBeInTheDocument();
+  expect(screen.getByText(`Found ${n - 1} of ${n}`)).toBeInTheDocument();
+  expect(!!screen.queryByText(/Too few stories to judge the app/)).toBe(warned);
+  expect(!!screen.queryByText("Substantial Agreement")).toBe(!warned);
+  expect(screen.getByText("Technical details").closest("details")).not.toHaveAttribute("open");
+  const cells = [
+    ...screen.getAllByRole("table", { hidden: true })[0]!.querySelectorAll("tbody td"),
+  ];
+  expect(cells.slice(0, 4).map((c) => c.textContent)).toEqual([String(n - 1), "0", "0", "1"]);
 });

@@ -16,6 +16,7 @@ const ALLOWED = {
   /** What the keywords suggest. The server does not send it to field workers at all. */
   seeAnalysis: ["reviewer", "coordinator", "admin"],
   readReports: ["reviewer", "coordinator", "admin"],
+  reviewStories: ["reviewer", "coordinator", "admin"],
   exportNarratives: ["coordinator", "admin"],
   readConsentLedger: ["coordinator", "admin"],
   /** Field workers only for the narratives they recorded, which are the only ones they see. */

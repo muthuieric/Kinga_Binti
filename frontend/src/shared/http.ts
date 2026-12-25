@@ -98,7 +98,9 @@ export function createRequest({
         headers,
       });
       if (!res.ok) throw new HttpError(await readErrorDetail(res), res.status);
-      return (res.status === 204 ? undefined : await res.json()) as T;
+      if (res.status === 204) return undefined as T;
+      const isCsv = res.headers.get("content-type")?.startsWith("text/csv");
+      return (isCsv ? await res.text() : await res.json()) as T;
     } catch (e) {
       // An answer that is not JSON is still an answer.
       if (e instanceof HttpError || e instanceof SyntaxError) throw e;

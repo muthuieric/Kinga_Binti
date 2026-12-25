@@ -1,20 +1,20 @@
 import { PageHead } from "@/components/PageHead";
+import { T } from "@/lib/i18n";
 import { pageMetadata } from "@/lib/metadata";
 import { Report } from "./report";
 
 export const metadata = pageMetadata(
-  "Field validation — Kinga Binti",
-  "Keyword-lexicon results compared against community annotations: Cohen's Kappa, Macro F1 and confusion matrix.",
-  "Keyword-lexicon results compared against community annotations.",
+  "Accuracy — Kinga Binti",
+  "How often the app's guess matches what people said a story is about.",
 );
 
-export default function Validation() {
+export default function Accuracy() {
   return (
     <>
       <PageHead
-        eyebrow="Step 5 · Review"
-        title="Field validation"
-        desc="What the keyword lexicon detected vs. human ground-truth annotations. No model is trained."
+        eyebrow={<T k="validation" />}
+        title={<T k="accTitle" />}
+        desc={<T k="accDesc" />}
       />
       <Report />
     </>

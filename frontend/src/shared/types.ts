@@ -1,5 +1,10 @@
 /** Request and response shapes of the FastAPI backend. Used by the web and mobile apps. */
 
+import type { REVIEW_STATES, STANCES } from "./domain";
+
+export type Stance = (typeof STANCES)[number];
+export type ReviewState = (typeof REVIEW_STATES)[number];
+
 export interface DetectedMarker {
   term: string;
   category: string;
@@ -69,6 +74,10 @@ export interface NarrativeRecord {
   discourse_stance: string | null;
   detected_markers: DetectedMarker[] | null;
   cultural_context_notes: string | null;
+  /** Null for field workers too. The label and stance are null until someone has reviewed it. */
+  review_status: ReviewState | null;
+  review_label: string | null;
+  review_stance: Stance | null;
   origin: "field" | "unverified" | "generated_sample" | "automated_test";
   is_synthetic: boolean;
 }
@@ -76,7 +85,14 @@ export interface NarrativeRecord {
 export interface NarrativeFilters {
   language?: string;
   sub_county?: string;
+  /** What the app guessed. */
   category?: string;
+  /** What a person chose. */
+  label?: string;
+  review_status?: ReviewState | "";
+  /** Days such as 2026-12-31, both included. */
+  date_from?: string;
+  date_to?: string;
   search?: string;
   /** At most 200; the server sends 50 if left out. */
   limit?: number;
@@ -84,12 +100,56 @@ export interface NarrativeFilters {
   offset?: number;
 }
 
-/** Counts of what the classifier found in one sub-county. */
+/** A story in the review queue, without anything that could lead the reviewer. */
+export interface QueueItem {
+  narrative_id: string;
+  narrative: string;
+  language: string;
+  sub_county: string;
+  date_collected: string;
+  is_synthetic: boolean;
+  /** Left by whoever set it aside. */
+  notes: string | null;
+  /** To send back with the review. */
+  version: number;
+}
+
+export interface ReviewQueue {
+  total: number;
+  items: QueueItem[];
+}
+
+export interface ReviewSubmission {
+  label: string;
+  stance: Stance;
+  notes?: string;
+  version: number;
+}
+
+export interface ReviewResult extends ReviewSubmission {
+  narrative_id: string;
+  status: ReviewState;
+  model_guess_snapshot: { label: string; score: number; stance: string };
+  recorded_label: string;
+  /** Null if the reviewer was not sure. */
+  agrees: boolean | null;
+}
+
+/**
+ * What reviewers found in the stories of one sub-county. Each story is in one of harm, advocacy,
+ * neutral and needs_review; the last includes those that nobody has reviewed.
+ */
 export interface SubCountySignals {
   total: number;
-  fgm: number;
-  child_marriage: number;
+  harm: number;
   advocacy: number;
+  neutral: number;
+  needs_review: number;
+  /** Of `harm` */
+  harm_fgm: number;
+  harm_child_marriage: number;
+  /** Whether enough stories were reviewed to describe the place. */
+  enough: boolean;
 }
 
 /** Categories, signals and stances are empty for field workers. */
@@ -100,6 +160,7 @@ export interface StatsResponse {
   by_sub_county: Record<string, number>;
   signals_by_sub_county: Record<string, SubCountySignals>;
   by_stance: Record<string, number>;
+  by_review: Partial<Record<ReviewState, number>>;
   by_consent: Partial<Record<ConsentStatus, number>>;
 }
 
@@ -109,6 +170,10 @@ export interface ValidationReport {
   macro_f1: number;
   cohens_kappa: number;
   kappa_interpretation?: string;
+  /** How many of `total_evaluated` were labelled by a reviewer. */
+  reviewed: number;
+  /** All stories, by review. */
+  reviews: Record<ReviewState, number>;
   /** Keyed by backend label. */
   per_class: Record<
     string,

@@ -2,8 +2,8 @@ import { pageMetadata } from "@/lib/metadata";
 import ExplorerClient from "./client";
 
 export const metadata = pageMetadata(
-  "Narrative explorer — Kinga Binti",
-  "Search, filter and export the consented narrative archive.",
+  "Stories — Kinga Binti",
+  "Search the stories recorded by your organisation.",
 );
 
 export default function Explorer() {
