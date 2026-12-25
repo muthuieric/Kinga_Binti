@@ -1,5 +1,6 @@
-import { Mic, Square } from "lucide-react";
+import { Mic, Square, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { FormError, fieldClass } from "@/components/form-fields";
 import { RevealButton } from "@/components/StoryText";
 import { useT } from "@/lib/i18n";
@@ -40,7 +41,10 @@ export function StoryStep({
   const { t } = useT();
   const [shown, setShown] = useState(true);
   const [error, setError] = useState("");
+  /** What the user is asked about: the recording that is running, or all of the story. */
+  const [deleting, setDeleting] = useState<"take" | "all">();
   const { state, transcript } = voice;
+  const mayDelete = state === "recording" || (!voice.active && !!(text || voice.audioUrl));
   const mayRecord = canRecordVoice(language);
 
   const next = () => {
@@ -54,6 +58,14 @@ export function StoryStep({
     if (!language) return setError(t("languageFirst"));
     setError("");
     void voice.start(language);
+  };
+
+  const deleteIt = () => {
+    voice.discard();
+    if (deleting === "all") onText("");
+    setError("");
+    setShown(true);
+    setDeleting(undefined);
   };
 
   return (
@@ -140,6 +152,16 @@ export function StoryStep({
             )}
           </>
         )}
+        {mayDelete && (
+          <button
+            type="button"
+            onClick={() => setDeleting(state === "recording" ? "take" : "all")}
+            className={secondaryButton}
+          >
+            <Trash2 aria-hidden className="h-5 w-5" />
+            {t(state === "recording" ? "deleteTake" : "startAgain")}
+          </button>
+        )}
         <p id="voice-note" className={mayRecord ? "type-meta" : "text-sm font-medium"}>
           {t(mayRecord ? "recordingPrivacy" : "maaTypeStory")}
         </p>
@@ -155,6 +177,16 @@ export function StoryStep({
         </button>
       </div>
       {children}
+      {deleting && (
+        <ConfirmDialog
+          title={t(deleting === "take" ? "deleteTake" : "startAgain")}
+          confirm={t("withdrawYes")}
+          onConfirm={deleteIt}
+          onCancel={() => setDeleting(undefined)}
+        >
+          {t(deleting === "take" ? "deleteTakeSure" : "startAgainSure")}
+        </ConfirmDialog>
+      )}
     </StepFrame>
   );
 }

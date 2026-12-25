@@ -110,6 +110,11 @@ export const en = {
   narrativePlaceholder: "Write what they tell you. Leave out names.",
   oralCapture: "Record voice",
   stopRecording: "Stop recording",
+  deleteTake: "Delete this recording",
+  deleteTakeSure: "This recording stops and is deleted. Text that is already in the box stays.",
+  startAgain: "Delete and start again",
+  startAgainSure:
+    "This deletes the recording and all the text in the box. It cannot be recovered. The narrator's consent stays.",
   transcribing: "Turning speech into text on your server…",
   transcribed: "Written down ✓ Check the text before you go on.",
   noSpeech: "Recorded, but no speech was recognised",

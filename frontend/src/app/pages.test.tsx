@@ -253,6 +253,27 @@ it("recordings go to our own server only, and a failed transcription can be repe
     expect(url).toMatch(/\/api\/jobs\/transcribe$/);
     expect((init!.body as FormData).get("language")).toBe("swahili");
   }
+
+  // A bad take is dropped without being sent, and the text stays.
+  const confirm = () => click("Yes, delete it");
+  click("Record voice");
+  fireEvent.click(await screen.findByRole("button", { name: "Delete this recording" }));
+  confirm();
+  expect(await screen.findByRole("button", { name: "Record voice" })).toBeEnabled();
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(2);
+  expect(screen.getByLabelText("Story")).toHaveValue("Mwanzo habari");
+
+  // Starting again empties the box, only after a confirmation, and needs no new consent.
+  click("Delete and start again");
+  click("Cancel");
+  expect(screen.getByLabelText("Story")).toHaveValue("Mwanzo habari");
+  click("Delete and start again");
+  confirm();
+  expect(screen.getByLabelText("Story")).toHaveValue("");
+  expect(document.querySelector("audio")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Delete and start again" })).not.toBeInTheDocument();
+  click("Record voice");
+  expect(await screen.findByRole("button", { name: "Stop recording" })).toBeInTheDocument();
   expect(browserSpeech).not.toHaveBeenCalled();
 });
 

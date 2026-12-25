@@ -92,8 +92,21 @@ export function useVoice(onSpoken: (text: string) => void) {
     await transcribe(bytes, language.toLowerCase());
   };
 
+  /** Deletes the running recording before anything is sent, or else the last one. */
+  const discard = async () => {
+    setError('');
+    setTranscript('none');
+    setRecording(null);
+    if (state !== 'recording') return;
+    setState('starting'); // nothing else can start before it has stopped
+    await recorder.stop().catch(() => {});
+    deleteRecordings();
+    await setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+    setState('idle');
+  };
+
   return {
-    state, transcript, error, start, stop,
+    state, transcript, error, start, stop, discard,
     /** Something is being said or written down, so the form must stay as it is. */
     active: state !== 'idle' || transcript === 'busy',
     retry: recording ? () => void transcribe(recording.bytes, recording.language) : undefined,

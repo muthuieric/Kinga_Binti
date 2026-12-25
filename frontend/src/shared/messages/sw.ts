@@ -105,6 +105,12 @@ export const sw: Record<Key, string> = {
   narrativePlaceholder: "Andika wanachokuambia. Usiandike majina.",
   oralCapture: "Rekodi sauti",
   stopRecording: "Simamisha kurekodi",
+  deleteTake: "Futa rekodi hii",
+  deleteTakeSure:
+    "Rekodi hii itasimamishwa na kufutwa. Maandishi yaliyo tayari kwenye kisanduku yatabaki.",
+  startAgain: "Futa na uanze upya",
+  startAgainSure:
+    "Hii itafuta rekodi na maandishi yote kwenye kisanduku. Hayawezi kurejeshwa. Ridhaa ya msimulizi itabaki.",
   transcribing: "Seva yako inageuza sauti kuwa maandishi…",
   transcribed: "Imeandikwa ✓ Kagua maandishi kabla ya kuendelea.",
   noSpeech: "Imerekodiwa, lakini hakuna maneno yaliyotambuliwa",

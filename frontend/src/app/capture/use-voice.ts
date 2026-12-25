@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { microphoneErrorMessage, useMediaRecorder } from "@/hooks/use-media-recorder";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
@@ -17,6 +17,9 @@ export function useVoice(onSpoken: (text: string) => void) {
   const [transcript, setTranscript] = useState<"none" | "busy" | "done" | "empty">("none");
   const [error, setError] = useState("");
   const [recording, setRecording] = useState<{ audio: Blob; language: string; url: string }>();
+
+  /** The recording that is running is not wanted any more. */
+  const dropped = useRef(false);
 
   useEffect(
     () => () => {
@@ -43,6 +46,7 @@ export function useVoice(onSpoken: (text: string) => void) {
     setTranscript("none");
     setRecording(undefined);
     setState("starting");
+    dropped.current = false;
     try {
       const started = await recorder.start({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -50,6 +54,7 @@ export function useVoice(onSpoken: (text: string) => void) {
         timesliceMs: 250,
         onStop: (audio) => {
           setState("idle");
+          if (dropped.current) return;
           setRecording({ audio, language, url: URL.createObjectURL(audio) });
           void transcribe(audio, language.toLowerCase());
         },
@@ -62,6 +67,17 @@ export function useVoice(onSpoken: (text: string) => void) {
     }
   }
 
+  /** Deletes the running recording before anything is sent, or else the last one. */
+  function discard() {
+    if (state === "recording") {
+      dropped.current = true;
+      return recorder.stop();
+    }
+    setError("");
+    setTranscript("none");
+    setRecording(undefined);
+  }
+
   return {
     state,
     transcript,
@@ -71,6 +87,7 @@ export function useVoice(onSpoken: (text: string) => void) {
     active: state !== "idle" || transcript === "busy",
     start,
     stop: recorder.stop,
+    discard,
     retry:
       recording && error
         ? () => void transcribe(recording.audio, recording.language.toLowerCase())

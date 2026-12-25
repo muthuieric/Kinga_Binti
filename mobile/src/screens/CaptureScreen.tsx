@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Pressable, View, Text, StyleSheet, ScrollView, type ScrollViewInstance } from 'react-native';
+import { Alert, AppState, Pressable, View, Text, StyleSheet, ScrollView, type ScrollViewInstance } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { can } from '@shared/auth';
@@ -299,6 +299,23 @@ export default function CaptureScreen() {
     void voice.start();
   };
 
+  const askToDelete = () => {
+    const take = voice.state === 'recording';
+    Alert.alert(t(take ? 'deleteTake' : 'startAgain'), t(take ? 'deleteTakeSure' : 'startAgainSure'), [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('withdrawYes'),
+        style: 'destructive',
+        onPress: () => {
+          void voice.discard();
+          if (!take) setText('');
+          setShown(true);
+          setError('');
+        },
+      },
+    ]);
+  };
+
   const submit = async () => {
     // State changes too late to stop a second tap.
     if (sending.current || !consent) return;
@@ -402,6 +419,9 @@ export default function CaptureScreen() {
           </Group>
           <ErrorText>{mayRecord ? voice.error : ''}</ErrorText>
           {mayRecord && voice.retry ? <SecondaryButton label={t('transcribeAgain')} disabled={voice.active} onPress={voice.retry} /> : null}
+          {voice.state === 'recording' || (!voice.active && (text || voice.retry)) ? (
+            <SecondaryButton label={t(voice.state === 'recording' ? 'deleteTake' : 'startAgain')} onPress={askToDelete} />
+          ) : null}
           <ErrorText>{error}</ErrorText>
           <View style={ui.row}>
             <View style={ui.half}><SecondaryButton label={t('back')} disabled={voice.active} onPress={() => setStep('consent')} /></View>
