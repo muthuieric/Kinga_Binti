@@ -5,7 +5,7 @@ const nextConfig = {
   output: "standalone",
   experimental: {
     // Optimise package imports to reduce JS bundle size
-    optimizePackageImports: ["lucide-react", "recharts", "@radix-ui/react-icons"],
+    optimizePackageImports: ["lucide-react"],
     // Security upgrade agent
     agentUpgrade: "security",
   },
