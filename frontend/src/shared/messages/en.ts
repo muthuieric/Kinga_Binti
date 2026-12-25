@@ -518,6 +518,9 @@ export const en = {
   trEngine: "Made by {engine} on your organisation's server.",
 
   // Errors
+  appBroken: "Something went wrong",
+  appBrokenHint:
+    "The app had a problem. What was saved is still on this phone. If this keeps happening, close the app and open it again.",
   pageBroken: "This page did not load",
   pageBrokenHint: "Something went wrong. Try again, or go back to the start.",
   goHome: "Go to the start",

@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/auth';
+import { CrashGuard } from './src/components/CrashScreen';
 import { PrivateScreens } from './src/components/LockScreen';
 import { TopBar } from './src/components/TopBar';
 import { I18nProvider } from './src/i18n';
@@ -32,9 +33,11 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <I18nProvider>
-        <AuthProvider>
-          <Root />
-        </AuthProvider>
+        <CrashGuard>
+          <AuthProvider>
+            <Root />
+          </AuthProvider>
+        </CrashGuard>
       </I18nProvider>
     </SafeAreaProvider>
   );

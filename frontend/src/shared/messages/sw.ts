@@ -515,6 +515,9 @@ export const sw: Record<Key, string> = {
   trEngine: "Imetengenezwa na {engine} kwenye seva ya shirika lako.",
 
   // Errors
+  appBroken: "Kuna hitilafu",
+  appBrokenHint:
+    "Programu imepata tatizo. Yaliyohifadhiwa bado yako kwenye simu hii. Hili likiendelea, funga programu kisha uifungue tena.",
   pageBroken: "Ukurasa huu haukufunguka",
   pageBrokenHint: "Kuna hitilafu iliyotokea. Jaribu tena, au rudi mwanzo.",
   goHome: "Rudi mwanzo",
