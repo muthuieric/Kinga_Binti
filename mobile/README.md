@@ -31,7 +31,7 @@ npx expo start -c    # scan QR with Expo Go (SDK 58)
 ## Capabilities
 - **Login:** required for everything; log out from the header.
 - **Home:** backend connectivity/status, web-style hero/roles and trust info.
-- **Capture:** English/Swahili/Maa narrative, consent gate, submit to `/api/narratives/submit`, shows prediction/confidence/stance/markers. Without a connection the narrative waits encrypted on the phone; see [Offline use](../README.md#offline-use).
+- **Capture:** English/Swahili/Maa narrative. Consent comes first and unlocks the form, no answers are suggested, and `/api/narratives/submit` stores it. Shows the reference and next steps; the analysis only to reviewers, coordinators and admins. Without a connection the narrative waits encrypted on the phone; see [Offline use](../README.md#offline-use).
 - **Translate:** English→Maa as a [background job](../README.md#background-jobs) (draft aid; the first one takes minutes on a CPU, and the worker must be running; review by Maa speaker).
 - **Archive:** lists `/api/narratives` (field workers see their own) and withdraws consent.
 - **Stats:** shows `/api/stats` (totals, language/category/sub-county/stance).

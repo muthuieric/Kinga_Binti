@@ -23,17 +23,17 @@ Narratives can be entered in **English**, **Swahili (Kiswahili)** or **Maa**, ar
 
 ## 1. How It Works
 
-1. **Capture** — A field worker records a narrative through the web form. They pick the narrator's language (English, Swahili or Maa), age band, gender, sub-county, partner organisation, and a practice label, and confirm that the narrator has given informed consent. Audio capture with in-browser recording and transcription preview is available for narrators who speak rather than type.
+1. **Capture** — A field worker asks for consent and confirms it in the web or phone form; until then every other field is locked. Then they enter the narrative, its language (English, Swahili or Maa), age band, gender, sub-county, partner organisation, and a practice label ("Not sure" is allowed). The form suggests no answers. On the web, audio capture with in-browser recording and transcription preview is available for narrators who speak rather than type.
 2. **Consent gate** — Submissions without explicit consent (`consent_given: false`) are rejected immediately with HTTP 400. Nothing is stored or analysed without it.
 3. **Trilingual NLP analysis** — The backend matches the text against keyword lexicons for English, Swahili and Maa dialect terms; no trained model is involved yet. It returns a suggested category (FGM / Child Marriage / Other harmful norm / None), a score with per-class breakdown, detected cultural markers, and a stance. Keywords cannot tell support from survivor testimony or denial, so matches without advocacy terms are marked **Needs review** for a person to assess. Everyday uses such as "cutting trees" or "nywele kukatwa" do not count as FGM, but are still marked for review. "Mahali" (place) counts as bride price only in phrases such as "mahali kulipwa", where it stands for "mahari".
-4. **Explainable result** — The frontend highlights detected terms directly on the narrative text with weights and translations, so the reasoning behind a classification is visible.
-5. **Review & validate** — Predictions can be compared against human ground-truth annotations. The validation view reports agreement (Cohen's Kappa), Macro F1, and a confusion matrix.
+4. **Explainable result** — For reviewers, coordinators and admins, the frontend highlights detected terms directly on the narrative text with weights and translations, so the reasoning behind a classification is visible. Field workers never get the analysis, because the narrator is often next to them: the server leaves it out of its replies to them.
+5. **Review & validate** — Predictions can be compared against human ground-truth annotations. Narratives labelled "Not sure" are left out. The validation view reports agreement (Cohen's Kappa), Macro F1, and a confusion matrix.
 6. **Explore & export** — All narratives are searchable and filterable (by language, sub-county, category) in an archive view, mappable as a geographic heatmap of risk and practice prevalence, and exportable as CSV or JSON for offline review.
 7. **Works offline** — If the server cannot be reached, narratives are kept encrypted on the phone or in the browser and sent later. See [Offline use](#offline-use).
 
 ### Key capabilities
 
-- **Interface languages** — Login, Dashboard, Capture and Explorer are in English and Kiswahili. The other pages are English, apart from the navigation. The Kiswahili texts are drafts by the developers. Maa has a few unchecked menu labels, marked as such on screen, and shows Kiswahili for the rest. See [Translating the interface](#translating-the-interface).
+- **Interface languages** — The public home page, Login, Dashboard, Capture and Explorer are in English and Kiswahili. The other pages are English, apart from the navigation. The Kiswahili texts are drafts by the developers. Maa has a few unchecked menu labels, marked as such on screen, and shows Kiswahili for the rest. See [Translating the interface](#translating-the-interface).
 - **Oral narrative capture** — In-browser recording with playback. Transcribed on your own server, never by the browser's speech recognition, which would send voices to a third party. Recordings are not kept.
 - **Explainable AI (XAI) token highlighter** — Token-level visual breakdown of dialect terms, semantic weights, and translations on the narrative.
 - **Field validation** — Automated comparison of NLP predictions against community annotations, with Cohen's Kappa and Macro F1.
@@ -55,11 +55,11 @@ The navigation bar shows the pages your role can open, next to the connection ba
 
 | Page | URL path | Who | What it does |
 |------|----------|-----|--------------|
-| Home | `/` | Everyone | Overview |
-| Dashboard | `/dashboard` | Everyone | Figures on the narratives you can see |
-| Capture | `/capture` | Everyone | Narrative form with consent gate and analysis |
-| Translate | `/translate` | Everyone | English → Maasai translation |
-| Explorer | `/explorer` | Everyone | Search, filter and open narratives. Withdrawing consent and exporting are here, for the roles that may |
+| Home | `/` | Anyone, without a login | How stories are recorded, what a narrator consents to, and how to withdraw. Shows no data |
+| Dashboard | `/dashboard` | Every role | Figures on the narratives you can see |
+| Capture | `/capture` | Every role | Consent, then the narrative form. The analysis is shown after saving, but not to field workers |
+| Translate | `/translate` | Every role | English → Maasai translation |
+| Explorer | `/explorer` | Every role | Search, filter and open narratives. Withdrawing consent and exporting are here, for the roles that may |
 | Risk map | `/map` | Reviewer, coordinator, admin | Risk and practice prevalence by sub-county |
 | Validation | `/validation` | Reviewer, coordinator, admin | Agreement with human labels (Cohen's Kappa, Macro F1) |
 | Ethics ledger | `/ethics` | Coordinator, admin | When consent was given and withdrawn |
@@ -67,14 +67,14 @@ The navigation bar shows the pages your role can open, next to the connection ba
 
 ### Submitting a narrative
 
-1. Open **Capture** and enter the narrative in English, Swahili or Maa.
-2. Select language, age band, gender, sub-county, source organisation, and practice label.
-3. Check the informed-consent box (mandatory — submissions without consent are rejected).
-4. Submit. The analysis appears on the same page.
+1. Open **Capture**, ask for consent, and tick it. Typing and recording are locked until then.
+2. Enter the narrative in English, Swahili or Maa.
+3. Answer every question. Nothing is filled in for you except the language and sub-county you used last, which are remembered for each user on the device.
+4. Save. The form is replaced by the narrative's reference and the next steps. **Record another** opens an empty form.
 
 ### Offline use
 
-If the server cannot be reached, a submitted narrative waits on the device. The phone app and the web app show how many are waiting, send them when the connection is back, and delete each copy once the server has confirmed it. The analysis is in the archive afterwards.
+If the server cannot be reached, a submitted narrative waits on the device. The phone app and the web app show how many are waiting, send them when the connection is back, and delete each copy once the server has confirmed it. Reviewers find it in the archive afterwards.
 
 | | Phone app | Web app |
 |---|---|---|
@@ -182,14 +182,14 @@ The web app's texts are in `frontend/src/lib/messages/`: `en.ts`, `sw.ts` and `m
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `POST` | `/api/narratives/submit` (alias: `/submit`) | Consent-gated narrative submission and NLP analysis. With a `narrative_id` (random UUID) it can be repeated safely: `201` when stored, `200` with `"status": "existing"` if it already was, `410` if its consent was withdrawn, `409` if the ID belongs to another narrative. `recorded_at` is for narratives sent later |
-| `GET` | `/api/narratives` | One page of narratives, newest first. Filter with `language`, `sub_county`, `category` and `search` (text or ID); page with `limit` (50, at most 200) and `offset`. Fewer than `limit` means there are no more |
+| `POST` | `/api/narratives/submit` (alias: `/submit`) | Consent-gated narrative submission and NLP analysis. With a `narrative_id` (random UUID) it can be repeated safely: `201` when stored, `200` with `"status": "existing"` if it already was, `410` if its consent was withdrawn, `409` if the ID belongs to another narrative. `recorded_at` is for narratives sent later. `analysis` is `null` for field workers |
+| `GET` | `/api/narratives` | One page of narratives, newest first. Filter with `language`, `sub_county`, `category` and `search` (text or ID); page with `limit` (50, at most 200) and `offset`. Fewer than `limit` means there are no more. For field workers the analysis fields are `null` and `category` is refused (`403`) |
 | `POST` | `/api/narratives/batch-import` | Bulk import of annotated records for validation |
 | `GET` | `/api/narratives/validation-report` | Agreement metrics (Cohen's Kappa, Macro F1, confusion matrix) |
 | `GET` | `/api/narratives/lexicon-evaluation` | Scores the current keyword lexicon against human labels of field narratives, overall and in `groups` (2–10) to show the variation. No model is trained, so this is not cross-validation |
 | `GET` | `/api/narratives/geographic-heatmap` | Aggregated per-sub-county risk and practice prevalence |
 | `GET` | `/api/export` (alias: `/export`) | Data export as `format=csv` or `format=json` |
-| `GET` | `/api/stats` | Aggregated corpus statistics (languages, categories, sub-counties, signals per sub-county, consent status) |
+| `GET` | `/api/stats` | Aggregated corpus statistics (languages, categories, sub-counties, signals per sub-county, consent status). Categories, stances and signals are empty for field workers |
 | `GET` | `/api/ethics/audit-ledger` | Read-only ledger of consent records (coordinators and admins) |
 | `GET` | `/api/ethics/ledger-check` | Checks the signatures of the consent log (coordinators and admins) |
 | `POST` | `/api/ethics/withdraw-consent/{narrative_id}` | Withdraw consent and delete the associated narrative. Coordinators and admins for their organization, field workers for their own narratives (`404` if the ID is unknown, `503` if it could not be deleted) |
@@ -208,7 +208,8 @@ The web app's texts are in `frontend/src/lib/messages/`: `en.ts`, `sw.ts` and `m
 
 ### Limits and errors
 Languages, age bands, genders, sub-counties and labels must be one of the values in
-`backend/app/schemas.py` (mirrored in `frontend/src/shared/domain.ts`); anything else, blank text or
+`backend/app/schemas.py` (mirrored in `frontend/src/shared/domain.ts`); "Not sure" is stored as a mark next to
+the analysis until a migration adds it to the `label` column (see `_LABEL` in `database.py`). Anything else, blank text or
 text over the limit gets `422`. Narratives can have 10,000 characters, translations 2,000, audio
 25 MB and 10 minutes, and other request bodies 10 MB (`413` above that). If stored data cannot be
 read, the API answers `503`, never an empty list.
@@ -228,7 +229,7 @@ side; each needs memory for its own models. A failed job is tried again after 10
 worker dies, another one takes its job over after two minutes. `SIGTERM` lets the current job finish.
 
 Payloads can hold what a narrator said. A recording or text is deleted as soon as its job ends, and the
-job with its result an hour later. `classify` jobs analyse a stored narrative with the current lexicon
+job with its result an hour later. `classify` jobs (not for field workers) analyse a stored narrative with the current lexicon
 and leave the stored analysis unchanged. Each user can have five unfinished jobs (`429` above that).
 
 ### Logins, roles and organizations
@@ -240,6 +241,7 @@ own organization, and field workers only the ones they recorded.
 | | Field worker | Reviewer | Coordinator | Admin |
 |---|---|---|---|---|
 | Record and read narratives | own only | yes | yes | yes |
+| See the analysis | | yes | yes | yes |
 | Map and validation figures | | yes | yes | yes |
 | Withdraw consent | own only | | yes | yes |
 | Export, consent ledger | | | yes | yes |
