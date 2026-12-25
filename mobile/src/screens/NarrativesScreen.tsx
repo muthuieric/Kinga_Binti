@@ -1,11 +1,11 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, ListRenderItem, Platform, Alert } from 'react-native';
 import { PAGE_SIZE } from '@shared/api';
-import { can } from '@shared/auth';
+import { can, guessShown } from '@shared/auth';
 import { kenyanDay, pseudonym, toCategory } from '@shared/domain';
 import { explain } from '@shared/errors';
 import { optionLabel } from '@shared/i18n';
-import type { NarrativeRecord } from '@shared/types';
+import type { NarrativeRecord, Role } from '@shared/types';
 import { api } from '../api/client';
 import { useAuth } from '../auth';
 import { Card, ErrorText, LoaderHeader, PrimaryButton, SecondaryButton, refreshControl, ui } from '../components/ui';
@@ -21,8 +21,8 @@ const Badge = ({ label }: { label: string }) => (
   <View style={styles.badge}><Text style={styles.badgeText}>{label || '—'}</Text></View>
 );
 
-const NarrativeCard = memo(function NarrativeCard({ r, showAnalysis, onWithdraw }: {
-  r: NarrativeRecord; showAnalysis: boolean; onWithdraw?: (r: NarrativeRecord) => void;
+const NarrativeCard = memo(function NarrativeCard({ r, role, onWithdraw }: {
+  r: NarrativeRecord; role?: Role; onWithdraw?: (r: NarrativeRecord) => void;
 }) {
   const { t } = useT();
   const code = pseudonym(r.narrative_id);
@@ -35,7 +35,11 @@ const NarrativeCard = memo(function NarrativeCard({ r, showAnalysis, onWithdraw 
         <Badge label={r.sub_county} />
       </View>
       <StoryText text={r.narrative} code={code} />
-      {showAnalysis ? <Text style={ui.hint}>{t('prediction')}: {t(`cat_${toCategory(r.prediction_label)}`)}</Text> : null}
+      {can(role, 'seeAnalysis') ? (
+        <Text style={ui.hint}>
+          {t('prediction')}: {t(guessShown(role, r.review_status) ? `cat_${toCategory(r.prediction_label)}` : 'guessAfterReview')}
+        </Text>
+      ) : null}
       {onWithdraw ? <SecondaryButton destructive label={t('withdraw')} onPress={() => onWithdraw(r)} /> : null}
     </Card>
   );
@@ -80,7 +84,6 @@ export default function NarrativesScreen() {
   const { t } = useT();
   const role = useAuth().user?.role;
   const mayWithdraw = can(role, 'withdrawConsent');
-  const maySeeAnalysis = can(role, 'seeAnalysis');
 
   const withdraw = useCallback((r: NarrativeRecord) => {
     const run = async () => {
@@ -99,8 +102,8 @@ export default function NarrativesScreen() {
   }, [reload, t]);
 
   const renderItem = useCallback<ListRenderItem<NarrativeRecord>>(
-    ({ item }) => <NarrativeCard r={item} showAnalysis={maySeeAnalysis} onWithdraw={mayWithdraw ? withdraw : undefined} />,
-    [maySeeAnalysis, mayWithdraw, withdraw],
+    ({ item }) => <NarrativeCard r={item} role={role} onWithdraw={mayWithdraw ? withdraw : undefined} />,
+    [role, mayWithdraw, withdraw],
   );
   return (
     <FlatList

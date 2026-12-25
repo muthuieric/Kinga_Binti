@@ -53,6 +53,7 @@ export function Filters({
   const { t } = useT();
   // The server refuses these for field workers, because they would give the app's guess away.
   const maySeeAnalysis = useCan("seeAnalysis");
+  const maySeeUnreviewed = useCan("seeUnreviewedGuess");
   const [open, setOpen] = useState(false);
   const active = describeFilters(t, { ...value, search: "" }).length;
 
@@ -115,7 +116,14 @@ export function Filters({
           {select("language", "allLanguages", NARRATIVE_LANGUAGES)}
           {maySeeAnalysis && select("label", "allLabels", LABELS)}
           {maySeeAnalysis && select("review_status", "allReviews", REVIEW_STATES)}
-          {maySeeAnalysis && select("category", "allCategories", Object.values(BACKEND_LABEL))}
+          {maySeeAnalysis && (
+            <div>
+              {select("category", "allCategories", Object.values(BACKEND_LABEL))}
+              {!maySeeUnreviewed && (
+                <p className="mt-1 text-sm text-muted-foreground">{t("guessFilterReviewed")}</p>
+              )}
+            </div>
+          )}
         </div>
       )}
       {active > 0 && (

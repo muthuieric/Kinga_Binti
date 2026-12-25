@@ -323,7 +323,8 @@ it("says that the rules for under-18s are not confirmed", async () => {
 
 it.each<[Role, boolean]>([
   ["field_worker", false],
-  ["reviewer", true],
+  ["reviewer", false],
+  ["coordinator", true],
 ])("after saving, a %s sees the analysis: %s", async (role, seesAnalysis) => {
   // Even if the server did send it.
   const fetch = stubFetch(() => jsonResponse(submitReply(ANALYSIS)));

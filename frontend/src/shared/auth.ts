@@ -1,4 +1,4 @@
-import type { Role } from "./types";
+import type { ReviewState, Role } from "./types";
 
 export const ROLE_LABEL: Record<Role, string> = {
   field_worker: "Field worker",
@@ -15,6 +15,8 @@ export const PASSWORD_MIN_CHARS = 12;
 const ALLOWED = {
   /** What the keywords suggest. The server does not send it to field workers at all. */
   seeAnalysis: ["reviewer", "coordinator", "admin"],
+  /** Also before a review. Reviewers decide for themselves first. */
+  seeUnreviewedGuess: ["coordinator", "admin"],
   readReports: ["reviewer", "coordinator", "admin"],
   reviewStories: ["reviewer", "coordinator", "admin"],
   exportNarratives: ["coordinator", "admin"],
@@ -27,3 +29,8 @@ export type Action = keyof typeof ALLOWED;
 
 export const can = (role: Role | undefined, action: Action): boolean =>
   role !== undefined && (ALLOWED[action] as Role[]).includes(role);
+
+/** Whether this user may see what the app guessed about a story in this state. */
+export const guessShown = (role: Role | undefined, status: ReviewState | null): boolean =>
+  can(role, "seeAnalysis") &&
+  (can(role, "seeUnreviewedGuess") || (status !== null && status !== "waiting"));

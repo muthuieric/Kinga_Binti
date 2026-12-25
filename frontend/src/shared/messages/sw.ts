@@ -570,4 +570,8 @@ export const sw: Record<Key, string> = {
   techUnavailable: "Haipatikani",
   errInsecure:
     "Anwani ya seva ya programu hii si salama, kwa hivyo hakuna kinachotumwa. Tafadhali mwambie msimamizi wako.",
+
+  // Blind reviews
+  guessAfterReview: "Itaonyeshwa baada ya ukaguzi",
+  guessFilterReviewed: "Hutafuta simulizi zilizokaguliwa tu.",
 };

@@ -1,8 +1,8 @@
 import { memo } from "react";
-import { CatBadge } from "@/components/CatBadge";
+import { Guess } from "@/components/Guess";
 import { StoryText } from "@/components/StoryText";
 import { optionLabel, useT, type Key } from "@/lib/i18n";
-import { kenyanDay, pseudonym, toCategory } from "@/shared/domain";
+import { kenyanDay, pseudonym } from "@/shared/domain";
 import type { NarrativeRecord } from "@/shared/types";
 
 const COLUMNS: Key[] = ["record", "narrative", "language", "subCounty", "groundTruth"];
@@ -91,7 +91,7 @@ export const NarrativesTable = memo(function NarrativesTable({
                 <>
                   <Cell name={t("reviewStatus")}>{t(`state_${r.review_status ?? "waiting"}`)}</Cell>
                   <Cell name={t("prediction")}>
-                    <CatBadge c={toCategory(r.prediction_label)} />
+                    <Guess of={r} />
                   </Cell>
                 </>
               )}

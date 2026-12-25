@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from app import database
 from app.main import app
+from app.routers.narratives import GUESS_FIELDS
 from test_storage import SUBMISSION
 
 client = TestClient(app)
@@ -115,6 +116,46 @@ def test_the_guess_is_shown_with_the_saved_review(label, stance, status, agrees)
     assert [listed[k] for k in ("review_status", "review_label", "review_stance")] == [
         status, label, stance,
     ]
+
+
+def test_reviewers_get_a_guess_only_after_the_review(make_user):
+    who = {role: as_user(make_user(role)) for role in ("reviewer", "coordinator", "admin")}
+    reviewer = who["reviewer"]
+    story, other = submit(), submit(narrative=f"{FGM_TEXT} tena")
+
+    def guesses(client, **params):
+        """What the Stories page gets, and with a limit the Overview."""
+        rows = client.get("/api/narratives", params=params).json()
+        return {r["narrative_id"]: [r[k] for k in GUESS_FIELDS] for r in rows}
+
+    def counted(client):
+        stats = client.get("/api/stats").json()
+        return sum(stats["by_category"].values()), sum(stats["by_stance"].values())
+
+    hidden = [None] * len(GUESS_FIELDS)
+    for params in ({}, {"limit": 5}, {"review_status": "waiting"}, {"search": "Ukeketaji"}):
+        assert guesses(reviewer, **params) == {story: hidden, other: hidden}, params
+    # Neither what a filter finds nor the totals may give it away.
+    assert guesses(reviewer, category="FGM") == guesses(reviewer, category="None") == {}
+    assert counted(reviewer) == (0, 0)
+    assert reviewer.get("/api/stats").json()["by_review"] == {"waiting": 2}
+    for role in ("coordinator", "admin"):
+        seen = guesses(who[role])
+        assert seen[story][0] == seen[other][0] == "FGM" and None not in seen[story] + seen[other]
+        assert guesses(who[role], category="FGM") == seen and counted(who[role]) == (2, 2)
+
+    assert review(story, reviewer, label="Other").status_code == 200
+    everything = guesses(who["admin"])
+    assert guesses(reviewer) == guesses(reviewer, limit=5) == {story: everything[story], other: hidden}
+    assert guesses(reviewer, category="FGM") == {story: everything[story]}
+    assert counted(reviewer) == (1, 1)
+
+
+def test_recording_a_story_gives_a_reviewer_no_guess(make_user):
+    body = {**SUBMISSION, "narrative": FGM_TEXT, "narrative_id": str(uuid.uuid4())}
+    reviewer = as_user(make_user("reviewer"))
+    replies = [reviewer.post("/api/narratives/submit", json=body).json() for _ in range(2)]
+    assert [(r["status"], r["analysis"]) for r in replies] == [("created", None), ("existing", None)]
 
 
 def test_two_reviewers_cannot_overwrite_each_other(make_user, owner):

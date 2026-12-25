@@ -26,8 +26,8 @@ Narratives can be entered in **English**, **Swahili (Kiswahili)** or **Maa**, ar
 1. **Record a story** — A field worker asks for consent and confirms it in the web or phone form; until then every other field is locked. Then they enter the narrative, its language (English, Swahili or Maa), age band, gender, sub-county, partner organisation, and a practice label ("Not sure" is allowed). The form suggests no answers. On the web, audio capture with in-browser recording and transcription preview is available for narrators who speak rather than type.
 2. **Consent gate** — Submissions without explicit consent (`consent_given: false`) are rejected immediately with HTTP 400. Nothing is stored or analysed without it.
 3. **Trilingual NLP analysis** — The backend matches the text against keyword lexicons for English, Swahili and Maa dialect terms; no trained model is involved yet. It returns a suggested category (FGM / Child Marriage / Other harmful norm / None), a score with per-class breakdown, detected cultural markers, and a stance. Keywords cannot tell support from survivor testimony or denial, so matches without advocacy terms are marked **Needs review** for a person to assess. Everyday uses such as "cutting trees" or "nywele kukatwa" do not count as FGM, but are still marked for review. "Mahali" (place) counts as bride price only in phrases such as "mahali kulipwa", where it stands for "mahari".
-4. **Explainable result** — For reviewers, coordinators and admins, "What the app noticed" marks the detected words in the story. It is closed at first, because the narrator may still see the screen; weights and scores are under "Technical details". Field workers never get the analysis, because the narrator is often next to them: the server leaves it out of its replies to them.
-5. **Review** — A reviewer reads each story in the review queue and says what it is about, and whether it reports harm, speaks against the practice, or neither. The app's guess is shown only after that answer is saved. The accuracy page compares the guesses with these answers, and warns while there are fewer than 30 stories to compare. "Not sure" is left out.
+4. **Explainable result** — After saving, "What the app noticed" marks the detected words in the story. It is closed at first, because the narrator may still see the screen; weights and scores are under "Technical details". Field workers never get the analysis, because the narrator is often next to them. Reviewers get it only once the story has a saved review, so that it cannot influence their answer. The server leaves it out of its replies in both cases.
+5. **Review** — A reviewer reads each story in the review queue and says what it is about, and whether it reports harm, speaks against the practice, or neither. The app's guess is shown only after that answer is saved, here and on every other page. The accuracy page compares the guesses with these answers, and warns while there are fewer than 30 stories to compare. "Not sure" is left out.
 6. **Signals & downloads** — "Signals recorded" counts per sub-county what reviewers found, without a risk level; with fewer than 5 reviewed stories it says "Too few stories to tell". Stories can be searched and filtered, and downloaded with exactly the filters on the screen: as a table without the story text (CSV), or with the full text (JSON) after a second confirmation.
 7. **Works offline** — If the server cannot be reached, narratives are kept encrypted on the phone or in the browser and sent later. See [Offline use](#offline-use).
 
@@ -57,7 +57,7 @@ One bar stays at the top of every page, with **Help now**, **Hide** and **Menu**
 |------|----------|-----|--------------|
 | Home | `/` | Anyone, without a login | How stories are recorded, what a narrator consents to, and how to withdraw. Shows no data |
 | Overview | `/dashboard` | Every role | Figures on the stories you can see |
-| Record a story | `/capture` | Every role | Consent, then the story and its details. The analysis is shown after saving, but not to field workers |
+| Record a story | `/capture` | Every role | Consent, then the story and its details. The analysis is shown after saving, but only to coordinators and admins |
 | Translate | `/translate` | Every role | Drafts of outreach messages (English to Maa or Kiswahili, Kiswahili to English). Every Maa draft says that a Maa speaker must check it. A failed translation shows an error, never a word-by-word text |
 | Review stories | `/review` | Reviewer, coordinator, admin | Read one story at a time and answer before seeing the app's guess. Reviewers start here |
 | Stories | `/explorer` | Every role | Search, filter and open stories. Withdrawing consent and downloading are here, for the roles that may |
@@ -208,8 +208,8 @@ The web app's texts are in `frontend/src/shared/messages/`: `en.ts`, `sw.ts` and
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `POST` | `/api/narratives/submit` (alias: `/submit`) | Consent-gated narrative submission and NLP analysis. With a `narrative_id` (random UUID) it can be repeated safely: `201` when stored, `200` with `"status": "existing"` if it already was, `410` if its consent was withdrawn, `409` if the ID belongs to another narrative. `recorded_at` is for narratives sent later. `analysis` is `null` for field workers |
-| `GET` | `/api/narratives` | One page of narratives, newest first. Filter with `language`, `sub_county`, `category` and `search` (text or ID); page with `limit` (50, at most 200) and `offset`. Fewer than `limit` means there are no more. For field workers the analysis fields are `null` and `category` is refused (`403`) |
+| `POST` | `/api/narratives/submit` (alias: `/submit`) | Consent-gated narrative submission and NLP analysis. With a `narrative_id` (random UUID) it can be repeated safely: `201` when stored, `200` with `"status": "existing"` if it already was, `410` if its consent was withdrawn, `409` if the ID belongs to another narrative. `recorded_at` is for narratives sent later. `analysis` is `null` for field workers and reviewers |
+| `GET` | `/api/narratives` | One page of narratives, newest first. Filter with `language`, `sub_county`, `category` and `search` (text or ID); page with `limit` (50, at most 200) and `offset`. Fewer than `limit` means there are no more. For field workers the analysis fields are `null` and `category` is refused (`403`). For reviewers the fields are `null` until the narrative has a review, and `category` finds only reviewed ones |
 | `POST` | `/api/narratives/batch-import` | Bulk import of annotated records for validation |
 | `GET` | `/api/narratives/validation-report` | Agreement metrics (Cohen's Kappa, Macro F1, confusion matrix) |
 | `GET` | `/api/narratives/lexicon-evaluation` | Scores the current keyword lexicon against human labels of field narratives, overall and in `groups` (2–10) to show the variation. No model is trained, so this is not cross-validation |
@@ -270,7 +270,7 @@ own organization, and field workers only the ones they recorded.
 | | Field worker | Reviewer | Coordinator | Admin |
 |---|---|---|---|---|
 | Record and read narratives | own only | yes | yes | yes |
-| See the analysis | | yes | yes | yes |
+| See the analysis | | after a review | yes | yes |
 | Review stories, signals and accuracy | | yes | yes | yes |
 | Withdraw consent | own only | | yes | yes |
 | Export, consent ledger | | | yes | yes |

@@ -61,7 +61,8 @@ function DraftNote() {
 export default function CaptureClient() {
   const { user } = useAuth();
   const userId = user?.id ?? "";
-  const maySeeAnalysis = useCan("seeAnalysis");
+  // Nobody has reviewed a story that was just recorded.
+  const maySeeGuess = useCan("seeUnreviewedGuess");
   const { t } = useT();
   /** Undefined until it is known whether there is a draft. */
   const [draftFrom, setDraftFrom] = useState<string | null>();
@@ -167,7 +168,7 @@ export default function CaptureClient() {
         code,
         queued: outcome.status === "queued",
         result:
-          maySeeAnalysis && analysis
+          maySeeGuess && analysis
             ? {
                 a: toAnalysis(analysis, narrative, answers.language === "Maa" ? "maa" : "sw"),
                 text: narrative,

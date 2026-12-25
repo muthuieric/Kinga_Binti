@@ -383,7 +383,7 @@ def test_field_workers_withdraw_only_their_own(make_user, row_counts):
 
 
 def test_field_workers_never_get_the_analysis(make_user):
-    worker, reviewer = as_user(make_user("field_worker")), as_user(make_user("reviewer"))
+    worker, coordinator = as_user(make_user("field_worker")), as_user(make_user("coordinator"))
     text = {**SUBMISSION, "narrative": "Ukeketaji unaendelea kijijini",
             "narrative_id": "6f0b1f9e-5f0c-4a53-9d8a-0c2f3f0d1e11"}
     replies = [worker.post(path, json=text) for path in ("/api/narratives/submit", "/submit")]
@@ -398,13 +398,13 @@ def test_field_workers_never_get_the_analysis(make_user):
         ]
 
     assert seen(worker) == [None] * len(ANALYSIS_FIELDS) + [{}] * 3
-    shown = seen(reviewer)
+    shown = seen(coordinator)
     assert shown[0] == "FGM" and None not in shown[:6] and {} not in shown
     assert shown[6:8] == [None, None]  # not reviewed yet
-    assert reviewer.post("/api/narratives/submit", json=SUBMISSION).json()["analysis"]
+    assert coordinator.post("/api/narratives/submit", json=SUBMISSION).json()["analysis"]
     # What a category filter finds would give it away.
     assert worker.get("/api/narratives", params={"category": "FGM"}).status_code == 403
-    assert len(reviewer.get("/api/narratives", params={"category": "FGM"}).json()) == 1
+    assert len(coordinator.get("/api/narratives", params={"category": "FGM"}).json()) == 1
 
 
 @pytest.mark.parametrize(

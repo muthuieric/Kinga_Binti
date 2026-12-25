@@ -1,6 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { choose, click, jsonResponse, narrative, renderWithQuery, stubFetch } from "@/test/helpers";
+import type { Role } from "@/shared/types";
+import { Overview } from "./dashboard/overview";
 import ExplorerClient from "./explorer/client";
 import ReviewClient from "./review/client";
 
@@ -214,6 +216,103 @@ it("downloads nothing if nothing matches or the server fails", async () => {
   click("Download");
   expect(await screen.findByRole("alert")).toHaveTextContent("Nothing was exported. db down");
   expect(downloads).not.toHaveBeenCalled();
+});
+
+it("a reviewer sees the app's guess on Overview and Stories only after the review", async () => {
+  const row = narrative({
+    label: "Not sure",
+    detected_markers: [{ term: "kisu", category: "FGM", meaning: "knife" }],
+    cultural_context_notes: "a note",
+  });
+  const stats = {
+    total_narratives: 1,
+    by_sub_county: { "Narok North": 1 },
+    signals_by_sub_county: {},
+    by_review: {},
+  };
+  let reviewed = false;
+  stubFetch((url, init) => {
+    if (init?.method === "POST") {
+      reviewed = true;
+      return jsonResponse({
+        ...JSON.parse(init.body as string),
+        version: 1,
+        status: "corrected",
+        recorded_label: "Not sure",
+        model_guess_snapshot: { label: "FGM", score: 0.84, stance: "" },
+        agrees: false,
+      });
+    }
+    if (url.includes("/reviews/queue"))
+      return jsonResponse(reviewed ? { total: 0, items: [] } : { total: 1, items: [story(1)] });
+    if (url.endsWith("/stats")) return jsonResponse(stats);
+    if (url.includes("validation")) return jsonResponse({ total_evaluated: 0, accuracy: 0 });
+    // The guess is hidden even if the server did send it.
+    return jsonResponse([
+      reviewed
+        ? {
+            ...row,
+            review_status: "corrected",
+            review_label: "Other",
+            review_stance: "neutral_or_context",
+          }
+        : row,
+    ]);
+  });
+  renderWithQuery(
+    <>
+      <section aria-label="overview">
+        <Overview />
+      </section>
+      <section aria-label="stories">
+        <ExplorerClient />
+      </section>
+      <section aria-label="review">
+        <ReviewClient />
+      </section>
+    </>,
+    { role: "reviewer" },
+  );
+  const page = (name: string) => screen.getByRole("region", { name });
+  const details = async () => {
+    fireEvent.click(await within(page("stories")).findByRole("button", { name: /^Details/ }));
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.click(dialog.getByRole("button", { name: "Show story" }));
+    const text = screen.getByRole("dialog").textContent!;
+    fireEvent.click(dialog.getByRole("button", { name: "Close" }));
+    return text;
+  };
+
+  const guess = /FGM|84%|kisu|a note|Descriptive/;
+  for (const name of ["overview", "stories"]) {
+    expect(await within(page(name)).findByText("Shown after a review")).toBeInTheDocument();
+    expect(page(name).textContent).not.toMatch(guess);
+  }
+  const before = await details();
+  expect(before).toContain("Shown after a review");
+  expect(before).not.toMatch(guess);
+
+  await within(page("review")).findByRole("button", { name: /^Show story/ });
+  pick(/^Other/);
+  pick(/^Neither/);
+  click("Save my answer");
+  for (const name of ["overview", "stories"]) {
+    expect(await within(page(name)).findByText("FGM")).toBeInTheDocument();
+    expect(within(page(name)).queryByText("Shown after a review")).not.toBeInTheDocument();
+  }
+  const after = await details();
+  for (const part of ["FGM", "84%", "kisu", "a note"]) expect(after).toContain(part);
+});
+
+it.each<[Role, boolean]>([
+  ["reviewer", true],
+  ["coordinator", false],
+])("tells a %s that the guess filter finds only reviewed stories: %s", async (role, told) => {
+  stories();
+  renderWithQuery(<ExplorerClient />, { role });
+  click("Filters");
+  expect(screen.getByLabelText("The app's guess")).toBeInTheDocument();
+  expect(!!screen.queryByText(/only stories that have been reviewed/)).toBe(told);
 });
 
 it("a field worker gets no filter that would give the app's guess away", async () => {

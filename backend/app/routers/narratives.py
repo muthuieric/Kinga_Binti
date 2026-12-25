@@ -25,20 +25,26 @@ from ..database import (
     save_narrative_record,
     save_narrative_records_bulk,
 )
-from ..security import CurrentUser, may_see_analysis
+from ..security import CurrentUser, guess_is_visible, may_see_analysis, may_see_unreviewed_guess
 from ..signals import MIN_REVIEWED, count_signals, signals_by_sub_county
 from .filters import RecordFilters
 
 router = APIRouter(prefix="/narratives", tags=["Narratives"])
 
-ANALYSIS_FIELDS = (
+GUESS_FIELDS = (
     "prediction_label", "prediction_score", "discourse_stance", "detected_markers",
-    "cultural_context_notes", "review_status", "review_label", "review_stance",
+    "cultural_context_notes",
 )
+ANALYSIS_FIELDS = (*GUESS_FIELDS, "review_status", "review_label", "review_stance")
 
 
-def without_analysis(record: Dict[str, Any]) -> Dict[str, Any]:
-    return {**record, **dict.fromkeys(ANALYSIS_FIELDS)}
+def for_role(record: Dict[str, Any], role: str) -> Dict[str, Any]:
+    """The record without what this role may not see (yet)."""
+    if not may_see_analysis(role):
+        return {**record, **dict.fromkeys(ANALYSIS_FIELDS)}
+    if not guess_is_visible(role, record["review_status"]):
+        return {**record, **dict.fromkeys(GUESS_FIELDS)}
+    return record
 
 
 @router.post("/submit", response_model=SubmitResponse, status_code=status.HTTP_201_CREATED)
@@ -52,7 +58,7 @@ def submit_narrative(submission: NewNarrative, user: CurrentUser, response: Resp
 
     An app that got no answer can safely send the same `narrative_id` again: if it was stored, the
     answer is 200 with "existing" instead of 201. Once consent is withdrawn it is always 410.
-    Field workers get no analysis back.
+    Field workers and reviewers get no analysis back: nobody has reviewed the story yet.
     """
     if not submission.consent_given:
         raise HTTPException(
@@ -109,13 +115,13 @@ def submit_narrative(submission: NewNarrative, user: CurrentUser, response: Resp
             message="This narrative was already stored.",
             narrative_id=narrative_id,
             status="existing",
-            analysis=stored_analysis if may_see_analysis(user.role) else None,
+            analysis=stored_analysis if may_see_unreviewed_guess(user.role) else None,
         )
     return SubmitResponse(
         message="Narrative successfully validated, analysed and stored with consent audit trail.",
         narrative_id=narrative_id,
         status="created",
-        analysis=analysis_result if may_see_analysis(user.role) else None,
+        analysis=analysis_result if may_see_unreviewed_guess(user.role) else None,
     )
 
 
@@ -353,9 +359,10 @@ def list_narratives(
     """
     Lists stored narratives, newest first, with optional filters for field validation (Objective 2).
     Returns one page; fewer narratives than `limit` means there are no more.
+    Reviewers get what the keywords suggest only for narratives with a review, and `category` finds
+    only those for them.
     """
-    shows_analysis = may_see_analysis(user.role)
-    if not shows_analysis and (filters.category or filters.label or filters.review_status):
+    if not may_see_analysis(user.role) and (filters.category or filters.label or filters.review_status):
         # The matches would give away the analysis, or what a reviewer decided.
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Your role cannot use this filter.")
     # Every way to read narrative texts is logged: this one, the review queue and the export.
@@ -363,4 +370,4 @@ def list_narratives(
     records = get_records(
         user, SHOWN + SYNTHETIC if include_synthetic else SHOWN, filters, limit=limit, offset=offset
     )
-    return records if shows_analysis else [without_analysis(r) for r in records]
+    return [for_role(r, user.role) for r in records]

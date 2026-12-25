@@ -68,7 +68,7 @@ export interface NarrativeRecord {
   consent_given: boolean;
   consent_status: ConsentStatus;
   date_collected: string;
-  // The analysis is null for field workers.
+  // The analysis is null for field workers, and for reviewers until the story has a review.
   prediction_label: string | null;
   prediction_score: number | null;
   discourse_stance: string | null;

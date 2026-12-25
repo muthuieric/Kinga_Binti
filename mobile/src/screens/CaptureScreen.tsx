@@ -197,7 +197,8 @@ const loadRemembered = async (userId: string) =>
 export default function CaptureScreen() {
   const { user } = useAuth();
   const { t } = useT();
-  const maySeeAnalysis = can(user?.role, 'seeAnalysis');
+  // Nobody has reviewed a story that was just recorded.
+  const maySeeGuess = can(user?.role, 'seeUnreviewedGuess');
   const userId = user?.id ?? '';
   /** Undefined until it is known whether there is a draft. */
   const [draftFrom, setDraftFrom] = useState<string | null>();
@@ -335,7 +336,7 @@ export default function CaptureScreen() {
       return (
         <>
           <SavedStep saved={saved} onRecordAnother={() => { setSaved(null); setStep('consent'); }} />
-          {maySeeAnalysis && saved.analysis ? <ResultCard analysis={saved.analysis} /> : null}
+          {maySeeGuess && saved.analysis ? <ResultCard analysis={saved.analysis} /> : null}
         </>
       );
     }

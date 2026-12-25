@@ -42,6 +42,15 @@ def may_see_analysis(role: str) -> bool:
     return role in REVIEWERS
 
 
+def may_see_unreviewed_guess(role: str) -> bool:
+    """Reviewers decide for themselves first, so they get no guess for a story without a review."""
+    return role in COORDINATORS
+
+
+def guess_is_visible(role: str, review_status: str) -> bool:
+    return may_see_analysis(role) and (may_see_unreviewed_guess(role) or review_status != "waiting")
+
+
 # No access token needed. Refresh and logout check the refresh token themselves.
 PUBLIC = {
     ("GET", "/api/health"),

@@ -209,7 +209,7 @@ it("does not ask for accuracy figures a field worker may not see", async () => {
 
 it.each<[Role, boolean]>([
   ["field_worker", false],
-  ["reviewer", true],
+  ["coordinator", true],
 ])("dashboard, archive and details show a %s the analysis: %s", async (role, shown) => {
   const row = narrative({
     label: "Not sure",

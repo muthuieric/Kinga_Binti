@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { CatBadge } from "@/components/CatBadge";
+import { Guess } from "@/components/Guess";
 import { StoryText } from "@/components/StoryText";
 import { PageHead } from "@/components/PageHead";
 import { QueryNotice } from "@/components/QueryNotice";
 import { useLatestNarratives, useStats, useValidationReport } from "@/hooks/use-queries";
 import { useCan } from "@/lib/auth";
 import { optionLabel, useT } from "@/lib/i18n";
-import { SMALL_SAMPLE, kenyanDay, pseudonym, toCategory } from "@/shared/domain";
+import { SMALL_SAMPLE, kenyanDay, pseudonym } from "@/shared/domain";
 
 function StatCard({ label, value, sub }: { label: string; value: string | number; sub: string }) {
   return (
@@ -150,7 +150,7 @@ function Activity() {
                     <StoryText text={n.narrative} code={pseudonym(n.narrative_id)} />
                     {maySeeAnalysis && (
                       <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                        {t("prediction")}: <CatBadge c={toCategory(n.prediction_label)} />
+                        {t("prediction")}: <Guess of={n} />
                       </p>
                     )}
                   </li>

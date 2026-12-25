@@ -105,7 +105,8 @@ class NarrativeRecord(BaseModel):
     narrative: str
     language: str
     label: str
-    # The analysis is None for field workers: see without_analysis() in routers/narratives.py.
+    # The analysis is None for field workers, and for reviewers until the narrative has a review:
+    # see for_role() in routers/narratives.py.
     prediction_label: Optional[str]
     prediction_score: Optional[float]
     discourse_stance: Optional[str]

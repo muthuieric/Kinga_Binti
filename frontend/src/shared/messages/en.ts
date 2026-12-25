@@ -575,6 +575,10 @@ export const en = {
   techUnavailable: "Not available",
   errInsecure:
     "The server address of this app is not secure, so nothing is sent. Please tell your admin.",
+
+  // Blind reviews
+  guessAfterReview: "Shown after a review",
+  guessFilterReviewed: "Finds only stories that have been reviewed.",
 } as const;
 
 export type Key = keyof typeof en;

@@ -5,9 +5,10 @@ import { FormError } from "@/components/form-fields";
 import { HideButton } from "@/components/HideButton";
 import { RevealButton } from "@/components/StoryText";
 import { api } from "@/lib/api";
-import { useCan } from "@/lib/auth";
+import { useAuth, useCan } from "@/lib/auth";
 import { optionLabel, useT } from "@/lib/i18n";
 import { useOnHide, useReveal } from "@/lib/privacy";
+import { guessShown } from "@/shared/auth";
 import { explain } from "@/shared/errors";
 import { kenyanDay, pseudonym, toPercent, stanceKey } from "@/shared/domain";
 import type { NarrativeRecord } from "@/shared/types";
@@ -71,6 +72,7 @@ export function RecordDialog({
   const { t } = useT();
   const mayWithdraw = useCan("withdrawConsent");
   const maySeeAnalysis = useCan("seeAnalysis");
+  const maySeeGuess = guessShown(useAuth().user?.role, r.review_status);
   const [shown, setShown] = useReveal();
   useOnHide(onClose);
   // The button that opened the dialog gets the focus back.
@@ -93,7 +95,10 @@ export function RecordDialog({
         [t("reviewAnswer"), optionLabel(t, r.review_label)],
         [t("reviewStance"), t(`stance_${r.review_stance}`)],
       );
-    details.push([t("prediction"), optionLabel(t, r.prediction_label ?? "—")]);
+    details.push([
+      t("prediction"),
+      maySeeGuess ? optionLabel(t, r.prediction_label ?? "—") : t("guessAfterReview"),
+    ]);
   }
   return (
     // Radix keeps the focus inside, and closes on Escape or a click outside.
@@ -141,7 +146,7 @@ export function RecordDialog({
                 </div>
               </Section>
               {/* These repeat the narrator's words. */}
-              {shown && maySeeAnalysis && !!r.detected_markers?.length && (
+              {shown && maySeeGuess && !!r.detected_markers?.length && (
                 <Section label={t("detectedMarkers")}>
                   <div className="mt-1 flex flex-wrap gap-2">
                     {r.detected_markers.map((m, i) => (
@@ -152,7 +157,7 @@ export function RecordDialog({
                   </div>
                 </Section>
               )}
-              {shown && maySeeAnalysis && r.cultural_context_notes && (
+              {shown && maySeeGuess && r.cultural_context_notes && (
                 <Section label={t("contextNotes")}>
                   <p className="mt-1 rounded-xl bg-muted p-3 text-sm">{r.cultural_context_notes}</p>
                 </Section>
@@ -165,7 +170,7 @@ export function RecordDialog({
                   <Section label={t("fullId")}>
                     <p className="font-mono break-all">{r.narrative_id}</p>
                   </Section>
-                  {maySeeAnalysis && (
+                  {maySeeGuess && (
                     <>
                       <Section label={t("guessScore")}>
                         <p>{toPercent(r.prediction_score)}%</p>
