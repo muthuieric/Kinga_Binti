@@ -296,4 +296,12 @@ export const sw: Record<Key, string> = {
   helpSteps: "La kufanya",
   helpNoNumber: "Nambari ya simu — bado haijawekwa",
   helpCall: "Piga simu {phone}",
+
+  // Phone app
+  unlockHint:
+    "Simu hii haina kifunga skrini, kwa hivyo yeyote aliyeishika anaweza kufungua programu. Weka kifunga skrini kwenye mipangilio ya simu.",
+  unlockPrompt: "Fungua ili uendelee",
+  unlockFailed: "Haikufunguka. Jaribu tena.",
+  micDenied: "Maikrofoni hairuhusiwi. Iruhusu kwenye mipangilio ya simu, au andika simulizi.",
+  recFailed: "Kurekodi hakukufanikiwa.",
 };

@@ -11,6 +11,7 @@ import type {
   SessionResponse,
   StatsResponse,
   SubmitResponse,
+  TranscribeResponse,
   TranslateResponse,
   TranslateStatus,
   UserChanges,
@@ -24,6 +25,9 @@ export const PAGE_SIZE = 50;
 const STATUS_TIMEOUT_MS = 8_000;
 // How long to wait for a job. The first one loads a multi-GB model on CPU.
 const TRANSLATE_LIMIT_MS = 10 * 60_000;
+// A 10-minute recording takes minutes on a CPU, and the first one downloads the model.
+const TRANSCRIBE_LIMIT_MS = 15 * 60_000;
+const UPLOAD_TIMEOUT_MS = 5 * 60_000;
 const POLL_FIRST_MS = 500;
 const POLL_MAX_MS = 3_000;
 const EXPORT_TIMEOUT_MS = 120_000;
@@ -82,7 +86,9 @@ export function createApi(request: RequestFn) {
     return waitForJob<T>(request, id, limitMs);
   };
   return {
-    runJob,
+    /** `upload` is a form with "audio" and "language". */
+    transcribe: (upload: RequestInit) =>
+      runJob<TranscribeResponse>("transcribe", upload, TRANSCRIBE_LIMIT_MS, UPLOAD_TIMEOUT_MS),
     health: () => request<HealthResponse>("/api/health", undefined, STATUS_TIMEOUT_MS),
     login: (email: string, password: string) =>
       request<SessionResponse>("/api/auth/login", post({ email, password })),

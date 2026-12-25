@@ -23,7 +23,20 @@
     },
     "plugins": [
       "expo-status-bar",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Used only while you record a story, to turn it into text on your organisation's server.",
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Used to open the app again after it was hidden."
+        }
+      ]
     ]
   }
 }

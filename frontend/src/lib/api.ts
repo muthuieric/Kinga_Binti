@@ -1,6 +1,5 @@
 import { createApi } from "@/shared/api";
 import { HttpError, createRequest } from "@/shared/http";
-import type { TranscribeResponse } from "@/shared/types";
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -46,9 +45,6 @@ const connection = {
   timeoutMessage:
     "The server did not answer in time. If you were saving something, check whether it was saved before you try again.",
 };
-// A 10-minute recording takes minutes on a CPU, and the first one downloads the model.
-const TRANSCRIBE_LIMIT_MS = 15 * 60_000;
-const UPLOAD_TIMEOUT_MS = 5 * 60_000;
 const sessionApi = createApi(createRequest(connection));
 const request = createRequest({
   ...connection,
@@ -69,11 +65,6 @@ export const api = {
     const form = new FormData();
     form.append("audio", blob, "recording.webm");
     form.append("language", language);
-    return shared.runJob<TranscribeResponse>(
-      "transcribe",
-      { method: "POST", body: form },
-      TRANSCRIBE_LIMIT_MS,
-      UPLOAD_TIMEOUT_MS,
-    );
+    return shared.transcribe({ method: "POST", body: form });
   },
 };

@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import { jsonResponse, stubFetch } from "@/test/helpers";
 import { createApi } from "./api";
 import { languageCode, pseudonym, toCategory } from "./domain";
+import { fileForm } from "./multipart";
 import { createRequest, insecureAddress, isUnreachable } from "./http";
 
 const api = createApi(createRequest({ baseUrl: "http://api" }));
@@ -215,4 +216,29 @@ it("knows a timeout whatever the error is called", async () => {
   const error = await request("/x").catch((e: unknown) => e);
   expect(isUnreachable(error)).toBe(true);
   expect((error as Error).message).toBe("Too slow");
+});
+
+it("builds a file upload that servers can read", async () => {
+  const bytes = new Uint8Array([0, 255, 13, 10, 45, 45]);
+  const { body, contentType } = fileForm(
+    { field: "audio", name: "recording.m4a", type: "audio/mp4", bytes },
+    { language: "swahili" },
+    "kb-1234",
+  );
+  expect(contentType).toBe("multipart/form-data; boundary=kb-1234");
+  expect(Buffer.from(body).toString("latin1")).toBe(
+    [
+      "--kb-1234",
+      'Content-Disposition: form-data; name="language"',
+      "",
+      "swahili",
+      "--kb-1234",
+      'Content-Disposition: form-data; name="audio"; filename="recording.m4a"',
+      "Content-Type: audio/mp4",
+      "",
+      Buffer.from(bytes).toString("latin1"),
+      "--kb-1234--",
+      "",
+    ].join("\r\n"),
+  );
 });

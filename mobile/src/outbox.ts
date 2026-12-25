@@ -2,15 +2,20 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import * as Network from 'expo-network';
+import { createDrafts } from '@shared/draft';
 import { canSend, createOutbox } from '@shared/outbox';
 import { api } from './api/client';
 import { useAuth } from './auth';
+import { draftStore } from './draftStore';
 import { outboxStore } from './outboxStore';
 
 // The network can be fine while the server is not, and then nothing tells the app when it is back.
 const RETRY_MS = 60_000;
 
 export const outbox = createOutbox({ store: outboxStore, submit: api.submit, newId: randomUUID });
+
+export const drafts = createDrafts(draftStore);
+export const useDraftStatus = () => useSyncExternalStore(drafts.subscribe, drafts.getStatus);
 
 export const useOutbox = () => useSyncExternalStore(outbox.subscribe, outbox.getState);
 

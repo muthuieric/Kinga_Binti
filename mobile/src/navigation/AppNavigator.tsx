@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
 import HomeScreen from '../screens/HomeScreen';
 import BrandHeader from '../components/BrandHeader';
+import { SafetyBar } from '../components/SafetyBar';
 import { colors } from '../theme';
 import type { TabParamList } from './types';
 
@@ -45,6 +46,7 @@ const screenOptions = ({ top, bottom }: EdgeInsets) =>
   ({ route }: { route: RouteProp<TabParamList> }): BottomTabNavigationOptions => ({
     header: () => (
       <View style={{ paddingTop: top, backgroundColor: colors.card }}>
+        <SafetyBar />
         <BrandHeader subtitle={route.name === 'Home' ? 'Narok & Kajiado, Kenya' : undefined} />
       </View>
     ),

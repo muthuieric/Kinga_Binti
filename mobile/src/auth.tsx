@@ -4,6 +4,7 @@ import type { UserProfile } from '@shared/types';
 import {
   api, changePassword, loadProfile, login, logout, restoreTokens, saveProfile, setSignedOutHandler,
 } from './api/client';
+import { open } from './lock';
 
 interface Auth {
   /** Undefined while loading, null when logged out. */
@@ -17,6 +18,13 @@ interface Auth {
   logout: () => Promise<void>;
   changePassword: (current: string, next: string) => Promise<void>;
 }
+
+// The password has just been entered, so there is no need to unlock.
+const entered = async (session: Promise<UserProfile>) => {
+  const user = await session;
+  open();
+  return user;
+};
 
 const Context = createContext<Auth | null>(null);
 
@@ -65,9 +73,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     error,
     offline,
     retry: load,
-    login: async (email, password) => enter(await login(email, password)),
+    login: async (email, password) => enter(await entered(login(email, password))),
     logout: async () => { await logout(); setUser(null); setError(''); },
-    changePassword: async (current, next) => enter(await changePassword(current, next)),
+    changePassword: async (current, next) => enter(await entered(changePassword(current, next))),
   }), [user, error, offline, load, enter]);
 
   return <Context.Provider value={value}>{children}</Context.Provider>;

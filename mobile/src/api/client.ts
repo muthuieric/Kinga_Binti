@@ -1,7 +1,9 @@
 import { Platform } from 'react-native';
+import { randomUUID } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { createApi } from '@shared/api';
 import { HttpError, createRequest, insecureAddress, type RequestFn } from '@shared/http';
+import { fileForm } from '@shared/multipart';
 import type { SessionResponse, UserProfile } from '@shared/types';
 
 // Set in mobile/.env (see .env.example). Expo inlines it when the app is bundled.
@@ -82,7 +84,7 @@ async function refresh(): Promise<boolean> {
   }
 }
 
-export const api = createApi(guarded(createRequest({
+const shared = createApi(guarded(createRequest({
   ...connection,
   auth: {
     headers: (): Record<string, string> => (tokens ? { Authorization: `Bearer ${tokens.access}` } : {}),
@@ -90,6 +92,17 @@ export const api = createApi(guarded(createRequest({
     onSignedOut: () => { void clearTokens(); onSignedOut(); },
   },
 })));
+
+export const api = {
+  ...shared,
+  /** Only our own server gets the recording. */
+  transcribeAudio: (bytes: Uint8Array, language: string) => {
+    const { body, contentType } = fileForm(
+      { field: 'audio', name: 'recording.m4a', type: 'audio/mp4', bytes }, { language }, `kb-${randomUUID()}`,
+    );
+    return shared.transcribe({ method: 'POST', body, headers: { 'Content-Type': contentType } });
+  },
+};
 
 export async function login(email: string, password: string) {
   const session = await sessionApi.login(email, password);

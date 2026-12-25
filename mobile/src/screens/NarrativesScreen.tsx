@@ -8,6 +8,7 @@ import type { NarrativeRecord } from '@shared/types';
 import { api } from '../api/client';
 import { useAuth } from '../auth';
 import { Card, ErrorText, LoaderHeader, PrimaryButton, refreshControl, ui } from '../components/ui';
+import { StoryText } from '../components/StoryText';
 import { useFocusLoader } from '../hooks/useFocusLoader';
 import { colors } from '../theme';
 
@@ -34,8 +35,8 @@ const NarrativeCard = memo(function NarrativeCard({ r, showAnalysis, onWithdraw 
           </View>
         ) : null}
       </View>
-      <Text style={styles.body} numberOfLines={4}>{r.narrative || ''}</Text>
       <Text style={styles.note}>{pseudonym(r.narrative_id)}</Text>
+      <StoryText text={r.narrative} code={pseudonym(r.narrative_id)} />
       {showAnalysis ? <Text style={styles.note}>{(r.discourse_stance || '') + (r.prediction_score ? ` • ${toPercent(r.prediction_score)}%` : '')}</Text> : null}
       {onWithdraw ? <Text style={styles.withdraw} onPress={() => onWithdraw(r)} accessibilityRole="button">Withdraw consent</Text> : null}
     </Card>
@@ -137,7 +138,6 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 12, color: colors.foreground, fontWeight: '600' },
   pred: { marginLeft: 'auto', paddingVertical: 3, paddingHorizontal: 10, borderRadius: 999 },
   predText: { fontSize: 12, fontWeight: '700', color: '#fff' },
-  body: { color: colors.foreground, fontSize: 14, lineHeight: 20 },
   note: { color: colors.mutedForeground, fontSize: 13 },
   withdraw: { alignSelf: 'flex-start', color: colors.destructive, fontSize: 13, fontWeight: '600', paddingVertical: 4 },
 });

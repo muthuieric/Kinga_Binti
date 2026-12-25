@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { microphoneErrorMessage, useMediaRecorder } from "@/hooks/use-media-recorder";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
@@ -26,7 +26,11 @@ export function useVoice(onSpoken: (text: string) => void) {
     [recording],
   );
   // Nobody should be recorded by a page that is out of sight.
-  useOnHide(() => state === "recording" && recorder.stop());
+  const hidden = useRef(false);
+  useOnHide(() => {
+    hidden.current = true;
+    recorder.stop();
+  });
 
   async function transcribe(audio: Blob, language: string) {
     setError("");
@@ -46,6 +50,7 @@ export function useVoice(onSpoken: (text: string) => void) {
     setTranscript("none");
     setRecording(undefined);
     setState("starting");
+    hidden.current = false;
     try {
       const started = await recorder.start({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -58,6 +63,8 @@ export function useVoice(onSpoken: (text: string) => void) {
         },
       });
       setState(started ? "recording" : "idle");
+      // Hidden while the browser was still asking for the microphone.
+      if (hidden.current) recorder.stop();
     } catch (e) {
       // Never fill in text here: anything in the box can be saved as a real story.
       setState("idle");

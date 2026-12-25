@@ -304,6 +304,14 @@ export const en = {
   helpSteps: "What to do",
   helpNoNumber: "Phone number — to be configured",
   helpCall: "Call {phone}",
+
+  // Phone app
+  unlockHint:
+    "This phone has no screen lock, so anyone holding it can open the app. Set one in the phone's settings.",
+  unlockPrompt: "Unlock to continue",
+  unlockFailed: "Not unlocked. Try again.",
+  micDenied: "The microphone is not allowed. Allow it in the phone's settings, or write the story.",
+  recFailed: "The recording did not work.",
 } as const;
 
 export type Key = keyof typeof en;
