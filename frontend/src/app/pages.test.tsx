@@ -274,8 +274,18 @@ it("recordings go to our own server only, and a failed transcription can be repe
   expect(document.querySelector("audio")).toBeNull();
   expect(screen.queryByRole("button", { name: "Delete and start again" })).not.toBeInTheDocument();
   click("Record voice");
-  expect(await screen.findByRole("button", { name: "Stop recording" })).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("button", { name: "Stop recording" }));
+  expect(await screen.findByText(/Written down ✓/)).toBeInTheDocument();
+  expect(document.querySelector("audio")).not.toBeNull();
   expect(browserSpeech).not.toHaveBeenCalled();
+
+  // The next narrator's form must not play this voice.
+  click("Back");
+  click("No");
+  confirm();
+  click("Start again");
+  await giveConsent();
+  expect(document.querySelector("audio")).toBeNull();
 });
 
 const submitReply = (analysis: object | null) => ({
@@ -362,12 +372,25 @@ it("capture suggests no answers and names the missing ones", async () => {
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it("says that the rules for under-18s are not confirmed", async () => {
+it("a story from someone under 18 cannot be saved, only deleted", async () => {
+  const fetch = stubFetch(() => jsonResponse(submitReply(null)));
   renderWithQuery(<CaptureClient />);
+  expect(await screen.findByText(/Adults only for now/)).toBeInTheDocument();
   await fillIn();
-  expect(screen.queryByText(/consent rules not confirmed/)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Save story" })).toBeEnabled();
   choose("Age band", "Under 18");
-  expect(screen.getByRole("alert")).toHaveTextContent(/partner organisation must confirm/);
+  expect(screen.getByRole("alert")).toHaveTextContent(/this story cannot be saved/);
+  const button = screen.getByRole("button", { name: "Save story" });
+  expect(button).toBeDisabled();
+  fireEvent.submit(button.closest("form")!);
+  click("Delete this story");
+  click("Cancel");
+  click("Delete this story");
+  click("Yes, delete it");
+  expect(await heading("Consent")).toBeInTheDocument();
+  await giveConsent();
+  expect(screen.getByLabelText("Story")).toHaveValue("");
+  expect(fetch).not.toHaveBeenCalled();
 });
 
 it.each<[Role, boolean]>([

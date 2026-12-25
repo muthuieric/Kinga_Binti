@@ -256,9 +256,12 @@ export const en = {
   consentRefusedText: "The answer was no. Writing and recording stay locked, and nothing was kept.",
   askAgain: "Start again",
   consentStop: "This deletes what was written so far. Continue?",
-  under18Title: "Under 18: consent rules not confirmed",
+  under18Title: "Under 18: this story cannot be saved",
   under18Text:
-    "Placeholder: the partner organisation must confirm its policy for under-18s before this is used in the field. Until then, do not save real stories of anyone under 18.",
+    "The partner organisation has not confirmed its rules for under-18s yet. Delete what was written, and do not choose another age group to save it. If they need help, press “Someone needs help now”.",
+  under18Delete: "Delete this story",
+  adultsOnly:
+    "Adults only for now. Do not record a story told by anyone under 18: it cannot be saved. If they need help, press “Someone needs help now”.",
   draftTitle: "You have an unfinished story",
   draftFrom: "Last changed {time}. It is encrypted on this device.",
   draftResume: "Resume draft",
@@ -566,6 +569,8 @@ export const en = {
   errRole: "Your role does not allow this.",
   errReviewed: "Someone else has already reviewed this story.",
   errStoryGone: "This story no longer exists.",
+  errUnder18:
+    "Stories from anyone under 18 cannot be saved until the partner organisation has confirmed its rules.",
   errWithdrawn: "Consent for this story was withdrawn, so it cannot be stored again.",
   errTranslate: "Translation failed. Please try again.",
   errTranscribe: "The recording could not be turned into text. Please try again.",

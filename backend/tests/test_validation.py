@@ -51,6 +51,18 @@ def test_accepted_values_are_normalised():
     assert submit(narrative="x" * schemas.NARRATIVE_MAX_CHARS).status_code == 201
 
 
+def test_under_18s_are_refused_until_the_rules_are_confirmed(monkeypatch):
+    batch = {"narratives": [{**SUBMISSION, "age_band": "Under 18"}, SUBMISSION]}
+    refused = submit(age_band="Under 18")
+    assert refused.status_code == 400 and "under 18" in refused.json()["detail"]
+    imported = client.post("/api/narratives/batch-import", json=batch).json()
+    assert (imported["imported_count"], imported["rejected_count"]) == (1, 1)
+    assert "Under 18" not in {r["age_band"] for r in client.get("/api/narratives").json()}
+
+    monkeypatch.setattr(schemas, "UNDER_18_CONFIRMED", True)
+    assert submit(age_band="Under 18").status_code == 201
+
+
 def test_forms_and_api_accept_the_same_values():
     source = (Path(__file__).parents[2] / "frontend/src/shared/domain.ts").read_text(encoding="utf-8")
 
@@ -62,6 +74,10 @@ def test_forms_and_api_accept_the_same_values():
 
     assert ts_list("NARRATIVE_LANGUAGES") == list(get_args(schemas.Language))
     assert ts_list("AGE_BANDS") == list(schemas.AGE_BANDS)
+    assert f"UNDER_18_CONFIRMED: boolean = {str(schemas.UNDER_18_CONFIRMED).lower()};" in source
+    assert schemas.UNDER_18 in schemas.AGE_BANDS
+    errors = (Path(__file__).parents[2] / "frontend/src/shared/errors.ts").read_text(encoding="utf-8")
+    assert narratives.UNDER_18_REFUSED in errors  # or it is shown in English only
     assert ts_list("GENDERS") == list(get_args(schemas.Gender))
     assert ts_list("SUB_COUNTY_NAMES") == list(get_args(schemas.SubCounty))
     assert ts_list("STANCES") == list(get_args(schemas.Stance))

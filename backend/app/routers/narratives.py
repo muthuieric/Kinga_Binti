@@ -4,6 +4,7 @@ from collections import Counter
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from typing import List, Dict, Any
 
+from .. import schemas
 from ..schemas import (
     NOT_SURE,
     NewNarrative,
@@ -40,7 +41,14 @@ GUESS_FIELDS = (
     "prediction_label", "prediction_score", "discourse_stance", "detected_markers",
     "cultural_context_notes", "engine",
 )
+UNDER_18_REFUSED = (
+    "Stories from anyone under 18 cannot be saved until the partner organisation has confirmed its rules."
+)
 ANALYSIS_FIELDS = (*GUESS_FIELDS, "review_status", "review_label", "review_stance")
+
+
+def is_refused_age(age_band: str) -> bool:
+    return age_band == schemas.UNDER_18 and not schemas.UNDER_18_CONFIRMED
 
 
 def for_role(record: Dict[str, Any], role: str) -> Dict[str, Any]:
@@ -59,7 +67,8 @@ def submit_narrative(submission: NewNarrative, user: CurrentUser, response: Resp
     """
     Submits a field narrative with mandatory consent gating.
     Enforces Ubuntu-informed ethical model (Objective 3):
-    1. Rejects submissions without explicit informed consent.
+    1. Rejects submissions without explicit informed consent, and from narrators under 18 until the
+       rules for them are confirmed.
     2. Performs trilingual NLP discourse classification (Objective 1).
     3. Pseudonymises narrative and separates text from metadata.
 
@@ -72,6 +81,8 @@ def submit_narrative(submission: NewNarrative, user: CurrentUser, response: Resp
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Informed consent is mandatory. No narrative can be stored or analysed without narrator consent."
         )
+    if is_refused_age(submission.age_band):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, UNDER_18_REFUSED)
 
     # 1. Trilingual NLP Analysis
     analysis_result = topic_model.analyze(
@@ -138,7 +149,8 @@ def batch_import_narratives(request_data: BatchImportRequest, user: CurrentUser)
     """
     Imports a batch of qualitative field narratives from a CBO (e.g. Tareto Africa Trust).
     Computes inter-annotator agreement (Cohen's Kappa) and accuracy against ground truth (Objective 2).
-    Enforces per-item consent verification (Objective 3).
+    Enforces per-item consent verification (Objective 3). Items from narrators under 18 are rejected
+    too, until the rules for them are confirmed.
     """
     imported_count = 0
     rejected_count = 0
@@ -147,7 +159,7 @@ def batch_import_narratives(request_data: BatchImportRequest, user: CurrentUser)
     to_save = []
 
     for item in request_data.narratives:
-        if not item.consent_given:
+        if not item.consent_given or is_refused_age(item.age_band):
             rejected_count += 1
             continue
 

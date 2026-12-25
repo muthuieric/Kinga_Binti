@@ -72,7 +72,7 @@ Four screens, the same in the web and the phone app:
 
 1. **Consent.** Read the script aloud, in English or Kiswahili, and tap **Yes** or **No**. Nothing can be written or recorded before a yes. A later no deletes what was written.
 2. **Story.** Write it, or record the voice (not for Maa: please type those). Recordings are transcribed on your own server only and are not kept. If that fails, **Try the recording again** repeats it.
-3. **Details.** Nothing is filled in except the sub-county and language you used last, which are remembered for each user on the device. "Under 18" shows a notice: the partner organisation has to confirm its policy before field use.
+3. **Details.** Nothing is filled in except the sub-county and language you used last, which are remembered for each user on the device. "Under 18" cannot be saved: the apps offer to delete the story, and the server refuses it, also in imports. Once the partner organisation and the ethics committee have confirmed the rules, set `UNDER_18_CONFIRMED` in both `backend/app/schemas.py` and `frontend/src/shared/domain.ts`, and rebuild everything.
 4. **Saved.** Shows the withdrawal code and **Record another**. Giving the code to the narrator is optional.
 
 **Withdrawal code.** `KB-NAR-` and the first 8 characters of the ID that the device chose. It is therefore known offline, and is the same in the consent records after the story was sent.

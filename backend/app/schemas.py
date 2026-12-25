@@ -24,6 +24,10 @@ SubCounty = Literal[
 Label = Literal["FGM", "Child marriage", "Other", "None", "Not sure"]
 NOT_SURE = "Not sure"  # no human label, so never compared with the analysis
 AGE_BANDS = get_args(AgeBand)
+UNDER_18 = "Under 18"
+# Whether the partner organisation and the ethics committee have confirmed the rules for narrators
+# under 18. Until then nothing they tell is stored. Change it here and in domain.ts together.
+UNDER_18_CONFIRMED = False
 # What a reviewer says a narrative does. Speaking against a practice is never counted as harm.
 # "supports_practice" is the opinion that it is right, without a report that it happened. Only people
 # choose it: keywords cannot tell support from testimony.

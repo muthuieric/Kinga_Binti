@@ -119,7 +119,7 @@ STORIES = [
     Story("nn-7", "Narok North", "Swahili", "Tulisikia kwamba ngariba atakuja kijijini wakati wa likizo ya Desemba.", FGM),
     Story("ns-3", "Narok South", "Maa", _maa(4, "Narok South"), FGM, by="field2", gender="Male"),
     Story("ke-1", "Kajiado East", "English", "A father told us he refused an offer of cattle for his daughter, because she wants to become a nurse.", MARRIAGE, by="field2", gender="Male", age_band="36–50"),
-    Story("kn-1", "Kajiado North", "Swahili", "Shule yetu ina klabu ya wasichana inayofundisha haki za watoto.", OTHER, age_band="Under 18"),
+    Story("kn-1", "Kajiado North", "Swahili", "Shule yetu ina klabu ya wasichana inayofundisha haki za watoto.", OTHER, age_band="18–25"),
     Story("ks-1", "Kajiado South", "English", "The girls' football team won its match, and the whole village came to watch.", NONE, age_band="18–25"),
     Story("te-1", "Trans Mara East", "Swahili", "Msichana alikimbilia kwa shangazi yake ili asiozwe kwa mwanamume mzee.", MARRIAGE, by="field2", age_band="18–25"),
     Story("kw-2", "Kajiado West", "Maa", _maa(6, "Kajiado West"), NONE, by="field2", gender="Male"),

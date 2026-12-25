@@ -67,7 +67,7 @@ def test_maa_child_marriage_submission():
     payload = {
         "narrative": "Entito ena kake eing'uaa sukulu amu eitasheyie enkaputi o inkishu pee aaku esiankiki.",
         "language": "Maa",
-        "age_band": "Under 18",
+        "age_band": "18-25",
         "gender": "Female",
         "sub_county": "Kajiado Central",
         "source_org": "Tareto Africa Trust",
@@ -125,7 +125,7 @@ def test_backward_compatible_paper_routes():
     payload = {
         "narrative": "Kuozwa kwa mtoto mdogo na ndoa za mapema zinaharibu maisha yake.",
         "language": "Swahili",
-        "age_band": "Under 18",
+        "age_band": "18-25",
         "gender": "Female",
         "sub_county": "Kajiado East",
         "source_org": "Tareto Africa Trust",
@@ -156,7 +156,7 @@ def test_batch_import_and_cohens_kappa():
             {
                 "narrative": "Entito eitasheyie enkaputi o inkishu pee aaku esiankiki to olosho.",
                 "language": "Maa",
-                "age_band": "Under 18",
+                "age_band": "18-25",
                 "gender": "Female",
                 "sub_county": "Kajiado Central",
                 "source_org": "Tareto Africa Trust",

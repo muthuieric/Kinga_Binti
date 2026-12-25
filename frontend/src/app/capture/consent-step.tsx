@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Notice } from "@/components/Notice";
 import { translate, useT } from "@/lib/i18n";
 import { CONSENT_SCRIPT } from "@/shared/capture";
+import { UNDER_18_CONFIRMED } from "@/shared/domain";
 import { StepFrame, primaryButton, secondaryButton } from "./step-frame";
 
 const SCRIPT_LANGS = [
@@ -41,6 +42,7 @@ export function ConsentStep({
   };
   return (
     <StepFrame step="consent">
+      {!UNDER_18_CONFIRMED && <Notice tone="warning">{t("adultsOnly")}</Notice>}
       <div
         role="group"
         aria-label={t("scriptLanguage")}

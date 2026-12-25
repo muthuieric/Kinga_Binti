@@ -4,12 +4,12 @@ import { randomUUID } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { can } from '@shared/auth';
 import {
-  CAPTURE_STEPS, CONSENT_SCRIPT, FIELD_LABEL, STEP_NAME, UNDER_18,
-  newAnswers, parseRemembered, rememberedKey, toRemembered, unanswered, type CaptureAnswers, type CaptureStep,
+  CAPTURE_STEPS, CONSENT_SCRIPT, FIELD_LABEL, STEP_NAME,
+  isRefusedAge, newAnswers, parseRemembered, rememberedKey, toRemembered, unanswered, type CaptureAnswers, type CaptureStep,
 } from '@shared/capture';
 import {
   AGE_BANDS, GENDERS, LABELS, NARRATIVE_LANGUAGES, NARRATIVE_MAX_CHARS, NARRATIVE_MIN_CHARS, SOURCE_ORG_MAX_CHARS,
-  SUB_COUNTY_NAMES, canRecordVoice, pseudonym, stanceKey, toCategory, toPercent,
+  SUB_COUNTY_NAMES, UNDER_18_CONFIRMED, canRecordVoice, pseudonym, stanceKey, toCategory, toPercent,
 } from '@shared/domain';
 import type { Draft } from '@shared/draft';
 import { explain } from '@shared/errors';
@@ -142,6 +142,7 @@ function ConsentStep({ hasStory, onYes, onNo }: { /** Whether a no deletes somet
   const refuse = () => { onNo(); setState('refused'); };
   return (
     <StepCard step="consent">
+      {UNDER_18_CONFIRMED ? null : <View style={styles.notice}><Text style={ui.text}>{t('adultsOnly')}</Text></View>}
       <View style={ui.row} accessibilityLabel={t('scriptLanguage')}>
         {([['en', 'English'], ['sw', 'Kiswahili']] as const).map(([value, name]) => (
           <Pressable
@@ -282,6 +283,12 @@ export default function CaptureScreen() {
     setAnswers(newAnswers(last));
     setMissing([]);
     setError('');
+    void voice.discard();
+  };
+
+  const deleteStory = () => {
+    clearForm(answers);
+    void drafts.clear(userId).catch(() => {});
   };
 
   const toDetails = () => {
@@ -316,9 +323,15 @@ export default function CaptureScreen() {
     ]);
   };
 
+  const refused = isRefusedAge(answers.age_band);
+  const askToDeleteStory = () => Alert.alert(t('under18Delete'), t('consentStop'), [
+    { text: t('cancel'), style: 'cancel' },
+    { text: t('withdrawYes'), style: 'destructive', onPress: () => { deleteStory(); setStep('consent'); } },
+  ]);
+
   const submit = async () => {
     // State changes too late to stop a second tap.
-    if (sending.current || !consent) return;
+    if (sending.current || !consent || refused) return;
     setError('');
     const open = unanswered(answers);
     setMissing(open);
@@ -438,10 +451,11 @@ export default function CaptureScreen() {
             {label('age_band')}
             <View style={ui.rowWrap}><ChipGroup options={AGE_BANDS} value={answers.age_band as (typeof AGE_BANDS)[number] | ''} onChange={choose.age_band} format={format} /></View>
           </Group>
-          {answers.age_band === UNDER_18 ? (
+          {refused ? (
             <View style={[styles.notice, styles.alert]} accessibilityLiveRegion="assertive">
               <Text style={[ui.text, styles.bold]}>{t('under18Title')}</Text>
               <Text style={ui.text}>{t('under18Text')}</Text>
+              <SecondaryButton destructive label={t('under18Delete')} onPress={askToDeleteStory} />
             </View>
           ) : null}
           <Group>
@@ -463,7 +477,7 @@ export default function CaptureScreen() {
           <ErrorText>{error}</ErrorText>
           <View style={ui.row}>
             <View style={ui.half}><SecondaryButton label={t('back')} disabled={busy} onPress={() => setStep('story')} /></View>
-            <View style={ui.half}><PrimaryButton label={t('saveNarrative')} busy={busy} onPress={submit} /></View>
+            <View style={ui.half}><PrimaryButton label={t('saveNarrative')} busy={busy} disabled={busy || refused} onPress={submit} /></View>
           </View>
           <DraftNote />
         </StepCard>
@@ -473,7 +487,7 @@ export default function CaptureScreen() {
       <ConsentStep
         hasStory={!!text.trim()}
         onYes={() => { setConsent((c) => c ?? { id: randomUUID(), at: new Date().toISOString() }); setStep('story'); }}
-        onNo={() => { clearForm(answers); void drafts.clear(userId).catch(() => {}); }}
+        onNo={deleteStory}
       />
     );
   };

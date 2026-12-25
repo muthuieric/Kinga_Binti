@@ -1,6 +1,7 @@
 import {
   NARRATIVE_LANGUAGES,
   SUB_COUNTY_NAMES,
+  UNDER_18_CONFIRMED,
   type AGE_BANDS,
   type NarrativeLanguage,
 } from "./domain";
@@ -87,4 +88,7 @@ export const CONSENT_SCRIPT = [
   ["scriptWithdraw", "scriptWithdrawText"],
 ] as const satisfies [Key, Key][];
 
-export const UNDER_18: (typeof AGE_BANDS)[number] = "Under 18";
+const UNDER_18: (typeof AGE_BANDS)[number] = "Under 18";
+
+/** The story of this narrator must not be kept. */
+export const isRefusedAge = (ageBand: string) => ageBand === UNDER_18 && !UNDER_18_CONFIRMED;

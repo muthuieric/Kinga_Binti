@@ -137,8 +137,8 @@ how often the findings are brought back.
 
 **To decide**
 
-- **Narrators under 18.** The app warns that the rules are not confirmed, but it does not stop such a story from
-  being saved. Until the partner has a policy, no real story of anyone under 18 should be recorded.
+- **Narrators under 18.** Until the rules are confirmed, no story is saved if the narrator's age group is
+  “Under 18”. The software relies on the age that the worker enters, so workers must ask before the story is told.
 - What a worker must do, and may promise, if a narrator reports a child in danger. This has to be known
   before consent is asked, because it limits confidentiality.
 - The partner's own contact for urgent help. It is missing in the app.

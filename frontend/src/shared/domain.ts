@@ -60,6 +60,11 @@ export const NARRATIVE_MAX_CHARS = 10_000;
 export const SOURCE_ORG_MAX_CHARS = 100;
 export const TRANSLATE_MAX_CHARS = 2_000;
 export const AGE_BANDS = ["Under 18", "18–25", "26–35", "36–50", "50+"] as const;
+/**
+ * Whether the partner organisation and the ethics committee have confirmed the rules for narrators
+ * under 18. Until then both apps and the server refuse their stories.
+ */
+export const UNDER_18_CONFIRMED: boolean = false;
 /** Macro F1 the project aims for before the classifier is relied on. */
 export const MACRO_F1_TARGET = 0.75;
 export const GENDERS = ["Female", "Male", "Other", "Prefer not to say"] as const;

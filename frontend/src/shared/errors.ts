@@ -29,6 +29,8 @@ const KNOWN: Record<string, Key> = {
     "reviewColleagueDiffers",
   "This story no longer exists.": "errStoryGone",
   "No stored narrative has this ID.": "errStoryGone",
+  "Stories from anyone under 18 cannot be saved until the partner organisation has confirmed its rules.":
+    "errUnder18",
   "Consent for this narrative was withdrawn, so it cannot be stored again.": "errWithdrawn",
   "Translation failed. Please try again.": "errTranslate",
   "Transcription failed. Please try again.": "errTranscribe",

@@ -8,6 +8,7 @@ import { useT } from "@/lib/i18n";
 import { drafts, newId, outbox, useDraftStatus } from "@/lib/outbox";
 import {
   FIELD_LABEL,
+  isRefusedAge,
   newAnswers,
   parseRemembered,
   rememberedKey,
@@ -123,6 +124,12 @@ export default function CaptureClient() {
     setAnswers(newAnswers(loadRemembered(userId)));
     setMissing([]);
     setError("");
+    voice.discard();
+  }
+
+  function deleteStory() {
+    clearForm();
+    void drafts.clear(userId).catch(() => {});
   }
 
   function resume(draft: Draft) {
@@ -135,7 +142,7 @@ export default function CaptureClient() {
 
   async function save() {
     // State changes too late to stop a second tap.
-    if (sending.current || !consent) return;
+    if (sending.current || !consent || isRefusedAge(answers.age_band)) return;
     setError("");
     const open = unanswered(answers);
     setMissing(open);
@@ -236,6 +243,10 @@ export default function CaptureClient() {
           busy={busy}
           onBack={() => setStep("story")}
           onSave={() => void save()}
+          onDelete={() => {
+            deleteStory();
+            setStep("consent");
+          }}
         >
           <DraftNote />
         </DetailsStep>
@@ -247,10 +258,7 @@ export default function CaptureClient() {
           setConsent((given) => given ?? { id: newId(), at: new Date().toISOString() });
           setStep("story");
         }}
-        onNo={() => {
-          clearForm();
-          void drafts.clear(userId).catch(() => {});
-        }}
+        onNo={deleteStory}
       />
     );
   };

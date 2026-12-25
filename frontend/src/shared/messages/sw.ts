@@ -252,9 +252,12 @@ export const sw: Record<Key, string> = {
     "Jibu lilikuwa hapana. Kuandika na kurekodi kumefungwa, na hakuna kilichohifadhiwa.",
   askAgain: "Anza upya",
   consentStop: "Hii itafuta yaliyoandikwa hadi sasa. Uendelee?",
-  under18Title: "Chini ya miaka 18: kanuni za ridhaa hazijathibitishwa",
+  under18Title: "Chini ya miaka 18: simulizi hii haiwezi kuhifadhiwa",
   under18Text:
-    "Nafasi ya sera: lazima shirika mshirika lithibitishe sera yake kuhusu walio chini ya miaka 18 kabla ya kutumika uwandani. Hadi hapo, usihifadhi simulizi halisi za mtu yeyote aliye chini ya miaka 18.",
+    "Shirika mshirika bado halijathibitisha kanuni zake kuhusu walio chini ya miaka 18. Futa yaliyoandikwa, na usichague kundi lingine la umri ili kuihifadhi. Akihitaji msaada, bonyeza “Mtu anahitaji msaada sasa”.",
+  under18Delete: "Futa simulizi hii",
+  adultsOnly:
+    "Watu wazima pekee kwa sasa. Usirekodi simulizi inayosimuliwa na mtu yeyote aliye chini ya miaka 18: haiwezi kuhifadhiwa. Akihitaji msaada, bonyeza “Mtu anahitaji msaada sasa”.",
   draftTitle: "Una simulizi ambayo haijakamilika",
   draftFrom: "Ilibadilishwa mwisho {time}. Imesimbwa kwenye kifaa hiki.",
   draftResume: "Endelea na rasimu",
@@ -562,6 +565,8 @@ export const sw: Record<Key, string> = {
   errRole: "Jukumu lako haliruhusu hili.",
   errReviewed: "Mtu mwingine tayari ameikagua simulizi hii.",
   errStoryGone: "Simulizi hii haipo tena.",
+  errUnder18:
+    "Simulizi za walio chini ya miaka 18 haziwezi kuhifadhiwa hadi shirika mshirika lithibitishe kanuni zake.",
   errWithdrawn: "Ridhaa ya simulizi hii iliondolewa, kwa hivyo haiwezi kuhifadhiwa tena.",
   errTranslate: "Kutafsiri kumeshindikana. Tafadhali jaribu tena.",
   errTranscribe: "Rekodi haikuweza kugeuzwa kuwa maandishi. Tafadhali jaribu tena.",
