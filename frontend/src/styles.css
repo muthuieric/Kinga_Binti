@@ -109,6 +109,23 @@
   button {
     min-width: 3rem;
   }
+  /* Tailwind leaves the arrow on buttons. :where() lets the rule for disabled controls win. */
+  :where(
+    button,
+    [role="button"],
+    a[href],
+    summary,
+    select,
+    input[type="radio"],
+    input[type="checkbox"],
+    label:has(input:is([type="radio"], [type="checkbox"]):enabled)
+  ) {
+    cursor: pointer;
+  }
+  :disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
   /* Also where the summary is a flex box, which has no arrow of its own. */
   summary {
     list-style: none;
