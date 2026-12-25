@@ -28,7 +28,7 @@ export default function BrandHeader({
           <Text style={styles.sub}>{subtitle}</Text>
         </View>
         {offline || waiting ? (
-          <Text style={styles.waiting}>{[offline && 'Offline', waiting && `${waiting} waiting`].filter(Boolean).join(' · ')}</Text>
+          <Text style={[styles.waiting, offline && styles.offline]}>{[offline && 'Offline', waiting && `${waiting} waiting`].filter(Boolean).join(' · ')}</Text>
         ) : null}
         {user ? (
           <Pressable onPress={confirmLogout} style={styles.account} accessibilityRole="button">
@@ -48,6 +48,8 @@ const styles = StyleSheet.create({
   logoText: { color: colors.primaryForeground, fontWeight: '700', fontSize: 18 },
   names: { flex: 1 },
   waiting: { fontSize: 12, fontWeight: '700', color: colors.foreground, backgroundColor: colors.muted, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10, overflow: 'hidden' },
+  // Light on dark, to be readable in the sun.
+  offline: { color: colors.inkForeground, backgroundColor: colors.ink },
   account: { alignItems: 'flex-end' },
   accountRole: { fontSize: 11, color: colors.mutedForeground },
   accountOut: { fontSize: 13, fontWeight: '600', color: colors.primary },

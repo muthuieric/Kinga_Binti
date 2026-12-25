@@ -69,7 +69,8 @@ export function OnlineBadge() {
   const online = connected && !offline;
   return (
     <span
-      className={`flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs ${online ? "text-success" : "text-warning"}`}
+      // Dark on light or light on dark, to be readable in the sun. The dot only repeats the text.
+      className={`flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs ${online ? "text-foreground" : "border-ink bg-ink font-semibold text-ink-foreground"}`}
     >
       <span className={`h-2 w-2 rounded-full ${online ? "bg-success" : "bg-warning"}`} />
       {online ? t("online") : t("offline")}
