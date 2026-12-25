@@ -34,20 +34,30 @@ class JobRefused(ValueError):
 # The imports are inside, so that a worker holds only the models that it uses.
 
 
+def _translator() -> Any:
+    from .nlp.translator import TranslatorUnavailable, get_translator
+
+    try:
+        return get_translator()
+    except TranslatorUnavailable as exc:  # trying again would not help
+        logger.error("Translation is not set up: %s", exc)
+        raise JobRefused("This is not available on this server.") from exc
+
+
 def _translate(job: Dict[str, Any]) -> Dict[str, Any]:
-    from .nlp.translator import get_translator, with_notices
+    from .nlp.translator import with_notices
 
     p = job["payload_json"]
-    return with_notices(get_translator().translate(
+    return with_notices(_translator().translate(
         p["text"], p["target_language"], p["max_new_tokens"], p["source_language"]
     ))
 
 
 def _translate_batch(job: Dict[str, Any]) -> Dict[str, Any]:
-    from .nlp.translator import get_translator, with_notices
+    from .nlp.translator import with_notices
 
     p = job["payload_json"]
-    results = get_translator().translate_batch(
+    results = _translator().translate_batch(
         p["texts"], p["target_language"], p["source_language"]
     )
     return {"count": len(results), "results": [with_notices(r) for r in results]}

@@ -16,6 +16,9 @@ Design notes
   the Maa adapter is switched on the shared model, so a lock covers each translation.
 - Availability reporting: check_availability() returns a structured report so the
   API can answer "why is translation unavailable?" without raising.
+- Two engines (TRANSLATION_ENGINE): "pytorch" runs the downloaded models as they are. "ctranslate2"
+  runs small INT8 copies, made with scripts/get_fast_translator.py: faster and with less memory, but
+  its translations can differ in wording. See FastTranslator.
 - Non-commercial license: the adapter is cc-by-nc-4.0.
 """
 
@@ -49,6 +52,16 @@ logger = logging.getLogger("nlp_translator")
 MAA_TOKEN = "mas_Latn"
 MAA_TOKEN_ID = 256204
 MAA_STARTS = ("unk", "none", MAA_TOKEN)
+
+# The copies for CTranslate2: without the Maa adapter, and with it merged in.
+FAST_MODELS = {
+    "native": os.path.join(settings.TRANSLATION_CACHE_DIR, "nllb-int8"),
+    "maa": os.path.join(settings.TRANSLATION_CACHE_DIR, "nllb-maa-int8"),
+}
+
+
+class TranslatorUnavailable(RuntimeError):
+    """This server cannot translate until someone changes its setup."""
 
 
 def add_maa_token(tokenizer: Any) -> None:
@@ -257,16 +270,12 @@ class MaaTranslator:
         max_new_tokens: Optional[int],
         source_lang: Optional[str],
     ) -> Dict[str, Any]:
-        import contextlib
-        import torch
-
         text = (text or "").strip()
         if not text:
             raise ValueError("Text to translate must not be empty.")
 
         max_tokens = max_new_tokens or self.max_new_tokens
         tokenizer = self.tokenizer
-        model = self.model
 
         # Resolve source language
         raw_src = (source_lang or self.src_lang or "eng_Latn").strip().lower()
@@ -302,12 +311,8 @@ class MaaTranslator:
             # "text </s> <unk>", without language codes: see MAA_TOKEN.
             ids = tokenizer(text, add_special_tokens=False, truncation=True, max_length=max_length - 2)
             input_ids = [*ids["input_ids"], tokenizer.eos_token_id, tokenizer.unk_token_id]
-            encoded = {
-                "input_ids": torch.tensor([input_ids]),
-                "attention_mask": torch.ones(1, len(input_ids), dtype=torch.long),
-            }
         else:
-            encoded = tokenizer(text, return_tensors="pt", truncation=True, max_length=max_length)
+            input_ids = None  # with language codes, as usual
 
         # forced_bos_token_id is what actually makes NLLB generate the target language.
         if as_trained:
@@ -316,6 +321,42 @@ class MaaTranslator:
             forced_bos_token_id = tokenizer.unk_token_id
         else:
             forced_bos_token_id = tokenizer.convert_tokens_to_ids(tgt_code)
+
+        generated = self._generate(text, input_ids, max_length, forced_bos_token_id, max_tokens, use_lora)
+        translation = tokenizer.batch_decode(generated, skip_special_tokens=True)[0]
+
+        return {
+            "source_text": text,
+            "translated_text": translation.strip(),
+            "source_language": source_name,
+            "target_language": target_name,
+            "src_lang_code": src_code,
+            "tgt_lang_code": tgt_code,
+            "model": self.base_model,
+            "adapter": self.adapter_model if use_lora else None,
+        }
+
+    def _generate(
+        self,
+        text: str,
+        input_ids: Optional[List[int]],
+        max_length: int,
+        forced_bos_token_id: Optional[int],
+        max_tokens: int,
+        use_lora: bool,
+    ) -> Any:
+        """The token numbers of the translation. input_ids replaces the usual encoding of the text."""
+        import contextlib
+        import torch
+
+        model = self.model
+        if input_ids is None:
+            encoded = self.tokenizer(text, return_tensors="pt", truncation=True, max_length=max_length)
+        else:
+            encoded = {
+                "input_ids": torch.tensor([input_ids]),
+                "attention_mask": torch.ones(1, len(input_ids), dtype=torch.long),
+            }
 
         gen_kwargs = {
             **encoded,
@@ -336,20 +377,7 @@ class MaaTranslator:
             adapter_cm = contextlib.nullcontext()
 
         with torch.inference_mode(), adapter_cm:
-            generated = model.generate(**gen_kwargs)
-
-        translation = tokenizer.batch_decode(generated, skip_special_tokens=True)[0]
-
-        return {
-            "source_text": text,
-            "translated_text": translation.strip(),
-            "source_language": source_name,
-            "target_language": target_name,
-            "src_lang_code": src_code,
-            "tgt_lang_code": tgt_code,
-            "model": self.base_model,
-            "adapter": self.adapter_model if use_lora else None,
-        }
+            return model.generate(**gen_kwargs)
 
     def translate_batch(
         self,
@@ -359,6 +387,57 @@ class MaaTranslator:
     ) -> List[Dict[str, Any]]:
         """Translates several strings, one at a time."""
         return [self.translate(t, target_lang=target_lang, source_lang=source_lang) for t in texts]
+
+
+class FastTranslator(MaaTranslator):
+    """
+    The same translator on CTranslate2, with INT8 weights and without PyTorch. Its two models are
+    loaded when a translation first needs them.
+    """
+
+    def load(self) -> "FastTranslator":
+        if self._loaded:
+            return self
+        report = check_availability()
+        if not report["available"]:
+            raise TranslatorUnavailable(report["reason"])
+        from transformers import AutoTokenizer
+
+        # The folder itself, so that nothing is looked up on the internet.
+        self.tokenizer = AutoTokenizer.from_pretrained(
+            _local_snapshot(self.base_model, self.cache_dir), local_files_only=True
+        )
+        add_maa_token(self.tokenizer)
+        self.model = {}
+        self._loaded = True
+        return self
+
+    def _fast_model(self, name: str) -> Any:
+        if name not in self.model:
+            import ctranslate2
+
+            logger.info("Loading %s (int8, %s threads) …", FAST_MODELS[name], self.cpu_threads)
+            self.model[name] = ctranslate2.Translator(
+                FAST_MODELS[name], device="cpu", compute_type="int8", inter_threads=1,
+                intra_threads=min(self.cpu_threads, os.cpu_count() or 1),
+            )
+        return self.model[name]
+
+    def _generate(self, text, input_ids, max_length, forced_bos_token_id, max_tokens, use_lora) -> Any:
+        tokenizer = self.tokenizer
+        if input_ids is None:
+            input_ids = tokenizer(text, truncation=True, max_length=max_length)["input_ids"]
+        prefix = None
+        if forced_bos_token_id is not None:
+            prefix = [tokenizer.convert_ids_to_tokens([forced_bos_token_id])]
+        result = self._fast_model("maa" if use_lora else "native").translate_batch(
+            [tokenizer.convert_ids_to_tokens(input_ids)],
+            target_prefix=prefix,
+            beam_size=self.num_beams,
+            max_decoding_length=max_tokens,
+            no_repeat_ngram_size=3,
+        )[0]
+        return [tokenizer.convert_tokens_to_ids(result.hypotheses[0])]
 
 
 def with_notices(result: Dict[str, Any]) -> Dict[str, Any]:
@@ -381,6 +460,7 @@ def check_availability() -> Dict[str, Any]:
     """
     report: Dict[str, Any] = {
         "enabled": settings.TRANSLATOR_ENABLED,
+        "engine": settings.TRANSLATION_ENGINE,
         "base_model": settings.TRANSLATION_BASE_MODEL,
         "adapter_model": settings.TRANSLATION_ADAPTER_MODEL,
         "available": False,
@@ -398,10 +478,15 @@ def check_availability() -> Dict[str, Any]:
         report["reason"] = "Translation disabled via TRANSLATOR_ENABLED=false."
         return report
 
+    if settings.TRANSLATION_ENGINE not in ENGINES:
+        report["reason"] = f"TRANSLATION_ENGINE must be one of: {', '.join(ENGINES)}."
+        return report
+    fast = settings.TRANSLATION_ENGINE == "ctranslate2"
+
     # find_spec does not import the packages, which would take seconds.
     missing = [
         name
-        for name in ("torch", "transformers", "peft", "safetensors")
+        for name in (("ctranslate2", "transformers") if fast else ("torch", "transformers", "peft", "safetensors"))
         if importlib.util.find_spec(name) is None
     ]
     report["missing_dependencies"] = missing
@@ -427,8 +512,15 @@ def check_availability() -> Dict[str, Any]:
         )
         return report
 
+    if fast and not all(os.path.isfile(os.path.join(m, "model.bin")) for m in FAST_MODELS.values()):
+        report["reason"] = "The fast translator is not prepared. In backend/, run: python -m scripts.get_fast_translator"
+        return report
+
     report["available"] = True
     return report
+
+
+ENGINES = {"pytorch": MaaTranslator, "ctranslate2": FastTranslator}
 
 
 def get_translator() -> MaaTranslator:
@@ -440,7 +532,9 @@ def get_translator() -> MaaTranslator:
 
     with _load_lock:
         if _translator_instance is None:
-            _translator_instance = MaaTranslator()
+            if settings.TRANSLATION_ENGINE not in ENGINES:
+                raise TranslatorUnavailable(check_availability()["reason"])
+            _translator_instance = ENGINES[settings.TRANSLATION_ENGINE]()
         if not _translator_instance._loaded:
             _translator_instance.load()
         return _translator_instance

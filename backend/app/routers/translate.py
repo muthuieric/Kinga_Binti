@@ -15,7 +15,9 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 from typing import Annotated, Any, Callable, Dict, List, Optional
 
 from ..ai_worker import AIWorker
-from ..nlp.translator import MaaTranslator, check_availability, get_translator, with_notices
+from ..nlp.translator import (
+    MaaTranslator, TranslatorUnavailable, check_availability, get_translator, with_notices,
+)
 from ..schemas import no_null_characters
 
 logger = logging.getLogger(__name__)
@@ -27,7 +29,7 @@ async def _run(job: Callable[[MaaTranslator], Any]) -> Any:
     """Runs a translation in the worker thread, loading (or downloading) the model first."""
     try:
         return await _worker.run(lambda: job(get_translator()))
-    except ImportError as exc:
+    except (ImportError, TranslatorUnavailable) as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),

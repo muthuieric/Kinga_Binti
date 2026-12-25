@@ -500,6 +500,36 @@ Useful knobs: `TRANSLATOR_ENABLED`, `TRANSLATION_SRC_LANG`, `TRANSLATION_TGT_LAN
 `TRANSLATION_MAX_NEW_TOKENS`, `TRANSLATION_CACHE_DIR` (default `backend/models/`,
 gitignored).
 
+### A faster engine
+
+`TRANSLATION_ENGINE=ctranslate2` in `.env` runs small INT8 copies of the same models, without PyTorch.
+Measured on 25 December 2026 on a laptop without a GPU (i5-4200U, 8 GB), six sentences each way:
+
+| | `pytorch` (default), 1 thread | `ctranslate2`, 2 threads |
+|---|---|---|
+| English → Kiswahili | 4.3 s per sentence | 1.3 s |
+| Kiswahili → English | 4.0 s | 1.3 s |
+| English → Maa | 6.1 s | 2.0 s |
+| Peak memory | 3.7 GB | 2.3 GB, or 1.4 GB until something is translated into Maa |
+
+For PyTorch, two threads were about 10 % faster than one, four were slower, and four beams took almost
+three times as long.
+
+**The translations are not the same.** Between English and Kiswahili, the words often differ, but on 15
+public sentence pairs the measured quality was equal (chrF 57 and 59 into Kiswahili, 63 and 62 into
+English). Into Maa, all six sentences came out differently: the model hardly prefers one word over
+the next, so the rounding of INT8 is enough to change its choice. So a Maa speaker has to compare them
+before you switch. Give them [the review sheet](docs/maa-review/review-sheet.md), and keep
+[the key](docs/maa-review/key.md) until they have finished.
+
+To switch, make the copies once. This downloads nothing, takes about two minutes, 1.5 GB of disk space
+and 3.5 GB of free memory. Then set `TRANSLATION_ENGINE=ctranslate2` and restart the API and the worker.
+To go back, remove the line and restart them:
+
+```bash
+(cd backend && venv/bin/python -m scripts.get_fast_translator)
+```
+
 ### The `mas_Latn` token
 
 NLLB-200 does not know Maa. The adapter's own tokenizer adds `mas_Latn` as token 256204, so the app

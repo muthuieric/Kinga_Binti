@@ -103,6 +103,8 @@ class Settings(BaseModel):
     # Source/target language codes understood by the NLLB tokenizer.
     TRANSLATION_SRC_LANG: str = _env_str("TRANSLATION_SRC_LANG", "eng_Latn")
     TRANSLATION_TGT_LANG: str = _env_str("TRANSLATION_TGT_LANG", "mas_Latn")
+    # "pytorch", or "ctranslate2" after scripts/get_fast_translator.py. See ENGINES in nlp/translator.py.
+    TRANSLATION_ENGINE: str = _env_str("TRANSLATION_ENGINE", "pytorch")
     # How Maa output starts: "unk" (default), "none" or "mas_Latn". See MAA_TOKEN in nlp/translator.py.
     TRANSLATION_MAA_START: str = _env_str("TRANSLATION_MAA_START", "unk")
     # float32 is safest for output quality; use bfloat16 to roughly halve RAM use
