@@ -7,7 +7,7 @@ import { explain } from "@/shared/errors";
 import { FormError } from "./form-fields";
 import { ChangePassword } from "./ChangePassword";
 
-const item = "rounded-full border bg-card px-5 text-sm font-medium hover:bg-muted";
+const item = "btn btn-secondary";
 
 export function AccountMenu() {
   const { user, logout } = useAuth();
@@ -52,14 +52,11 @@ export function AccountMenu() {
         <dialog
           ref={dialog}
           aria-label={t("changePassword")}
-          className="m-auto w-full max-w-md rounded-2xl bg-card p-6 text-foreground backdrop:bg-black/50"
+          className="sheet m-auto w-[calc(100%-2rem)] max-w-md p-5 backdrop:bg-black/60 sm:p-6"
         >
-          <div className="mb-4 flex items-center justify-between">
-            <p className="font-display text-xl">{t("changePassword")}</p>
-            <button
-              onClick={() => dialog.current?.close()}
-              className="rounded-full border px-5 text-sm"
-            >
+          <div className="mb-5 flex items-center justify-between gap-3">
+            <p className="type-section">{t("changePassword")}</p>
+            <button onClick={() => dialog.current?.close()} className="btn btn-secondary">
               {t("close")}
             </button>
           </div>

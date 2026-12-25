@@ -1,4 +1,6 @@
+import { Volume2 } from "lucide-react";
 import { useState } from "react";
+import { Notice } from "@/components/Notice";
 import { translate, useT } from "@/lib/i18n";
 import { CONSENT_SCRIPT } from "@/shared/capture";
 import { StepFrame, primaryButton, secondaryButton } from "./step-frame";
@@ -39,39 +41,53 @@ export function ConsentStep({
   };
   return (
     <StepFrame step="consent">
-      <div role="group" aria-label={t("scriptLanguage")} className="flex gap-2">
+      <div
+        role="group"
+        aria-label={t("scriptLanguage")}
+        className="flex gap-1 rounded-full bg-muted p-1"
+      >
         {SCRIPT_LANGS.map(([value, name]) => (
           <button
             key={value}
             type="button"
             aria-pressed={script === value}
             onClick={() => setScript(value)}
-            className={`min-h-12 flex-1 rounded-full border px-4 font-medium ${script === value ? "border-ink bg-ink text-ink-foreground" : "bg-card"}`}
+            className={`min-h-12 flex-1 rounded-full px-4 font-semibold transition-colors ${script === value ? "bg-ink text-ink-foreground" : "hover:bg-card"}`}
           >
             {name}
           </button>
         ))}
       </div>
-      <p className="text-sm font-semibold">{t("readAloud")}</p>
+      <p className="flex items-center gap-2 font-semibold">
+        <Volume2 aria-hidden className="h-5 w-5 shrink-0 text-primary" />
+        {t("readAloud")}
+      </p>
       {script === "sw" && (
-        <p role="note" className="rounded-xl border-2 border-warning px-4 py-3 text-sm">
+        <Notice tone="warning" role="note" className="text-sm">
           {t("scriptUnchecked")}
-        </p>
+        </Notice>
       )}
-      <div lang={script} className="space-y-4 rounded-xl bg-muted p-4 text-lg leading-relaxed">
+      <div
+        lang={script}
+        className="panel space-y-5 p-5 text-lg leading-relaxed sm:p-7 sm:leading-loose"
+      >
         <p>{translate(script, "scriptIntro")}</p>
         {CONSENT_SCRIPT.map(([title, text]) => (
-          <div key={title}>
-            <h3 className="font-sans text-base font-bold">{translate(script, title)}</h3>
+          <div key={title} className="border-t border-foreground/15 pt-5">
+            <h3 className="mb-1 font-sans text-base font-bold tracking-normal">
+              {translate(script, title)}
+            </h3>
             <p>{translate(script, text)}</p>
           </div>
         ))}
-        <p className="font-bold">{translate(script, "scriptAsk")}</p>
+        <p className="border-t border-foreground/15 pt-5 font-bold">
+          {translate(script, "scriptAsk")}
+        </p>
       </div>
       {state === "stopping" ? (
         <div role="alertdialog" aria-label={t("consentStop")} className="space-y-3">
           <p className="font-medium">{t("consentStop")}</p>
-          <button type="button" onClick={refuse} className={secondaryButton}>
+          <button type="button" onClick={refuse} className="btn btn-danger w-full">
             {t("withdrawYes")}
           </button>
           <button

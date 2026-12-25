@@ -56,7 +56,7 @@ export function ChangePassword({ onDone }: { onDone?: () => void }) {
       <button type="submit" disabled={busy} className={submitClass}>
         {busy ? t("saving") : t("changePassword")}
       </button>
-      <p className="text-xs text-muted-foreground">{t("logsOutOthers")}</p>
+      <p className="type-meta">{t("logsOutOthers")}</p>
     </form>
   );
 }

@@ -1,19 +1,19 @@
-export const fieldClass =
-  "min-h-12 w-full rounded-xl border bg-card px-3.5 py-2.5 text-base outline-none focus:ring-2 focus:ring-ring aria-invalid:border-destructive";
+import { Notice } from "@/components/Notice";
 
-const smallLabel = "mb-1 text-sm font-medium text-muted-foreground";
-const largeLabel = "mb-2 font-medium";
+export const fieldClass =
+  "min-h-12 w-full rounded-xl border bg-card px-3.5 py-2.5 text-base outline-none transition-colors hover:border-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring disabled:opacity-60 aria-invalid:border-destructive";
+
+export const labelClass = "mb-1.5 block text-sm font-semibold";
 
 interface FieldProps {
   label: string;
-  large?: boolean;
   children: React.ReactNode;
 }
 
-export function Field({ label, large = false, children }: FieldProps) {
+export function Field({ label, children }: FieldProps) {
   return (
     <div>
-      <p className={large ? largeLabel : smallLabel}>{label}</p>
+      <p className={labelClass}>{label}</p>
       {children}
     </div>
   );
@@ -21,7 +21,6 @@ export function Field({ label, large = false, children }: FieldProps) {
 
 interface SelectFieldProps {
   label: string;
-  large?: boolean;
   /** "" while nothing is chosen. */
   value: string;
   options: readonly string[];
@@ -35,7 +34,6 @@ interface SelectFieldProps {
 
 export function SelectField({
   label,
-  large = false,
   value,
   options,
   placeholder,
@@ -44,7 +42,7 @@ export function SelectField({
   onChange,
 }: SelectFieldProps) {
   return (
-    <Field label={label} large={large}>
+    <Field label={label}>
       <select
         aria-label={label}
         aria-invalid={invalid}
@@ -67,8 +65,7 @@ export function SelectField({
   );
 }
 
-export const submitClass =
-  "min-h-12 w-full rounded-full bg-primary py-3 font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-50";
+export const submitClass = "btn btn-primary w-full";
 
 interface PasswordFieldProps {
   label: string;
@@ -96,8 +93,8 @@ export function PasswordField({ label, onChange, ...input }: PasswordFieldProps)
 
 export function FormError({ children }: { children: string }) {
   return children ? (
-    <p role="alert" className="rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive">
+    <Notice tone="error" role="alert">
       {children}
-    </p>
+    </Notice>
   ) : null;
 }

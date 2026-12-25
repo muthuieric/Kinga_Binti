@@ -1,3 +1,4 @@
+import { Check, CloudUpload } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { StepFrame, primaryButton } from "./step-frame";
 
@@ -12,12 +13,25 @@ export function SavedPanel({
   onRecordAnother: () => void;
 }) {
   const { t } = useT();
+  const Icon = queued ? CloudUpload : Check;
   return (
     <StepFrame step="saved" title={t(queued ? "savedTitle" : "saved")}>
-      <p role="status">{t(queued ? "savedHint" : "savedOnServer")}</p>
-      <div className="rounded-xl bg-muted p-4">
-        <p className="text-sm">{t("withdrawalCode")}</p>
-        <p className="font-mono text-2xl font-bold break-all select-all">{code}</p>
+      <div className="flex items-center gap-4">
+        <span
+          aria-hidden
+          className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-muted text-success"
+        >
+          <Icon className="h-7 w-7" />
+        </span>
+        <p role="status" className="text-lg leading-snug">
+          {t(queued ? "savedHint" : "savedOnServer")}
+        </p>
+      </div>
+      <div className="panel px-5 py-6 text-center">
+        <p className="type-meta">{t("withdrawalCode")}</p>
+        <p className="mt-1 font-mono text-2xl font-bold tracking-wide break-all select-all sm:text-3xl">
+          {code}
+        </p>
       </div>
       <div className="space-y-1">
         <p className="font-semibold">{t("codeOptional")}</p>

@@ -8,7 +8,7 @@ export function CatBadge({ c }: { c: Category }) {
   const { t } = useT();
   return (
     <span
-      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${c === "none" ? "bg-muted" : "bg-highlight"}`}
+      className={`inline-flex rounded-full px-2.5 py-1 text-xs leading-none font-semibold ${c === "none" ? "bg-muted" : "bg-highlight"}`}
     >
       {t(`cat_${c}`)}
     </span>

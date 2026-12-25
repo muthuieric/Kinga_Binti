@@ -36,7 +36,7 @@ export function LoginForm() {
   }
 
   return (
-    <form method="post" onSubmit={submit} className="space-y-4">
+    <form method="post" onSubmit={submit} className="space-y-5">
       <Field label={t("email")}>
         <input
           aria-label={t("email")}

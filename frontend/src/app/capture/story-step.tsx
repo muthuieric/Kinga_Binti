@@ -55,7 +55,7 @@ export function StoryStep({
   return (
     <StepFrame step="story">
       <div className="space-y-2">
-        <p className="font-medium">{t("narrativeLanguage")}</p>
+        <p className="font-semibold">{t("narrativeLanguage")}</p>
         <div role="group" aria-label={t("narrativeLanguage")} className="flex flex-wrap gap-2">
           {LANGUAGES.map((l) => (
             <button
@@ -68,7 +68,7 @@ export function StoryStep({
                 setError("");
                 onLanguage(l.value);
               }}
-              className={`min-h-12 rounded-full border px-5 font-medium disabled:opacity-60 ${language === l.value ? "border-primary bg-primary text-primary-foreground" : "bg-card"}`}
+              className={`btn px-4 sm:px-5 ${language === l.value ? "btn-primary" : "btn-secondary"}`}
             >
               {l.label}
             </button>
@@ -77,7 +77,7 @@ export function StoryStep({
       </div>
       <div className="space-y-2">
         <div className="flex min-h-12 items-center justify-between gap-2">
-          <label htmlFor="story" className="font-medium">
+          <label htmlFor="story" className="font-semibold">
             {t("narrative")}
           </label>
           {text && <RevealButton shown={shown} onChange={setShown} />}
@@ -97,20 +97,20 @@ export function StoryStep({
             // Spelling checks of some browsers send the text elsewhere.
             spellCheck={false}
             autoComplete="off"
-            className={`${fieldClass} text-base`}
+            className={`${fieldClass} min-h-56 px-4 py-3 text-lg leading-relaxed`}
           />
         ) : (
-          <p className="grid min-h-40 place-items-center rounded-xl border bg-muted">
+          <p className="grid min-h-56 place-items-center rounded-xl border bg-muted text-muted-foreground">
             {t("storyHidden")}
           </p>
         )}
       </div>
-      <div className="space-y-3">
+      <div className="panel space-y-3">
         <button
           type="button"
           onClick={toggleRecording}
           disabled={state === "starting" || transcript === "busy"}
-          className={`${secondaryButton} inline-flex items-center justify-center gap-2 ${state === "recording" ? "border-destructive text-destructive" : ""}`}
+          className={`btn w-full ${state === "recording" ? "btn-danger border-destructive" : "btn-secondary"}`}
         >
           {state === "recording" ? (
             <Square aria-hidden className="h-5 w-5" />
@@ -120,7 +120,7 @@ export function StoryStep({
           {t(state === "recording" ? "stopRecording" : "oralCapture")}
         </button>
         {voice.audioUrl && <audio controls src={voice.audioUrl} className="h-12 w-full" />}
-        <p role="status" className="text-sm empty:hidden">
+        <p role="status" className="text-sm font-medium empty:hidden">
           {transcript === "busy" && t("transcribing")}
           {transcript === "done" && t("transcribed")}
           {transcript === "empty" && t("noSpeech")}
@@ -131,10 +131,10 @@ export function StoryStep({
             {t("transcribeAgain")}
           </button>
         )}
-        <p className="text-sm text-muted-foreground">{t("recordingPrivacy")}</p>
+        <p className="type-meta">{t("recordingPrivacy")}</p>
       </div>
       <FormError>{error}</FormError>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-[2fr_3fr] gap-3">
         <button type="button" onClick={onBack} disabled={voice.active} className={secondaryButton}>
           {t("back")}
         </button>

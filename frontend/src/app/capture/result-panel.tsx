@@ -22,7 +22,7 @@ function Highlight({ text, a }: { text: string; a: Analysis }) {
     );
   });
   parts.push(text.slice(pos));
-  return <p className="rounded-xl bg-muted p-4 text-lg leading-loose">{parts}</p>;
+  return <p className="panel text-lg leading-loose">{parts}</p>;
 }
 
 /** Closed at first: whoever told the story may still be looking at the screen. */
@@ -30,11 +30,9 @@ export function ResultPanel({ result }: { result: CaptureResult }) {
   const { t } = useT();
   const { a, text, notes } = result;
   return (
-    <div className="card-soft mx-auto max-w-2xl p-4 sm:p-6">
+    <div className="card-soft mx-auto max-w-2xl p-5 sm:p-8">
       <details>
-        <summary className="flex cursor-pointer items-center text-lg font-semibold">
-          {t("noticed")}
-        </summary>
+        <summary className="type-card flex cursor-pointer items-center">{t("noticed")}</summary>
         <div className="mt-3 space-y-4">
           <p>
             {t("prediction")}: <b>{t(`cat_${a.category}`)}</b>
@@ -69,7 +67,7 @@ export function ResultPanel({ result }: { result: CaptureResult }) {
           </details>
         </div>
       </details>
-      <p className="text-sm text-muted-foreground">{t("noticedHint")}</p>
+      <p className="type-meta">{t("noticedHint")}</p>
     </div>
   );
 }

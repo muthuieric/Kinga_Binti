@@ -3,20 +3,15 @@ interface PageHeadProps {
   title: React.ReactNode;
   desc?: React.ReactNode;
   right?: React.ReactNode;
-  /** 2 for a part of a page. */
-  level?: 1 | 2;
 }
 
-export function PageHead({ eyebrow, title, desc, right, level = 1 }: PageHeadProps) {
-  const Heading = `h${level}` as const;
+export function PageHead({ eyebrow, title, desc, right }: PageHeadProps) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        {eyebrow && <p className="text-sm font-semibold text-primary">{eyebrow}</p>}
-        <Heading className={level === 1 ? "mt-1 text-3xl sm:text-4xl" : "mt-1 text-2xl"}>
-          {title}
-        </Heading>
-        {desc && <p className="mt-2 max-w-2xl text-muted-foreground">{desc}</p>}
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+      <div className="max-w-2xl">
+        {eyebrow && <p className="mb-1.5 text-sm font-semibold text-primary">{eyebrow}</p>}
+        <h1 className="type-page">{title}</h1>
+        {desc && <p className="mt-3 text-muted-foreground">{desc}</p>}
       </div>
       {right}
     </div>

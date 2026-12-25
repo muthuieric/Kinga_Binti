@@ -6,14 +6,22 @@ export const metadata = pageMetadata("Log in — Kinga Binti", "Log in to Kinga 
 
 export default function Login() {
   return (
-    <div className="card-soft mx-auto mt-10 max-w-md p-8">
-      <h1 className="font-display text-3xl">
-        <T k="login" />
-      </h1>
-      <p className="mt-2 mb-6 text-sm text-muted-foreground">
-        <T k="loginHint" />
-      </p>
-      <LoginForm />
+    <div className="mx-auto max-w-md sm:pt-10">
+      <div className="card-soft p-6 sm:p-10">
+        <span
+          aria-hidden
+          className="grid h-12 w-12 place-items-center rounded-full bg-primary font-display text-2xl text-primary-foreground"
+        >
+          K
+        </span>
+        <h1 className="type-page mt-6">
+          <T k="login" />
+        </h1>
+        <p className="mt-2 mb-8 text-muted-foreground">
+          <T k="loginHint" />
+        </p>
+        <LoginForm />
+      </div>
     </div>
   );
 }

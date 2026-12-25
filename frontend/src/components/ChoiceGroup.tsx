@@ -26,12 +26,12 @@ export function ChoiceGroup<T extends string>({
   const name = useId();
   return (
     <fieldset aria-invalid={invalid} className="min-w-0">
-      <legend className="mb-2 font-semibold">{label}</legend>
+      <legend className="mb-2.5 font-semibold">{label}</legend>
       <div className="grid gap-2 sm:grid-cols-2">
         {options.map((option) => (
           <label
             key={option}
-            className={`flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border bg-card px-4 py-3 has-checked:border-primary has-checked:bg-muted has-focus-visible:ring-2 has-focus-visible:ring-ring ${invalid ? "border-destructive" : ""}`}
+            className={`flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border bg-card px-4 py-3 transition-colors hover:border-muted-foreground has-checked:border-primary has-checked:bg-muted has-focus-visible:ring-2 has-focus-visible:ring-ring ${invalid ? "border-destructive" : ""}`}
           >
             <input
               type="radio"
@@ -43,7 +43,7 @@ export function ChoiceGroup<T extends string>({
             />
             <span className="min-w-0">
               <span className="block font-medium">{format(option)}</span>
-              {hint && <span className="block text-sm text-muted-foreground">{hint(option)}</span>}
+              {hint && <span className="type-meta block">{hint(option)}</span>}
             </span>
           </label>
         ))}

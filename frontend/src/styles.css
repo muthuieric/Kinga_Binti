@@ -1,16 +1,22 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+/* Served by this site itself: no visitor is reported to a font service. */
+@import "@fontsource-variable/fraunces/wght.css";
+@import "@fontsource-variable/manrope/wght.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-display: "Fraunces", Georgia, serif;
-  --font-sans: "Manrope", system-ui, sans-serif;
+  --font-display: "Fraunces Variable", Georgia, serif;
+  --font-sans: "Manrope Variable", system-ui, sans-serif;
+  /* xl: fields and panels inside a card. 2xl: cards and dialogs. 3xl: the picture on the home page. */
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 10px);
+  --radius-3xl: calc(var(--radius) + 18px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -37,7 +43,7 @@
 }
 
 :root {
-  --radius: 0.875rem;
+  --radius: 0.625rem;
   /* The same values as in src/shared/palette.ts. */
   --background: #fcf4e8;
   --foreground: #271610;
@@ -63,6 +69,7 @@
   --input: var(--border);
   --ring: var(--primary);
   --shadow-soft: 0 1px 2px oklch(0.3 0.05 40 / 6%), 0 8px 24px -12px oklch(0.3 0.05 40 / 18%);
+  --shadow-lift: 0 2px 6px oklch(0.3 0.05 40 / 8%), 0 24px 56px -16px oklch(0.3 0.05 40 / 35%);
   --pattern-shuka: repeating-linear-gradient(
     90deg,
     var(--primary) 0 14px,
@@ -80,6 +87,17 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  p,
+  li,
+  dd {
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
   /* Large enough for a thumb, on every page. */
   button,
@@ -109,15 +127,111 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.01em;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+    text-wrap: balance;
   }
 }
 
 @utility card-soft {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-2xl);
   box-shadow: var(--shadow-soft);
+}
+/* A quiet area inside a card. */
+@utility panel {
+  background: var(--muted);
+  border-radius: var(--radius-xl);
+  padding: 1rem;
+}
+/* Around a dialog. */
+@utility sheet {
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-lift);
+}
+
+/* Type scale: page, section, card, figure, small print. Body text is 1rem. */
+@utility type-page {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 1.45rem + 1.4vw, 2.5rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+@utility type-section {
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+@utility type-card {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+@utility type-figure {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+@utility type-meta {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* All buttons. Combine with one of the kinds below. */
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0.625rem 1.25rem;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    filter 150ms;
+  &:disabled {
+    opacity: 0.5;
+  }
+}
+@utility btn-primary {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  &:hover:not(:disabled) {
+    filter: brightness(1.1);
+  }
+}
+@utility btn-secondary {
+  background: var(--card);
+  border-color: var(--border);
+  &:hover:not(:disabled) {
+    background: var(--muted);
+  }
+}
+@utility btn-danger {
+  background: var(--card);
+  border-color: color-mix(in oklab, var(--destructive) 40%, transparent);
+  color: var(--destructive);
+  &:hover:not(:disabled) {
+    background: var(--destructive-soft);
+  }
 }
 @utility shuka {
   background: var(--pattern-shuka);

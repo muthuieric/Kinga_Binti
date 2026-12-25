@@ -10,10 +10,10 @@ export function StartButton() {
   const { user } = useAuth();
   const { t } = useT();
   return (
-    <div className="mt-7 flex flex-wrap items-center gap-x-4 gap-y-2">
+    <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2">
       <Link
         href={user ? startPage(user.role) : LOGIN_PAGE}
-        className="inline-flex min-h-12 items-center rounded-full bg-accent px-7 font-semibold text-accent-foreground transition hover:brightness-105"
+        className="btn bg-accent px-8 text-base text-accent-foreground hover:brightness-105"
       >
         {user ? t("openApp") : t("login")}
       </Link>

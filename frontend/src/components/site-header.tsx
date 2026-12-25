@@ -1,5 +1,18 @@
 "use client";
 
+import {
+  ClipboardCheck,
+  House,
+  Languages,
+  LayoutDashboard,
+  Library,
+  MapPin,
+  NotebookPen,
+  ScrollText,
+  Target,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
@@ -12,19 +25,20 @@ import type { Role } from "@/shared/types";
 import { AccountMenu } from "./AccountMenu";
 import { HelpButton } from "./HelpButton";
 import { HideButton } from "./HideButton";
+import { Notice } from "./Notice";
 import { PendingBadge } from "./OutboxPanel";
 
-const PAGES: { href: string; k: Key }[] = [
-  { href: "/capture", k: "capture" },
-  { href: "/review", k: "review" },
-  { href: "/explorer", k: "explorer" },
-  { href: "/dashboard", k: "dashboard" },
-  { href: "/map", k: "map" },
-  { href: "/validation", k: "validation" },
-  { href: "/admin/users", k: "users" },
-  { href: "/ethics", k: "ethics" },
-  { href: "/translate", k: "translate" },
-  { href: "/", k: "home" },
+const PAGES: { href: string; k: Key; icon: LucideIcon }[] = [
+  { href: "/capture", k: "capture", icon: NotebookPen },
+  { href: "/review", k: "review", icon: ClipboardCheck },
+  { href: "/explorer", k: "explorer", icon: Library },
+  { href: "/dashboard", k: "dashboard", icon: LayoutDashboard },
+  { href: "/map", k: "map", icon: MapPin },
+  { href: "/validation", k: "validation", icon: Target },
+  { href: "/admin/users", k: "users", icon: Users },
+  { href: "/ethics", k: "ethics", icon: ScrollText },
+  { href: "/translate", k: "translate", icon: Languages },
+  { href: "/", k: "home", icon: House },
 ];
 
 /** What each role mostly works with. Everything else is under "More". */
@@ -41,11 +55,13 @@ function NavLinks({
   pages,
   label,
   className,
+  icons = false,
   onOpen,
 }: {
   pages: string[];
   label: Key;
   className: string;
+  icons?: boolean;
   onOpen?: () => void;
 }) {
   const { t } = useT();
@@ -53,6 +69,7 @@ function NavLinks({
   return (
     <nav aria-label={t(label)} className={className}>
       {pages.map((href) => {
+        const { k, icon: Icon } = PAGES.find((p) => p.href === href)!;
         const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
         return (
           <Link
@@ -60,9 +77,10 @@ function NavLinks({
             href={href}
             {...(onOpen && { onClick: onOpen })}
             aria-current={active ? "page" : undefined}
-            className={`flex min-h-12 items-center rounded-full px-4 ${active ? "bg-ink text-ink-foreground" : "hover:bg-muted"}`}
+            className={`flex min-h-12 items-center gap-3 px-4 font-medium transition-colors ${icons ? "rounded-xl" : "rounded-full text-[0.9375rem]"} ${active ? "bg-ink text-ink-foreground" : "hover:bg-muted"}`}
           >
-            {t(PAGES.find((p) => p.href === href)!.k)}
+            {icons && <Icon aria-hidden className="h-5 w-5 shrink-0" />}
+            {t(k)}
           </Link>
         );
       })}
@@ -94,7 +112,7 @@ function StatusStrip() {
   if (!isOffline && !entries.length) return null;
   return (
     <div className="border-t bg-muted">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 px-4 text-sm">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 px-4 text-sm sm:px-6">
         {isOffline && (
           <p role="status" className="flex min-h-12 items-center gap-2 font-semibold">
             <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-warning" />
@@ -117,7 +135,7 @@ export function LangSwitch() {
           type="button"
           onClick={() => setLang(l)}
           aria-pressed={lang === l}
-          className={`rounded-full px-3 text-sm uppercase ${lang === l ? "bg-primary font-semibold text-primary-foreground" : ""}`}
+          className={`rounded-full px-3 text-sm font-semibold uppercase transition-colors ${lang === l ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
         >
           {l}
         </button>
@@ -128,24 +146,30 @@ export function LangSwitch() {
 
 function Menu({ main, more, onClose }: { main: string[]; more: string[]; onClose: () => void }) {
   const { t } = useT();
-  const heading = "px-4 text-sm font-semibold text-muted-foreground";
+  const heading = "type-meta mb-1 px-4 font-semibold";
   return (
-    <div className="mx-auto grid max-w-7xl gap-5 px-4 py-4 sm:grid-cols-2">
+    <div className="mx-auto grid max-w-7xl gap-6 px-2 py-5 sm:grid-cols-2 sm:px-6">
       {more.length > 0 && (
-        <div className="space-y-4">
+        <div className="space-y-5">
           <div className="lg:hidden">
             <p className={heading}>{t("mainPages")}</p>
-            <NavLinks pages={main} label="mainPages" className="grid" onOpen={onClose} />
+            <NavLinks
+              pages={main}
+              label="mainPages"
+              className="grid gap-1"
+              icons
+              onOpen={onClose}
+            />
           </div>
           <div>
             <p className={heading}>{t("more")}</p>
-            <NavLinks pages={more} label="more" className="grid" onOpen={onClose} />
+            <NavLinks pages={more} label="more" className="grid gap-1" icons onOpen={onClose} />
           </div>
         </div>
       )}
-      <div className="space-y-4 px-4">
+      <div className="space-y-6 border-t px-4 pt-5 sm:border-t-0 sm:pt-0">
         <div className="space-y-2">
-          <p className="text-sm font-semibold text-muted-foreground">{t("uiLanguage")}</p>
+          <p className="type-meta font-semibold">{t("uiLanguage")}</p>
           <div className="w-fit">
             <LangSwitch />
           </div>
@@ -182,7 +206,7 @@ export function SiteHeader() {
         button.current?.focus();
       }}
     >
-      <div className="mx-auto flex max-w-7xl items-center gap-1.5 px-4 py-1.5 sm:gap-3">
+      <div className="mx-auto flex max-w-7xl items-center gap-1.5 px-4 py-2 sm:gap-3 sm:px-6">
         <Link
           href="/"
           onClick={close}
@@ -195,10 +219,17 @@ export function SiteHeader() {
           >
             K
           </span>
-          <span className="hidden font-display text-lg sm:block">Kinga Binti</span>
+          <span className="hidden font-display text-lg font-semibold whitespace-nowrap sm:block">
+            Kinga Binti
+          </span>
         </Link>
         {main.length > 0 && (
-          <NavLinks pages={main} label="mainPages" className="hidden lg:flex" onOpen={close} />
+          <NavLinks
+            pages={main}
+            label="mainPages"
+            className="ml-3 hidden gap-1 lg:flex"
+            onOpen={close}
+          />
         )}
         <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
           <HelpButton />
@@ -211,7 +242,7 @@ export function SiteHeader() {
                 aria-expanded={open}
                 aria-controls={panel}
                 onClick={() => setOpen(!open)}
-                className="rounded-full border bg-card px-3 text-sm font-semibold sm:px-5"
+                className="btn btn-secondary px-3 sm:px-5"
               >
                 {t(open ? "close" : "menu")}
               </button>
@@ -221,12 +252,17 @@ export function SiteHeader() {
           )}
         </div>
       </div>
+      <StatusStrip />
       {user && (
-        <div id={panel} hidden={!open} className="max-h-[80dvh] overflow-y-auto border-t">
+        // Over the page, so that nothing on it moves.
+        <div
+          id={panel}
+          hidden={!open}
+          className="absolute inset-x-0 top-full max-h-[calc(100dvh-4.5rem)] overflow-y-auto border-y bg-background shadow-lift"
+        >
           {open && <Menu main={main} more={more} onClose={close} />}
         </div>
       )}
-      <StatusStrip />
     </header>
   );
 }
@@ -236,8 +272,8 @@ export function MaaNotice() {
   const { lang, t } = useT();
   if (lang !== "maa") return null;
   return (
-    <p role="note" className="mb-6 rounded-xl border border-warning px-4 py-3 text-sm">
+    <Notice tone="warning" role="note" className="mb-6 text-sm">
       {t("maaNotice")}
-    </p>
+    </Notice>
   );
 }

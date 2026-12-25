@@ -21,7 +21,7 @@ export function RevealButton({
       type="button"
       aria-expanded={shown}
       onClick={() => onChange(!shown)}
-      className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-full border bg-card px-4 text-sm font-medium"
+      className="btn btn-secondary shrink-0 px-4"
     >
       <Icon aria-hidden className="h-4 w-4" />
       {t(shown ? "storyMask" : "storyShow")}
@@ -43,9 +43,9 @@ export function StoryText({
   const { t } = useT();
   const [shown, setShown] = useReveal();
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       {shown && (
-        <p className={`break-words whitespace-pre-wrap ${className}`}>
+        <p className={`max-w-prose leading-relaxed break-words whitespace-pre-wrap ${className}`}>
           {text || t("textUnavailable")}
         </p>
       )}

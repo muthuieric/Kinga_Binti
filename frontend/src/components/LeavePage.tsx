@@ -9,6 +9,7 @@ export function LeavePage() {
   const { t } = useT();
   return (
     <a
+      data-leave
       href={ELSEWHERE}
       rel="noreferrer"
       onClick={(e) => {
@@ -18,7 +19,7 @@ export function LeavePage() {
         // Instead of a normal link, so that Back does not return here.
         window.location.replace(ELSEWHERE);
       }}
-      className="fixed right-4 bottom-4 z-50 inline-flex min-h-12 items-center rounded-full bg-ink px-6 font-semibold text-ink-foreground shadow-lg"
+      className="btn fixed right-4 bottom-4 z-30 bg-ink px-6 text-ink-foreground shadow-lift"
     >
       {t("leavePage")}
     </a>

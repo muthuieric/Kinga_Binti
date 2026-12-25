@@ -10,7 +10,7 @@ export const metadata = pageMetadata(
 export default function Capture() {
   return (
     <>
-      <h1 className="mx-auto mb-4 max-w-2xl text-xl">
+      <h1 className="type-page mx-auto mb-6 max-w-2xl text-center">
         <T k="captureTitle" />
       </h1>
       <CaptureClient />

@@ -14,17 +14,14 @@ export default function ErrorPage({
   const { t } = useT();
   useEffect(() => console.error(error), [error]);
   return (
-    <div className="card-soft mx-auto my-16 max-w-md p-8 text-center">
-      <h1 className="text-2xl">{t("pageBroken")}</h1>
+    <div className="card-soft mx-auto max-w-md p-6 sm:mt-10 sm:p-8 text-center">
+      <h1 className="type-section">{t("pageBroken")}</h1>
       <p className="mt-2 text-muted-foreground">{t("pageBrokenHint")}</p>
-      <div className="mt-6 flex justify-center gap-2">
-        <button
-          onClick={reset}
-          className="rounded-full bg-primary px-6 font-semibold text-primary-foreground"
-        >
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <button onClick={reset} className="btn btn-primary">
           {t("tryAgain")}
         </button>
-        <Link href="/" className="inline-flex min-h-12 items-center rounded-full border px-6">
+        <Link href="/" className="btn btn-secondary">
           {t("goHome")}
         </Link>
       </div>

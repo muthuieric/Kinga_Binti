@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useState } from "react";
 import { fieldClass } from "@/components/form-fields";
+import { Notice } from "@/components/Notice";
 import { useAuth } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { outbox, useOutbox } from "@/lib/outbox";
 import { unlock } from "@/lib/outbox-store";
 import { explain, localize } from "@/shared/errors";
 
-const button =
-  "rounded-full border bg-card px-5 text-sm font-medium hover:bg-muted disabled:opacity-50";
+const button = "btn btn-secondary";
 const sendNow = () => void outbox.sync({ retryRefused: true });
 
 /** In the header of every page, while something is waiting. */
@@ -74,9 +74,9 @@ function UnlockForm() {
         </button>
       </div>
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <Notice tone="error" role="alert">
           {error}
-        </p>
+        </Notice>
       )}
     </form>
   );
@@ -89,9 +89,12 @@ export function OutboxPanel() {
   const [deleting, setDeleting] = useState<string>();
   if (!entries.length && !message) return null;
   return (
-    <section aria-label={t("outboxTitle")} className="card-soft mb-6 space-y-4 p-6">
+    <section
+      aria-label={t("outboxTitle")}
+      className="card-soft mx-auto mb-6 max-w-2xl space-y-4 p-5 sm:p-6"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-xl">
+        <h2 className="type-section">
           {t("outboxTitle")}: {entries.length}
         </h2>
         {entries.length > 0 && !locked && (
@@ -102,14 +105,14 @@ export function OutboxPanel() {
       </div>
       {entries.length > 0 && <p className="text-sm text-muted-foreground">{t("outboxHint")}</p>}
       {message && (
-        <p role="status" className="text-sm text-destructive">
+        <Notice tone="error" role="status">
           {localize(t, message)}
-        </p>
+        </Notice>
       )}
       {locked && <UnlockForm />}
       <ul className="divide-y">
         {entries.map((e) => (
-          <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
+          <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
             <span>
               {t("recordedAt")} {new Date(e.queued_at).toLocaleString()}
               {e.problem && (
@@ -121,10 +124,7 @@ export function OutboxPanel() {
             {deleting === e.id ? (
               <span className="flex flex-wrap items-center gap-2">
                 <span className="max-w-sm text-sm">{t("deleteWarning")}</span>
-                <button
-                  onClick={() => void outbox.discard(e.id)}
-                  className={`${button} border-destructive text-destructive`}
-                >
+                <button onClick={() => void outbox.discard(e.id)} className={"btn btn-danger"}>
                   {t("deleteForGood")}
                 </button>
                 <button onClick={() => setDeleting(undefined)} className={button}>

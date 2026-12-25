@@ -7,11 +7,11 @@ export default function Loading() {
       <span className="sr-only">
         <T k="loading" />
       </span>
-      <Skeleton className="h-4 w-32" />
-      <Skeleton className="mt-3 h-10 w-80 max-w-full" />
+      <Skeleton className="h-10 w-80 max-w-full" />
+      <Skeleton className="mt-4 h-5 w-xl max-w-full" />
       <div className="mt-8 grid gap-6 md:grid-cols-2">
-        <Skeleton className="h-80" />
-        <Skeleton className="h-80" />
+        <Skeleton className="h-72 rounded-2xl" />
+        <Skeleton className="h-72 rounded-2xl" />
       </div>
     </div>
   );

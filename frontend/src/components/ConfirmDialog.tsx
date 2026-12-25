@@ -36,22 +36,18 @@ export function ConfirmDialog({
         e.preventDefault();
         onCancel();
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-card p-5 text-foreground backdrop:bg-black/60"
+      className="sheet m-auto w-[calc(100%-2rem)] max-w-md p-5 backdrop:bg-black/60 sm:p-6"
     >
-      <h2 id={id} className="text-2xl">
+      <h2 id={id} className="type-section">
         {title}
       </h2>
-      <p className="mt-3 break-words">{children}</p>
-      <div className="mt-6 flex flex-wrap gap-3">
+      <p className="mt-3 leading-relaxed break-words">{children}</p>
+      <div className="mt-6 grid gap-3 sm:flex sm:justify-end">
         {/* First, so that it gets the focus: it is safe to press by accident. */}
-        <button type="button" onClick={onCancel} className="rounded-full border px-6 font-semibold">
+        <button type="button" onClick={onCancel} className="btn btn-secondary">
           {t("cancel")}
         </button>
-        <button
-          type="button"
-          onClick={onConfirm}
-          className="rounded-full bg-primary px-6 font-semibold text-primary-foreground"
-        >
+        <button type="button" onClick={onConfirm} className="btn btn-primary">
           {confirm}
         </button>
       </div>

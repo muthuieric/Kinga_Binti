@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { IfAllowed } from "@/components/IfAllowed";
 import { PageHead } from "@/components/PageHead";
@@ -25,28 +26,40 @@ export default function Dashboard() {
     <>
       <PageHead title={<T k="dashTitle" />} desc={<T k="dashDesc" />} />
       <Overview />
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {PAGES.map(([href, name, about]) => (
           <IfAllowed key={href} page={href}>
-            <Link href={href} className="card-soft p-5 hover:border-primary">
-              <p className="font-display text-lg">
-                <T k={name} /> →
-              </p>
-              <p className="text-sm text-muted-foreground">
-                <T k={about} />
-              </p>
+            <Link
+              href={href}
+              className="card-soft group flex items-center justify-between gap-4 p-5 transition-colors hover:border-primary"
+            >
+              <span>
+                <span className="type-card block">
+                  <T k={name} />
+                </span>
+                <span className="type-meta mt-0.5 block">
+                  <T k={about} />
+                </span>
+              </span>
+              <ArrowRight
+                aria-hidden
+                className="h-5 w-5 shrink-0 text-primary transition-transform group-hover:translate-x-1 motion-reduce:transition-none"
+              />
             </Link>
           </IfAllowed>
         ))}
       </div>
-      <section aria-labelledby="flow" className="card-soft mt-6 p-5">
-        <h2 id="flow" className="mb-4 text-2xl">
+      <section aria-labelledby="flow" className="mt-10 border-t pt-10">
+        <h2 id="flow" className="type-section mb-6">
           <T k="workflow" />
         </h2>
-        <ol className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <ol className="grid gap-4 lg:grid-cols-5 lg:gap-6">
           {STEPS.map((step, i) => (
-            <li key={step} className="flex items-baseline gap-3 rounded-xl bg-muted p-3 sm:block">
-              <span aria-hidden className="font-display text-2xl text-primary">
+            <li key={step} className="flex items-center gap-3 lg:block">
+              <span
+                aria-hidden
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted font-display font-semibold text-primary lg:mb-3"
+              >
                 {i + 1}
               </span>
               <p className="font-medium">

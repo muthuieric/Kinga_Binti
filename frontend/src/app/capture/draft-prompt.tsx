@@ -42,9 +42,9 @@ export function DraftPrompt({
   return (
     <section
       aria-labelledby="draft"
-      className="card-soft mx-auto max-w-2xl space-y-4 border-2 border-warning p-4 sm:p-6"
+      className="card-soft mx-auto max-w-2xl space-y-5 border-warning p-5 sm:p-8"
     >
-      <h2 id="draft" className="text-2xl">
+      <h2 id="draft" className="type-section">
         {t("draftTitle")}
       </h2>
       <p>{t("draftFrom", { time: new Date(savedAt).toLocaleString() })}</p>
@@ -60,7 +60,7 @@ export function DraftPrompt({
                 setState("idle");
               })
             }
-            className={`${secondaryButton} border-destructive text-destructive`}
+            className={"btn btn-danger w-full"}
           >
             {t("withdrawYes")}
           </button>
