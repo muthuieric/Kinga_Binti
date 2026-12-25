@@ -550,8 +550,9 @@ free memory, let a Maa speaker compare them, then set `TRANSLATION_MAA_START` in
 
 > **Known mistake: cutting becomes a haircut.** With both engines, "anayemkeketa msichana" (who cuts a
 > girl) became "who cut the girl's hair" in English. Always compare Kiswahili → English drafts about
-> ukeketaji, kukeketa or tohara with the Kiswahili. The Translate page says so too. The other way round,
-> "anyone who cuts a girl" became "anayepiga msichana" (who hits a girl) with PyTorch.
+> ukeketaji, kukeketa or tohara with the Kiswahili. The other way round, "anyone who cuts a girl" became
+> "anayepiga msichana" (who hits a girl) with PyTorch, so compare English → Kiswahili drafts about cutting
+> with the English too. The Translate page warns of both.
 
 The adapter was fine-tuned on a small parallel corpus. Reported metrics are
 **sacreBLEU 7.23** and **chrF++ 36.48**. In practice it captures the meaning and

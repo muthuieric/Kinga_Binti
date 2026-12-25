@@ -20,7 +20,12 @@ interface TranslationModeInfo {
 
 export const TRANSLATION_MODES: Record<TranslationMode, TranslationModeInfo> = {
   en_to_maa: { source: "english", target: "maa", engine: "NLLB-200 + LoRA" },
-  en_to_swh: { source: "english", target: "swahili", engine: "NLLB-200" },
+  en_to_swh: {
+    source: "english",
+    target: "swahili",
+    engine: "NLLB-200",
+    warning: "trCuttingToSwahili",
+  },
   swh_to_en: {
     source: "swahili",
     target: "english",

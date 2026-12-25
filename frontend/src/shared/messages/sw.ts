@@ -505,6 +505,9 @@ export const sw: Record<Key, string> = {
   // DRAFT, for review: no Kiswahili speaker has checked this sentence yet.
   trCutting:
     "Linganisha kila sentensi kuhusu ukeketaji na maandishi ya Kiswahili. Kompyuta iliwahi kutafsiri “anayemkeketa msichana” kuwa “who cut the girl's hair” (aliyemkata msichana nywele).",
+  // DRAFT, for review: no Kiswahili speaker has checked this sentence yet.
+  trCuttingToSwahili:
+    "Linganisha kila sentensi kuhusu ukeketaji na maandishi ya Kiingereza. Kompyuta iliwahi kutafsiri “anyone who cuts a girl” (yeyote anayemkeketa msichana) kuwa “anayepiga msichana”.",
   trWords: "Maneno mamoja kutoka kwenye orodha yetu. Hakuna aliyeyakagua, na si tafsiri ya ujumbe.",
   trCopy: "Nakili",
   trCopied: "Imenakiliwa",

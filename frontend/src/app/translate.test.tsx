@@ -41,29 +41,33 @@ it.each([
   expect(document.body).not.toHaveTextContent("enkiyieu");
 });
 
-it("warns of the known mistake about cutting, for Kiswahili to English only", async () => {
+it.each([
+  ["Kiswahili → English", /anayemkeketa msichana/],
+  ["English → Kiswahili", /anayepiga msichana/],
+])("warns of the known mistake about cutting: %s", async (pair, warning) => {
   const writeText = vi.fn(async () => {});
   vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
   stubFetch((url) =>
     jsonResponse(
       url.endsWith("/translate")
         ? { id: "j1" }
-        : { status: "completed", result: { translated_text: "An English draft" } },
+        : { status: "completed", result: { translated_text: "The draft" } },
     ),
   );
   renderWithQuery(<TranslateClient />);
-  expect(screen.queryByText(/anayemkeketa/)).not.toBeInTheDocument();
+  // Maa drafts have a warning of their own.
+  expect(screen.queryByText(warning)).not.toBeInTheDocument();
   // Before anything is translated, and still there next to the draft.
-  fireEvent.click(screen.getByRole("button", { name: "Kiswahili → English" }));
-  expect(screen.getByText(/anayemkeketa msichana/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: pair }));
+  expect(screen.getByText(warning)).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText(/^Message in/), { target: { value: "Habari" } });
   fireEvent.click(screen.getByRole("button", { name: "Translate" }));
-  expect(await screen.findByText("An English draft")).toBeInTheDocument();
-  expect(screen.getByText(/anayemkeketa msichana/)).toBeInTheDocument();
+  expect(await screen.findByText("The draft")).toBeInTheDocument();
+  expect(screen.getByText(warning)).toBeInTheDocument();
   // And it goes along when the draft is copied.
   fireEvent.click(screen.getByRole("button", { name: "Copy" }));
   expect(await screen.findByText("Copied")).toBeInTheDocument();
   expect(writeText).toHaveBeenCalledWith(
-    expect.stringMatching(/^\[Draft made.*anayemkeketa msichana.*\]\nAn English draft$/),
+    expect.stringMatching(new RegExp(`^\\[Draft made.*${warning.source}.*\\]\\nThe draft$`)),
   );
 });

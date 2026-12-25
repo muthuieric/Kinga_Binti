@@ -508,6 +508,8 @@ export const en = {
   trDraft: "Draft made by a computer. Have someone who speaks the language check it.",
   trCutting:
     "Check every sentence about cutting (ukeketaji) against the Kiswahili. The computer has turned “anayemkeketa msichana” (who cuts a girl) into “who cut the girl's hair”.",
+  trCuttingToSwahili:
+    "Check every sentence about cutting (ukeketaji) against the English. The computer has turned “anyone who cuts a girl” into “anayepiga msichana” (who hits a girl).",
   trWords:
     "Single words from our word list. Nobody has checked them, and they are not a translation of the message.",
   trCopy: "Copy",
