@@ -397,7 +397,9 @@ _CONDITIONS = {
     # What this finds would give the guess away, so reviewers find only stories with a review.
     "category": "lower(c.prediction_label) = lower(%(category)s)"
                 f" AND (%(role)s <> 'reviewer' OR {_REVIEW_STATUS} <> 'waiting')",
-    "label": f"{HUMAN_LABEL} = %(label)s",
+    # The same for the label that was chosen when the narrative was recorded.
+    "label": f"{HUMAN_LABEL} = %(label)s"
+             f" AND (%(role)s <> 'reviewer' OR {_REVIEW_STATUS} <> 'waiting')",
     "review_status": f"{_REVIEW_STATUS} = %(review_status)s",
     "date_from": f"{_DAY} >= %(date_from)s",
     "date_to": f"{_DAY} <= %(date_to)s",

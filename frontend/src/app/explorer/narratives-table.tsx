@@ -5,7 +5,9 @@ import { Guess } from "@/components/Guess";
 import { Notice } from "@/components/Notice";
 import { StoryText } from "@/components/StoryText";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAuth } from "@/lib/auth";
 import { optionLabel, useT, type Key } from "@/lib/i18n";
+import { recordedLabelShown } from "@/shared/auth";
 import { kenyanDay, pseudonym } from "@/shared/domain";
 import { explain } from "@/shared/errors";
 import type { NarrativeRecord } from "@/shared/types";
@@ -56,6 +58,7 @@ export const NarrativesTable = memo(function NarrativesTable({
   onInspect,
 }: NarrativesTableProps) {
   const { t } = useT();
+  const role = useAuth().user?.role;
   const columns = [...COLUMNS, ...(showAnalysis ? ANALYSIS_COLUMNS : [])];
   return (
     <div className="md:card-soft md:overflow-x-auto">
@@ -113,7 +116,13 @@ export const NarrativesTable = memo(function NarrativesTable({
               </td>
               <Cell name={t("language")}>{optionLabel(t, r.language)}</Cell>
               <Cell name={t("subCounty")}>{r.sub_county}</Cell>
-              <Cell name={t("groundTruth")}>{optionLabel(t, r.review_label ?? r.label)}</Cell>
+              <Cell name={t("groundTruth")}>
+                {recordedLabelShown(role, r.review_status) ? (
+                  optionLabel(t, r.review_label ?? r.label ?? "—")
+                ) : (
+                  <span className="text-muted-foreground">{t("guessAfterReview")}</span>
+                )}
+              </Cell>
               {showAnalysis && (
                 <>
                   <Cell name={t("reviewStatus")}>{t(`state_${r.review_status ?? "waiting"}`)}</Cell>

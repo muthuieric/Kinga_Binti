@@ -235,9 +235,9 @@ it("downloads nothing if nothing matches or the server fails", async () => {
   expect(downloads).not.toHaveBeenCalled();
 });
 
-it("a reviewer sees the app's guess on Overview and Stories only after the review", async () => {
+it("a reviewer sees the app's guess and the recorded label on Overview and Stories only after the review", async () => {
   const row = narrative({
-    label: "Not sure",
+    label: "Child marriage",
     detected_markers: [{ term: "kisu", category: "FGM", meaning: "knife" }],
     cultural_context_notes: "a note",
   });
@@ -255,7 +255,7 @@ it("a reviewer sees the app's guess on Overview and Stories only after the revie
         ...JSON.parse(init.body as string),
         version: 1,
         status: "corrected",
-        recorded_label: "Not sure",
+        recorded_label: "Child marriage",
         model_guess_snapshot: { label: "FGM", score: 0.84, stance: "" },
         agrees: false,
       });
@@ -300,9 +300,12 @@ it("a reviewer sees the app's guess on Overview and Stories only after the revie
     return text;
   };
 
-  const guess = /FGM|84%|kisu|a note|Descriptive/;
-  for (const name of ["overview", "stories"]) {
-    expect(await within(page(name)).findByText("Shown after a review")).toBeInTheDocument();
+  const guess = /FGM|84%|kisu|a note|Descriptive|Child marriage/;
+  for (const [name, hidden] of [
+    ["overview", 1],
+    ["stories", 2], // the guess and the recorded label
+  ] as const) {
+    expect(await within(page(name)).findAllByText("Shown after a review")).toHaveLength(hidden);
     expect(page(name).textContent).not.toMatch(guess);
   }
   const before = await details();
@@ -318,18 +321,30 @@ it("a reviewer sees the app's guess on Overview and Stories only after the revie
     expect(within(page(name)).queryByText("Shown after a review")).not.toBeInTheDocument();
   }
   const after = await details();
-  for (const part of ["FGM", "84%", "kisu", "a note"]) expect(after).toContain(part);
+  for (const part of ["FGM", "84%", "kisu", "a note", "Child marriage"]) expect(after).toContain(part);
 });
 
 it.each<[Role, boolean]>([
   ["reviewer", true],
   ["coordinator", false],
-])("tells a %s that the guess filter finds only reviewed stories: %s", async (role, told) => {
+])("tells a %s that the guess and label filters find only reviewed stories: %s", async (role, told) => {
   stories();
   renderWithQuery(<ExplorerClient />, { role });
   click("Filters");
   expect(screen.getByLabelText("The app's guess")).toBeInTheDocument();
-  expect(!!screen.queryByText(/only stories that have been reviewed/)).toBe(told);
+  // Under the filters for the app's guess and for the label.
+  expect(screen.queryAllByText(/only stories that have been reviewed/)).toHaveLength(told ? 2 : 0);
+});
+
+it.each<[Role, boolean]>([
+  ["reviewer", false],
+  ["coordinator", true],
+  ["field_worker", true],
+])("shows a %s the recorded label of an unreviewed story: %s", async (role, shown) => {
+  stubFetch(() => jsonResponse([narrative({ label: "Child marriage" })]));
+  renderWithQuery(<ExplorerClient />, { role });
+  fireEvent.click(await screen.findByRole("button", { name: /^Details/ }));
+  expect(screen.queryAllByText("Child marriage")).toHaveLength(shown ? 2 : 0);
 });
 
 it("a field worker gets no filter that would give the app's guess away", async () => {

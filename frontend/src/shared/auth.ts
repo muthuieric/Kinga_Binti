@@ -34,3 +34,7 @@ export const can = (role: Role | undefined, action: Action): boolean =>
 export const guessShown = (role: Role | undefined, status: ReviewState | null): boolean =>
   can(role, "seeAnalysis") &&
   (can(role, "seeUnreviewedGuess") || (status !== null && status !== "waiting"));
+
+/** Whether this user may see what was chosen when the story was recorded. */
+export const recordedLabelShown = (role: Role | undefined, status: ReviewState | null): boolean =>
+  role !== "reviewer" || guessShown(role, status);

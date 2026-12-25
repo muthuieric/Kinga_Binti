@@ -185,6 +185,27 @@ def test_reviewers_get_a_guess_only_after_the_review(make_user):
     assert counted(reviewer) == (1, 1)
 
 
+def test_reviewers_see_the_recorded_label_only_after_the_review(make_user):
+    reviewer = as_user(make_user("reviewer"))
+    story, other = submit(label="Child marriage"), submit(label="Other")
+
+    def labels(who, **params):
+        rows = who.get("/api/narratives", params=params).json()
+        return {r["narrative_id"]: r["label"] for r in rows}
+
+    assert labels(reviewer) == labels(reviewer, review_status="waiting") == {story: None, other: None}
+    # What a filter finds may not give it away either.
+    assert labels(reviewer, label="Child marriage") == labels(reviewer, label="Other") == {}
+    everything = {story: "Child marriage", other: "Other"}
+    for who in (recorder, client, as_user(make_user("coordinator"))):
+        assert labels(who) == everything
+    assert labels(client, label="Other") == {other: "Other"}
+
+    assert review(story, reviewer).json()["recorded_label"] == "Child marriage"
+    assert labels(reviewer) == {story: "Child marriage", other: None}
+    assert labels(reviewer, label="FGM") == {story: "Child marriage"}  # by the reviewer's answer
+
+
 def test_recording_a_story_gives_a_reviewer_no_guess(make_user):
     body = {**SUBMISSION, "narrative": FGM_TEXT, "narrative_id": str(uuid.uuid4())}
     reviewer = as_user(make_user("reviewer"))

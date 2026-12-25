@@ -104,7 +104,7 @@ class NarrativeRecord(BaseModel):
     date_collected: str
     narrative: str
     language: str
-    label: str
+    label: Optional[str]  # None for reviewers until the narrative has a review
     # The analysis is None for field workers, and for reviewers until the narrative has a review:
     # see for_role() in routers/narratives.py.
     prediction_label: Optional[str]

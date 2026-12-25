@@ -43,7 +43,8 @@ def for_role(record: Dict[str, Any], role: str) -> Dict[str, Any]:
     if not may_see_analysis(role):
         return {**record, **dict.fromkeys(ANALYSIS_FIELDS)}
     if not guess_is_visible(role, record["review_status"]):
-        return {**record, **dict.fromkeys(GUESS_FIELDS)}
+        # Nor what whoever recorded it had chosen, as in the review queue.
+        return {**record, **dict.fromkeys(GUESS_FIELDS), "label": None}
     return record
 
 

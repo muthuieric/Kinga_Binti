@@ -60,7 +60,8 @@ export interface NarrativeRecord {
   narrative_id: string;
   narrative: string;
   language: string;
-  label: string;
+  /** Chosen when it was recorded. Null for reviewers until the story has a review. */
+  label: string | null;
   sub_county: string;
   age_band: string;
   gender: string;

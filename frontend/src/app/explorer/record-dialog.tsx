@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { useAuth, useCan } from "@/lib/auth";
 import { optionLabel, useT } from "@/lib/i18n";
 import { useOnHide, useReveal } from "@/lib/privacy";
-import { guessShown } from "@/shared/auth";
+import { guessShown, recordedLabelShown } from "@/shared/auth";
 import { explain } from "@/shared/errors";
 import { kenyanDay, pseudonym, toPercent, stanceKey } from "@/shared/domain";
 import type { NarrativeRecord } from "@/shared/types";
@@ -72,7 +72,9 @@ export function RecordDialog({
   const { t } = useT();
   const mayWithdraw = useCan("withdrawConsent");
   const maySeeAnalysis = useCan("seeAnalysis");
-  const maySeeGuess = guessShown(useAuth().user?.role, r.review_status);
+  const role = useAuth().user?.role;
+  const maySeeGuess = guessShown(role, r.review_status);
+  const maySeeLabel = recordedLabelShown(role, r.review_status);
   const [shown, setShown] = useReveal();
   useOnHide(onClose);
   // The button that opened the dialog gets the focus back.
@@ -86,7 +88,10 @@ export function RecordDialog({
     [t("dateCollected"), kenyanDay(r.date_collected)],
     [t("origin"), t(`origin_${r.origin}`)],
     [t("consent"), t(`consent_${r.consent_status}`)],
-    [t(r.review_label ? "reviewRecorded" : "groundTruth"), optionLabel(t, r.label)],
+    [
+      t(r.review_label ? "reviewRecorded" : "groundTruth"),
+      maySeeLabel ? optionLabel(t, r.label ?? "—") : t("guessAfterReview"),
+    ],
   ];
   if (maySeeAnalysis) {
     details.push([t("reviewStatus"), t(`state_${r.review_status ?? "waiting"}`)]);

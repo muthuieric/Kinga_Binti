@@ -120,7 +120,12 @@ export function Filters({
           {day("date_to")}
           {select("sub_county", "allSubCounties", SUB_COUNTY_NAMES)}
           {select("language", "allLanguages", NARRATIVE_LANGUAGES)}
-          {maySeeAnalysis && select("label", "allLabels", LABELS)}
+          {maySeeAnalysis && (
+            <div>
+              {select("label", "allLabels", LABELS)}
+              {!maySeeUnreviewed && <p className="type-meta mt-1.5">{t("guessFilterReviewed")}</p>}
+            </div>
+          )}
           {maySeeAnalysis && select("review_status", "allReviews", REVIEW_STATES)}
           {maySeeAnalysis && (
             <div>
