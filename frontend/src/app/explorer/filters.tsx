@@ -1,8 +1,8 @@
 "use client";
 
-import { SlidersHorizontal } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
-import { fieldClass } from "@/components/form-fields";
+import { fieldClass, labelClass } from "@/components/form-fields";
 import { useCan } from "@/lib/auth";
 import { optionLabel, useT, type Key } from "@/lib/i18n";
 import type { Translate } from "@/shared/i18n";
@@ -59,7 +59,7 @@ export function Filters({
 
   const select = (key: keyof StoryFilters, all: Key, options: readonly string[]) => (
     <label key={key}>
-      <span className="mb-1 block text-sm text-muted-foreground">{t(NAME[key])}</span>
+      <span className={labelClass}>{t(NAME[key])}</span>
       <select
         value={value[key] ?? ""}
         onChange={(e) => onChange({ ...value, [key]: e.target.value })}
@@ -76,7 +76,7 @@ export function Filters({
   );
   const day = (key: "date_from" | "date_to") => (
     <label key={key}>
-      <span className="mb-1 block text-sm text-muted-foreground">{t(NAME[key])}</span>
+      <span className={labelClass}>{t(NAME[key])}</span>
       <input
         type="date"
         value={value[key] ?? ""}
@@ -87,29 +87,35 @@ export function Filters({
   );
 
   return (
-    <div className="mb-5 space-y-3">
-      <div className="flex flex-wrap gap-2">
-        <input
-          type="search"
-          value={value.search ?? ""}
-          maxLength={200}
-          onChange={(e) => onChange({ ...value, search: e.target.value })}
-          aria-label={t("searchPlaceholder")}
-          placeholder={t("searchPlaceholder")}
-          className={`${fieldClass} min-w-0 flex-1 basis-60`}
-        />
+    <div className="card-soft mb-6 p-3 sm:p-4">
+      <div className="flex gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-muted-foreground"
+          />
+          <input
+            type="search"
+            value={value.search ?? ""}
+            maxLength={200}
+            onChange={(e) => onChange({ ...value, search: e.target.value })}
+            aria-label={t("searchPlaceholder")}
+            placeholder={t("searchPlaceholder")}
+            className={`${fieldClass} pl-12`}
+          />
+        </div>
         <button
           type="button"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className="inline-flex min-h-12 items-center gap-2 rounded-full border bg-card px-5 text-sm font-medium"
+          className="btn btn-secondary shrink-0 px-4 aria-expanded:bg-muted sm:px-5"
         >
           <SlidersHorizontal aria-hidden className="h-4 w-4" />
           {active ? t("filtersActive", { n: active }) : t("filters")}
         </button>
       </div>
       {open && (
-        <div className="card-soft grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-3 grid gap-4 border-t pt-4 sm:mt-4 sm:grid-cols-2 lg:grid-cols-4">
           {day("date_from")}
           {day("date_to")}
           {select("sub_county", "allSubCounties", SUB_COUNTY_NAMES)}
@@ -119,9 +125,7 @@ export function Filters({
           {maySeeAnalysis && (
             <div>
               {select("category", "allCategories", Object.values(BACKEND_LABEL))}
-              {!maySeeUnreviewed && (
-                <p className="mt-1 text-sm text-muted-foreground">{t("guessFilterReviewed")}</p>
-              )}
+              {!maySeeUnreviewed && <p className="type-meta mt-1.5">{t("guessFilterReviewed")}</p>}
             </div>
           )}
         </div>
@@ -130,7 +134,7 @@ export function Filters({
         <button
           type="button"
           onClick={() => onChange({ search: value.search ?? "" })}
-          className="min-h-12 rounded-full border px-5 text-sm"
+          className="btn btn-secondary mt-3"
         >
           {t("clearFilters")}
         </button>

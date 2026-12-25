@@ -1,5 +1,8 @@
 "use client";
 
+import { Target } from "lucide-react";
+import { EmptyState } from "@/components/EmptyState";
+import { Notice } from "@/components/Notice";
 import { QueryNotice } from "@/components/QueryNotice";
 import { useValidationReport } from "@/hooks/use-queries";
 import { useT } from "@/lib/i18n";
@@ -17,13 +20,13 @@ const NO_METRICS = { precision: 0, recall: 0, f1_score: 0, support: 0 };
 
 function Technical({ report, small }: { report: ValidationReport; small: boolean }) {
   const { t } = useT();
-  const cell = "px-3 py-2 text-left";
+  const cell = "px-3 py-3 text-left tabular-nums first:pl-0";
   return (
-    <details className="card-soft p-5">
-      <summary className="flex min-h-12 cursor-pointer items-center text-lg font-semibold">
+    <details className="card-soft px-5 py-3 sm:px-6">
+      <summary className="type-card flex min-h-12 cursor-pointer items-center">
         {t("technical")}
       </summary>
-      <div className="mt-3 space-y-6">
+      <div className="mt-2 space-y-8 pb-3">
         <p>{t("accTechDesc")}</p>
         <dl className="grid gap-3 sm:grid-cols-3">
           {[
@@ -35,16 +38,16 @@ function Technical({ report, small }: { report: ValidationReport; small: boolean
             ],
             ["Accuracy", report.accuracy, ""],
           ].map(([name, value, note]) => (
-            <div key={name} className="rounded-xl bg-muted p-4">
-              <dt>{name}</dt>
-              <dd className="text-2xl font-semibold">{Number(value).toFixed(2)}</dd>
-              <dd className="text-sm text-muted-foreground">{note}</dd>
+            <div key={name} className="panel">
+              <dt className="font-semibold">{name}</dt>
+              <dd className="type-figure mt-1">{Number(value).toFixed(2)}</dd>
+              <dd className="type-meta mt-1">{note}</dd>
             </div>
           ))}
         </dl>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <caption className="mb-2 text-left font-semibold">{t("accConfusion")}</caption>
+            <caption className="type-card mb-2 text-left">{t("accConfusion")}</caption>
             <thead>
               <tr>
                 <td />
@@ -107,37 +110,48 @@ function Figures({ report }: { report: ValidationReport }) {
   const small = n < SMALL_SAMPLE;
   return (
     <>
-      <div className="card-soft space-y-3 p-5">
-        <p className="text-xl font-semibold">
+      <div className="card-soft space-y-4 p-5 sm:p-8">
+        <p className="max-w-2xl font-display text-2xl leading-snug font-semibold">
           {t("accMatch", { k: Math.round(report.accuracy * n), n })}
         </p>
         {small && (
-          <p role="note" className="rounded-xl border-2 border-warning px-4 py-3">
+          <Notice tone="warning" role="note">
             {t("accSmall", { n })}
-          </p>
+          </Notice>
         )}
-        <p>{t("accWho", { n: report.reviewed })}</p>
-        <p className="text-sm text-muted-foreground">{t("accLeftOut")}</p>
+        <p className="max-w-3xl">{t("accWho", { n: report.reviewed })}</p>
+        <p className="type-meta max-w-3xl">{t("accLeftOut")}</p>
       </div>
-      <section className="card-soft p-5">
-        <h2 className="text-2xl">{t("accTopics")}</h2>
-        <dl className="mt-2 divide-y">
-          {CATEGORIES.map((c) => {
-            const row = report.confusion_matrix[BACKEND_LABEL[c]] ?? {};
-            const total = Object.values(row).reduce((a, b) => a + b, 0);
-            return (
-              <div key={c} className="flex flex-wrap justify-between gap-x-4 py-3">
-                <dt>{t(`cat_${c}`)}</dt>
-                <dd className="font-semibold">
-                  {total
-                    ? t("accFound", { k: row[BACKEND_LABEL[c]] ?? 0, n: total })
-                    : t("accNoTopic")}
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-      </section>
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <section className="card-soft p-5 sm:p-6">
+          <h2 className="type-section">{t("accTopics")}</h2>
+          <dl className="mt-2 divide-y">
+            {CATEGORIES.map((c) => {
+              const row = report.confusion_matrix[BACKEND_LABEL[c]] ?? {};
+              const total = Object.values(row).reduce((a, b) => a + b, 0);
+              return (
+                <div key={c} className="flex flex-wrap justify-between gap-x-4 gap-y-2 py-3.5">
+                  <dt>{t(`cat_${c}`)}</dt>
+                  <dd className={total ? "font-semibold tabular-nums" : "type-meta"}>
+                    {total
+                      ? t("accFound", { k: row[BACKEND_LABEL[c]] ?? 0, n: total })
+                      : t("accNoTopic")}
+                  </dd>
+                  {total > 0 && (
+                    <dd aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-ink"
+                        style={{ width: `${((row[BACKEND_LABEL[c]] ?? 0) / total) * 100}%` }}
+                      />
+                    </dd>
+                  )}
+                </div>
+              );
+            })}
+          </dl>
+        </section>
+        <Reviews counts={report.reviews} />
+      </div>
       <Technical report={report} small={small} />
     </>
   );
@@ -146,13 +160,13 @@ function Figures({ report }: { report: ValidationReport }) {
 function Reviews({ counts }: { counts: ValidationReport["reviews"] }) {
   const { t } = useT();
   return (
-    <section className="card-soft p-5">
-      <h2 className="text-2xl">{t("accReviews")}</h2>
+    <section className="card-soft p-5 sm:p-6">
+      <h2 className="type-section">{t("accReviews")}</h2>
       <dl className="mt-2 divide-y">
         {REVIEW_STATES.map((state) => (
-          <div key={state} className="flex justify-between gap-4 py-3">
+          <div key={state} className="flex justify-between gap-4 py-3.5">
             <dt>{t(`state_${state}`)}</dt>
-            <dd className="font-semibold">{counts[state]}</dd>
+            <dd className="font-semibold tabular-nums">{counts[state]}</dd>
           </div>
         ))}
       </dl>
@@ -164,18 +178,19 @@ export function Report() {
   const { t } = useT();
   const query = useValidationReport();
   return (
-    <div className="space-y-5">
-      <QueryNotice query={query} what={t("what_accuracy")} />
-      {query.data && (
-        <>
-          {query.data.total_evaluated ? (
-            <Figures report={query.data} />
-          ) : (
-            <p className="card-soft p-5">{t("accNothing")}</p>
-          )}
-          <Reviews counts={query.data.reviews} />
-        </>
-      )}
+    <div className="space-y-6">
+      <QueryNotice query={query} what={t("what_accuracy")} shape="cards" />
+      {query.data &&
+        (query.data.total_evaluated ? (
+          <Figures report={query.data} />
+        ) : (
+          <>
+            <div className="card-soft">
+              <EmptyState icon={Target}>{t("accNothing")}</EmptyState>
+            </div>
+            <Reviews counts={query.data.reviews} />
+          </>
+        ))}
     </div>
   );
 }

@@ -1,9 +1,11 @@
 "use client";
 
-import { Mic, Square } from "lucide-react";
+import { Languages, Mic, Square } from "lucide-react";
 import { useState } from "react";
 import { useVoice } from "@/app/capture/use-voice";
+import { EmptyState } from "@/components/EmptyState";
 import { FormError, fieldClass, submitClass } from "@/components/form-fields";
+import { Notice } from "@/components/Notice";
 import { PageHead } from "@/components/PageHead";
 import { api } from "@/lib/api";
 import { glossaryWords } from "@/lib/glossary";
@@ -18,7 +20,7 @@ import {
   type TranslationMode,
 } from "@/shared/translation";
 
-const button = "rounded-full border bg-card px-5 text-sm font-medium disabled:opacity-50";
+const button = "btn btn-secondary";
 
 interface Draft {
   text: string;
@@ -45,10 +47,10 @@ function DraftCard({ draft }: { draft: Draft }) {
 
   return (
     <div className="space-y-4">
-      <p role="note" className="rounded-xl border-2 border-warning px-4 py-3 font-semibold">
+      <Notice tone="warning" role="note" className="font-semibold">
         {warning}
-      </p>
-      <p lang={target === "maa" ? "mas" : undefined} className="rounded-xl bg-muted p-4 text-xl">
+      </Notice>
+      <p lang={target === "maa" ? "mas" : undefined} className="panel text-xl leading-relaxed">
         {draft.text}
       </p>
       <div className="flex flex-wrap items-center gap-3">
@@ -62,7 +64,7 @@ function DraftCard({ draft }: { draft: Draft }) {
       </div>
       {draft.words.length > 0 && (
         <section className="space-y-2 border-t pt-4">
-          <p className="text-sm">{t("trWords")}</p>
+          <p className="type-meta">{t("trWords")}</p>
           <ul className="grid gap-x-6 sm:grid-cols-2">
             {draft.words.map(([en, maa]) => (
               <li key={en}>
@@ -120,9 +122,9 @@ export default function TranslateClient() {
     <>
       <PageHead title={t("translate")} desc={t("trDesc")} />
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="card-soft h-fit space-y-5 p-4 sm:p-6">
+        <div className="card-soft h-fit space-y-6 p-5 sm:p-6">
           <div role="group" aria-label={t("trPair")} className="space-y-2">
-            <p className="font-medium">{t("trPair")}</p>
+            <p className="font-semibold">{t("trPair")}</p>
             <div className="flex flex-wrap gap-2">
               {TRANSLATION_MODE_KEYS.map((key) => (
                 <button
@@ -136,7 +138,7 @@ export default function TranslateClient() {
                     setDraft(undefined);
                     setError("");
                   }}
-                  className={`rounded-full border px-5 font-medium disabled:opacity-60 ${mode === key ? "border-primary bg-primary text-primary-foreground" : "bg-card"}`}
+                  className={`btn px-4 ${mode === key ? "btn-primary" : "btn-secondary"}`}
                 >
                   {name(TRANSLATION_MODES[key].source)} → {name(TRANSLATION_MODES[key].target)}
                 </button>
@@ -144,7 +146,7 @@ export default function TranslateClient() {
             </div>
           </div>
           <div className="space-y-2">
-            <label htmlFor="message" className="block font-medium">
+            <label htmlFor="message" className="block font-semibold">
               {t("trMessage", { language: name(source) })}
             </label>
             <textarea
@@ -159,9 +161,9 @@ export default function TranslateClient() {
               }}
               readOnly={busy}
               spellCheck={false}
-              className={fieldClass}
+              className={`${fieldClass} text-lg leading-relaxed`}
             />
-            <p className="text-sm text-muted-foreground">
+            <p className="type-meta tabular-nums">
               {t("trChars", { n: text.length, max: TRANSLATE_MAX_CHARS })}
             </p>
           </div>
@@ -174,7 +176,7 @@ export default function TranslateClient() {
                   : void voice.start(source === "english" ? "English" : "Swahili")
               }
               disabled={busy || voice.state === "starting" || voice.transcript === "busy"}
-              className={`${button} inline-flex items-center gap-2`}
+              className={button}
             >
               {voice.state === "recording" ? (
                 <Square aria-hidden className="h-5 w-5" />
@@ -190,7 +192,7 @@ export default function TranslateClient() {
             <FormError>{voice.error}</FormError>
           </div>
           <details>
-            <summary className="flex cursor-pointer items-center font-medium">
+            <summary className="flex cursor-pointer items-center font-semibold">
               {t("trExamples")}
             </summary>
             <ul className="space-y-2">
@@ -203,7 +205,7 @@ export default function TranslateClient() {
                       setText(example);
                       setDraft(undefined);
                     }}
-                    className="w-full rounded-xl border px-4 py-2 text-left text-sm"
+                    className="w-full rounded-xl border px-4 py-2.5 text-left text-[0.9375rem] transition-colors hover:bg-muted"
                   >
                     {example}
                   </button>
@@ -220,13 +222,13 @@ export default function TranslateClient() {
             {t("trGo")}
           </button>
         </div>
-        <section className="card-soft h-fit space-y-4 p-4 sm:p-6">
-          <h2 className="text-2xl">{t("trResult", { language: name(target) })}</h2>
+        <section className="card-soft h-fit space-y-5 p-5 sm:p-6">
+          <h2 className="type-section">{t("trResult", { language: name(target) })}</h2>
           <FormError>{error}</FormError>
           {draft ? (
             <DraftCard key={draft.text} draft={draft} />
           ) : (
-            !error && <p role="status">{t(busy ? "trBusy" : "trNothing")}</p>
+            !error && <EmptyState icon={Languages}>{t(busy ? "trBusy" : "trNothing")}</EmptyState>
           )}
         </section>
       </div>

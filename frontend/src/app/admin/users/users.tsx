@@ -55,8 +55,8 @@ function NewUserForm({ onCreated }: { onCreated: (h: Handover) => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="card-soft h-fit space-y-4 p-6">
-      <p className="font-display text-xl">{t("userAdd")}</p>
+    <form onSubmit={submit} className="card-soft h-fit space-y-5 p-5 sm:p-6">
+      <p className="type-section">{t("userAdd")}</p>
       <Field label={t("email")}>
         <input
           aria-label={t("email")}
@@ -114,7 +114,7 @@ function UserRow({
   const [busy, setBusy] = useState(false);
   /** Nothing is sent before the admin has confirmed it. */
   const [asked, setAsked] = useState<UserChanges>();
-  const button = "rounded-full border bg-card px-5 text-sm font-medium disabled:opacity-50";
+  const button = "btn btn-secondary flex-1 px-4 sm:flex-none";
 
   const save = async (changes: UserChanges) => {
     setError("");
@@ -134,26 +134,37 @@ function UserRow({
 
   const question = asked && questionFor(asked);
   return (
-    <li className="flex flex-wrap items-center gap-3 p-4" aria-label={user.email}>
-      <div className="min-w-0 basis-full sm:flex-1 sm:basis-48">
-        <p className={user.is_active ? "font-medium" : "font-medium text-muted-foreground"}>
+    <li
+      className="flex flex-wrap items-center gap-x-3 gap-y-3 p-4 sm:px-6 sm:py-5"
+      aria-label={user.email}
+    >
+      <div className="min-w-0 basis-full">
+        <p className={user.is_active ? "font-semibold" : "font-semibold text-muted-foreground"}>
           {user.full_name} {isMe && t("userYou")}
+          {!user.is_active && (
+            <span className="ml-2 inline-block rounded-full bg-muted px-2.5 py-1 text-xs leading-none font-semibold text-foreground">
+              {t("userInactive")}
+            </span>
+          )}
         </p>
-        {!user.is_active && <p className="text-sm font-semibold">{t("userInactive")}</p>}
-        <p className="text-sm break-words text-muted-foreground">
+        <p className="type-meta break-words">
           {user.email} ·{" "}
-          {user.last_login_at
-            ? t("userLastLogin", { day: user.last_login_at.slice(0, 10) })
-            : t("userNeverLogin")}
+          <span className="whitespace-nowrap">
+            {user.last_login_at
+              ? t("userLastLogin", { day: user.last_login_at.slice(0, 10) })
+              : t("userNeverLogin")}
+          </span>
         </p>
       </div>
       {isMe ? (
-        <span>{t(`role_${user.role}`)}</span>
+        <span className="rounded-full bg-muted px-4 py-1.5 text-sm font-semibold">
+          {t(`role_${user.role}`)}
+        </span>
       ) : (
         <>
           <select
             aria-label={t("roleOf", { email: user.email })}
-            className="rounded-full border bg-card px-4 text-sm"
+            className="w-full rounded-full border bg-card px-4 text-[0.9375rem] font-semibold transition-colors hover:border-muted-foreground disabled:opacity-60 sm:w-auto"
             disabled={busy}
             value={user.role}
             onChange={(e) => setAsked({ role: e.target.value as Role })}
@@ -221,23 +232,27 @@ export function Users() {
       {handover && (
         <div
           role="status"
-          className="card-soft flex flex-wrap items-center gap-3 border-primary p-4"
+          className="card-soft flex flex-wrap items-center gap-4 border-primary p-5 sm:p-6"
         >
-          <div className="min-w-0 flex-1 space-y-1">
+          <div className="min-w-0 flex-1 basis-64 space-y-2">
             <p className="break-words">{t("userHandover", { email: handover.email })}</p>
-            <code className="block w-fit rounded bg-muted px-3 py-2 text-lg">
+            <code className="block w-fit max-w-full rounded-xl bg-muted px-4 py-3 text-lg font-semibold break-all select-all">
               {handover.password}
             </code>
-            <p className="text-sm">{t("userHandoverHint")}</p>
+            <p className="type-meta">{t("userHandoverHint")}</p>
           </div>
-          <button className="rounded-full border px-6" onClick={() => setHandover(null)}>
+          <button className="btn btn-secondary" onClick={() => setHandover(null)}>
             {t("done")}
           </button>
         </div>
       )}
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="card-soft lg:col-span-2">
-          <QueryNotice query={users} what={t("what_users")} />
+        <div className="card-soft h-fit lg:col-span-2">
+          {(users.isPending || users.error) && (
+            <div className="p-4 sm:p-6">
+              <QueryNotice query={users} what={t("what_users")} />
+            </div>
+          )}
           <ul className="divide-y">
             {users.data?.map((u) => (
               <UserRow key={u.id} user={u} isMe={u.id === me?.id} onPassword={setHandover} />

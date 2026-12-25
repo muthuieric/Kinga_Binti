@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FormError } from "@/components/form-fields";
 import { HideButton } from "@/components/HideButton";
+import { Notice } from "@/components/Notice";
 import { QueryNotice } from "@/components/QueryNotice";
 import { api } from "@/lib/api";
 import { downloadFile } from "@/lib/download";
@@ -57,7 +58,7 @@ export function ExportDialog({ filters, onClose }: { filters: StoryFilters; onCl
   return (
     <Dialog.Root open onOpenChange={onClose}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-3">
+        <Dialog.Overlay className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-3 sm:p-6">
           <Dialog.Content
             aria-modal="true"
             aria-describedby={undefined}
@@ -65,18 +66,16 @@ export function ExportDialog({ filters, onClose }: { filters: StoryFilters; onCl
               e.preventDefault();
               opener?.focus();
             }}
-            className="max-h-[92dvh] w-full max-w-xl space-y-5 overflow-auto rounded-2xl bg-card p-4 sm:p-6"
+            className="sheet max-h-[calc(100dvh-1.5rem)] w-full max-w-xl space-y-6 overflow-auto p-5 sm:max-h-[92dvh] sm:p-8"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Dialog.Title className="font-display text-xl">{t("exportTitle")}</Dialog.Title>
+              <Dialog.Title className="type-section">{t("exportTitle")}</Dialog.Title>
               <div className="flex gap-2">
                 <HideButton />
-                <Dialog.Close className="min-h-12 rounded-full border px-4 text-sm">
-                  {t("close")}
-                </Dialog.Close>
+                <Dialog.Close className="btn btn-secondary">{t("close")}</Dialog.Close>
               </div>
             </div>
-            <div className="rounded-xl bg-muted p-4">
+            <div className="panel">
               {scope.length ? (
                 <>
                   <p>{t("exportScope")}</p>
@@ -92,7 +91,7 @@ export function ExportDialog({ filters, onClose }: { filters: StoryFilters; onCl
                 <p>{t("exportAll")}</p>
               )}
               {count !== undefined && (
-                <p role="status" className="mt-3 text-lg font-semibold">
+                <p role="status" className="type-card mt-2">
                   {t("exportCount", { n: count })}
                 </p>
               )}
@@ -102,7 +101,7 @@ export function ExportDialog({ filters, onClose }: { filters: StoryFilters; onCl
               {FORMATS.map(([value, name, hint]) => (
                 <label
                   key={value}
-                  className="flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 has-checked:border-primary has-checked:bg-muted"
+                  className="flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 transition-colors hover:border-muted-foreground has-checked:border-primary has-checked:bg-muted"
                 >
                   <input
                     type="radio"
@@ -116,15 +115,15 @@ export function ExportDialog({ filters, onClose }: { filters: StoryFilters; onCl
                   />
                   <span>
                     <span className="block font-medium">{t(name)}</span>
-                    <span className="block text-sm text-muted-foreground">{t(hint)}</span>
+                    <span className="type-meta block">{t(hint)}</span>
                   </span>
                 </label>
               ))}
             </div>
             {format === "json" && (
-              <div role="alert" className="space-y-2 rounded-xl border-2 border-destructive p-4">
+              <Notice tone="danger" role="alert">
                 <p>{t("exportJsonWarning")}</p>
-                <label className="flex min-h-12 cursor-pointer items-center gap-3 font-medium">
+                <label className="mt-2 flex min-h-12 cursor-pointer items-center gap-3 font-semibold">
                   <input
                     type="checkbox"
                     checked={confirmed}
@@ -133,7 +132,7 @@ export function ExportDialog({ filters, onClose }: { filters: StoryFilters; onCl
                   />
                   {t("exportJsonConfirm")}
                 </label>
-              </div>
+              </Notice>
             )}
             <FormError>{error}</FormError>
             <button
@@ -144,7 +143,7 @@ export function ExportDialog({ filters, onClose }: { filters: StoryFilters; onCl
             >
               {t(busy ? "exportBusy" : "exportStart")}
             </button>
-            <p className="text-sm text-muted-foreground">{t("exportLogged")}</p>
+            <p className="type-meta">{t("exportLogged")}</p>
           </Dialog.Content>
         </Dialog.Overlay>
       </Dialog.Portal>

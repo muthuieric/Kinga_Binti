@@ -1,7 +1,10 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Ban, Check, CircleHelp, ScrollText } from "lucide-react";
 import { useState } from "react";
+import { EmptyState } from "@/components/EmptyState";
+import { Notice } from "@/components/Notice";
 import { QueryNotice } from "@/components/QueryNotice";
 import { queryKeys, useEthicsLedger } from "@/hooks/use-queries";
 import { api } from "@/lib/api";
@@ -20,11 +23,11 @@ function CheckLog() {
   const { t } = useT();
   const check = useMutation({ mutationFn: api.checkLedger });
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+    <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 text-sm">
       <button
         onClick={() => check.mutate()}
         disabled={check.isPending}
-        className="rounded-full border bg-card px-5 font-medium disabled:opacity-50"
+        className="btn btn-secondary"
       >
         {t(check.isPending ? "ethChecking" : "ethCheck")}
       </button>
@@ -42,8 +45,7 @@ function CheckLog() {
   );
 }
 
-const dangerButton =
-  "rounded-full border border-destructive/40 px-4 text-sm text-destructive transition hover:bg-destructive hover:text-destructive-foreground disabled:pointer-events-none disabled:opacity-50";
+const dangerButton = "btn btn-danger";
 
 interface LedgerRowProps {
   entry: ConsentLedgerEntry;
@@ -75,19 +77,23 @@ function LedgerRow({ entry, onWithdrawn, onNotFound }: LedgerRowProps) {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-4 p-4">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:px-6 sm:py-5">
       <span
         aria-hidden
-        className={`grid h-9 w-9 place-items-center rounded-full ${entry.status === "granted" ? "bg-muted text-success" : "bg-highlight text-foreground"}`}
+        className={`grid h-10 w-10 place-items-center rounded-full ${entry.status === "granted" ? "bg-muted text-success" : "bg-highlight text-foreground"}`}
       >
-        {entry.status === "granted" ? "✓" : "?"}
+        {entry.status === "granted" ? (
+          <Check className="h-5 w-5" />
+        ) : (
+          <CircleHelp className="h-5 w-5" />
+        )}
       </span>
       <div className="min-w-0 flex-1 basis-[calc(100%-4rem)] sm:basis-0">
-        <p className="font-mono text-sm break-all">{entry.pseudonymised_token}</p>
+        <p className="font-mono font-semibold break-all">{entry.pseudonymised_token}</p>
         <p className="text-sm">
           {t("consent")}: {t(`consent_${entry.status}`)}
         </p>
-        <p className="text-sm text-muted-foreground break-words">
+        <p className="type-meta break-words">
           {day(t, entry.consent_timestamp)} · {entry.custodian_cbo} · {signature(t, entry)}
         </p>
       </div>
@@ -100,9 +106,11 @@ function LedgerRow({ entry, onWithdrawn, onNotFound }: LedgerRowProps) {
         <div
           role="group"
           aria-label={t("withdraw")}
-          className="flex w-full flex-wrap items-center gap-3 rounded-xl border border-destructive/40 p-4"
+          className="flex w-full flex-wrap items-center gap-3 rounded-xl border border-destructive/40 bg-background p-4"
         >
-          <p className="w-full">{t("withdrawConfirmRef", { ref: entry.pseudonymised_token })}</p>
+          <p className="w-full font-medium">
+            {t("withdrawConfirmRef", { ref: entry.pseudonymised_token })}
+          </p>
           <button onClick={withdraw} disabled={busy} className={dangerButton}>
             {busy ? t("withdrawing") : error ? t("tryAgain") : t("withdrawYes")}
           </button>
@@ -114,19 +122,16 @@ function LedgerRow({ entry, onWithdrawn, onNotFound }: LedgerRowProps) {
               setError("");
             }}
             disabled={busy}
-            className="rounded-full border px-4 text-sm disabled:opacity-50"
+            className="btn btn-secondary"
           >
             {t("cancel")}
           </button>
         </div>
       )}
       {error && (
-        <p
-          role="alert"
-          className="w-full rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive"
-        >
+        <Notice tone="error" role="alert" className="w-full">
           {error}
-        </p>
+        </Notice>
       )}
     </div>
   );
@@ -135,9 +140,12 @@ function LedgerRow({ entry, onWithdrawn, onNotFound }: LedgerRowProps) {
 function WithdrawnRow({ entry }: { entry: ConsentLedgerEntry }) {
   const { t } = useT();
   return (
-    <div className="flex items-center gap-4 bg-muted/50 p-4 text-sm text-muted-foreground">
-      <span aria-hidden className="grid h-9 w-9 place-items-center rounded-full bg-muted">
-        ∅
+    <div className="flex items-center gap-4 bg-muted/50 p-4 text-sm text-muted-foreground sm:px-6">
+      <span
+        aria-hidden
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted"
+      >
+        <Ban className="h-5 w-5" />
       </span>
       <div className="min-w-0">
         <p>
@@ -194,10 +202,14 @@ export function Ledger() {
   return (
     <>
       <CheckLog />
-      <div className="card-soft divide-y">
-        <QueryNotice query={ledger} what={t("what_consent")} />
+      <div className="card-soft divide-y overflow-hidden">
+        {(ledger.isPending || ledger.error) && (
+          <div className="p-4 sm:p-6">
+            <QueryNotice query={ledger} what={t("what_consent")} />
+          </div>
+        )}
         {ledger.isSuccess && !rows.length && (
-          <p className="p-4 text-sm text-muted-foreground">{t("ethEmpty")}</p>
+          <EmptyState icon={ScrollText}>{t("ethEmpty")}</EmptyState>
         )}
         {rows.map((n) =>
           n.status === "withdrawn" ? (

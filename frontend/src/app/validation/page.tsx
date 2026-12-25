@@ -11,11 +11,7 @@ export const metadata = pageMetadata(
 export default function Accuracy() {
   return (
     <>
-      <PageHead
-        eyebrow={<T k="validation" />}
-        title={<T k="accTitle" />}
-        desc={<T k="accDesc" />}
-      />
+      <PageHead title={<T k="accTitle" />} desc={<T k="accDesc" />} />
       <Report />
     </>
   );

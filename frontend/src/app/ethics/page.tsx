@@ -18,13 +18,13 @@ export default function Ethics() {
   return (
     <>
       <PageHead title={<T k="ethTitle" />} desc={<T k="ethDesc" />} />
-      <div className="mb-6 grid gap-4 md:grid-cols-3">
+      <div className="card-soft mb-10 grid divide-y px-5 sm:px-6 md:grid-cols-3 md:divide-x md:divide-y-0 md:px-0">
         {FACTS.map(([title, text]) => (
-          <section key={title} className="card-soft p-5">
-            <h2 className="text-lg">
+          <section key={title} className="py-5 md:p-6">
+            <h2 className="type-card">
               <T k={title} />
             </h2>
-            <p className="mt-1">
+            <p className="mt-1.5 text-[0.9375rem]">
               <T k={text} />
             </p>
           </section>

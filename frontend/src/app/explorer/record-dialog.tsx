@@ -16,7 +16,7 @@ import type { NarrativeRecord } from "@/shared/types";
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="type-meta">{label}</p>
       {children}
     </div>
   );
@@ -46,13 +46,13 @@ function Withdraw({ id, onWithdrawn }: { id: string; onWithdrawn: () => void }) 
   };
 
   return (
-    <div className="space-y-3 border-t pt-4">
+    <div className="space-y-3 border-t pt-5">
       <FormError>{error}</FormError>
-      {step === "confirm" && <p>{t("withdrawConfirm")}</p>}
+      {step === "confirm" && <p className="font-medium">{t("withdrawConfirm")}</p>}
       <button
         disabled={step === "busy"}
         onClick={step === "idle" ? () => setStep("confirm") : withdraw}
-        className="min-h-12 rounded-full border border-destructive/40 px-5 text-sm text-destructive disabled:opacity-50"
+        className="btn btn-danger"
       >
         {step === "busy" ? t("withdrawing") : step === "confirm" ? t("withdrawYes") : t("withdraw")}
       </button>
@@ -104,7 +104,7 @@ export function RecordDialog({
     // Radix keeps the focus inside, and closes on Escape or a click outside.
     <Dialog.Root open onOpenChange={onClose}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4">
+        <Dialog.Overlay className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-3 sm:p-6">
           <Dialog.Content
             aria-modal="true"
             aria-describedby={undefined}
@@ -112,33 +112,31 @@ export function RecordDialog({
               e.preventDefault();
               opener?.focus();
             }}
-            className="max-h-[85vh] w-full max-w-2xl overflow-auto rounded-2xl bg-card p-6"
+            className="sheet max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl overflow-auto p-5 sm:max-h-[88dvh] sm:p-8"
           >
-            <div className="mb-4 flex flex-wrap items-center gap-2 justify-between">
-              <Dialog.Title className="font-display text-xl">{t("recordDetails")}</Dialog.Title>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+              <Dialog.Title className="type-section">{t("recordDetails")}</Dialog.Title>
               <div className="flex gap-2">
                 {/* The page's own button cannot be reached while the dialog is open. */}
                 <HideButton />
-                <Dialog.Close className="min-h-12 rounded-full border px-4 text-sm">
-                  {t("close")}
-                </Dialog.Close>
+                <Dialog.Close className="btn btn-secondary">{t("close")}</Dialog.Close>
               </div>
             </div>
-            <div className="space-y-3 text-sm">
-              <div className="grid gap-3 min-[400px]:grid-cols-2">
+            <div className="space-y-6">
+              <div className="grid gap-x-6 gap-y-4 min-[400px]:grid-cols-2">
                 <Section label={t("pseudonym")}>
-                  <p className="font-mono">{pseudonym(r.narrative_id)}</p>
+                  <p className="font-mono font-semibold">{pseudonym(r.narrative_id)}</p>
                 </Section>
                 {details.map(([label, value]) => (
                   <Section key={label} label={label}>
-                    <p>{value}</p>
+                    <p className="font-medium">{value}</p>
                   </Section>
                 ))}
               </div>
               <Section label={t("narrative")}>
                 <div className="mt-1 space-y-2">
                   {shown && (
-                    <p className="rounded-xl bg-muted p-3 break-words whitespace-pre-wrap">
+                    <p className="panel text-lg leading-relaxed break-words whitespace-pre-wrap">
                       {r.narrative}
                     </p>
                   )}
@@ -150,7 +148,7 @@ export function RecordDialog({
                 <Section label={t("detectedMarkers")}>
                   <div className="mt-1 flex flex-wrap gap-2">
                     {r.detected_markers.map((m, i) => (
-                      <span key={i} className="rounded-full border px-3 py-1 text-xs">
+                      <span key={i} className="rounded-full border px-3 py-1 text-sm">
                         <b>{m.term}</b> · {m.meaning}
                       </span>
                     ))}
@@ -159,11 +157,11 @@ export function RecordDialog({
               )}
               {shown && maySeeGuess && r.cultural_context_notes && (
                 <Section label={t("contextNotes")}>
-                  <p className="mt-1 rounded-xl bg-muted p-3 text-sm">{r.cultural_context_notes}</p>
+                  <p className="panel mt-1">{r.cultural_context_notes}</p>
                 </Section>
               )}
               <details>
-                <summary className="flex min-h-12 cursor-pointer items-center font-medium">
+                <summary className="flex min-h-12 cursor-pointer items-center font-semibold">
                   {t("technical")}
                 </summary>
                 <div className="space-y-3">

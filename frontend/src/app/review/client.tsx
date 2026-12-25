@@ -1,9 +1,12 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { ClipboardCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
+import { EmptyState } from "@/components/EmptyState";
 import { FormError, fieldClass } from "@/components/form-fields";
+import { Notice } from "@/components/Notice";
 import { PageHead } from "@/components/PageHead";
 import { QueryNotice } from "@/components/QueryNotice";
 import { StoryText } from "@/components/StoryText";
@@ -35,11 +38,11 @@ function Outcome({
     [t("reviewRecorded"), result.recorded_label],
   ] as const;
   return (
-    <div className="space-y-5">
-      <h2 ref={heading} tabIndex={-1} className="text-2xl outline-none">
+    <div className="space-y-6">
+      <h2 ref={heading} tabIndex={-1} className="type-section outline-none">
         {t("reviewSaved")}
       </h2>
-      <p role="status">
+      <p role="status" className="text-lg leading-snug">
         {t(
           result.agrees === null
             ? "reviewUnsure"
@@ -48,20 +51,22 @@ function Outcome({
               : "reviewDiffered",
         )}
       </p>
-      <dl className="grid gap-3 sm:grid-cols-3">
+      <dl className="panel divide-y divide-foreground/15 px-5 py-1">
         {answers.map(([name, label]) => (
-          <div key={name} className="rounded-xl bg-muted p-4">
-            <dt className="text-sm text-muted-foreground">{name}</dt>
+          <div key={name} className="flex flex-wrap items-baseline justify-between gap-x-4 py-3">
+            <dt className="type-meta">{name}</dt>
             <dd className="font-semibold">{optionLabel(t, label)}</dd>
           </div>
         ))}
       </dl>
-      <button type="button" onClick={onNext} className={primaryButton}>
-        {t("reviewNext")}
-      </button>
-      <button type="button" onClick={onChange} className={secondaryButton}>
-        {t("reviewChange")}
-      </button>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <button type="button" onClick={onNext} className={primaryButton}>
+          {t("reviewNext")}
+        </button>
+        <button type="button" onClick={onChange} className={secondaryButton}>
+          {t("reviewChange")}
+        </button>
+      </div>
     </div>
   );
 }
@@ -113,70 +118,78 @@ function Story({
   };
 
   return (
-    <div className="card-soft mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
-      <div className="space-y-3">
-        <p className="text-sm text-muted-foreground">
+    <div className="grid items-start gap-5 lg:grid-cols-[5fr_7fr] lg:gap-6">
+      {/* Stays in view on a wide screen while the questions are answered. */}
+      <div className="card-soft space-y-4 p-5 sm:p-6 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto">
+        <p className="type-meta">
           {item.sub_county} · {optionLabel(t, item.language)} · {kenyanDay(item.date_collected)}
         </p>
         <StoryText text={item.narrative} code={pseudonym(item.narrative_id)} className="text-lg" />
       </div>
-      {result && !changing ? (
-        <Outcome
-          result={result}
-          onChange={() => setChanging(true)}
-          onNext={() => onNext(result.status)}
-        />
-      ) : (
-        <>
-          <ChoiceGroup
-            label={t("groundTruthAnnotation")}
-            options={LABELS}
-            value={label}
-            format={(o) => optionLabel(t, o)}
-            invalid={checked && !label}
-            onChange={setLabel}
+      <div className="card-soft space-y-7 p-5 sm:p-8">
+        {result && !changing ? (
+          <Outcome
+            result={result}
+            onChange={() => setChanging(true)}
+            onNext={() => onNext(result.status)}
           />
-          <ChoiceGroup
-            label={t("reviewStance")}
-            options={STANCES}
-            value={stance}
-            format={(o) => t(`stance_${o}`)}
-            hint={(o) => t(`stance_${o}_hint`)}
-            invalid={checked && !stance}
-            onChange={setStance}
-          />
-          {stance === "harm_reported" && (
-            <p role="note" className="rounded-xl border border-warning px-4 py-3">
-              {t("reviewDanger")}
-            </p>
-          )}
-          <label className="block">
-            <span className="mb-1 block font-semibold">{t("reviewNotes")}</span>
-            <span className="mb-2 block text-sm text-muted-foreground">{t("reviewNotesHint")}</span>
-            <textarea
-              rows={2}
-              maxLength={REVIEW_NOTES_MAX_CHARS}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className={fieldClass}
+        ) : (
+          <>
+            <ChoiceGroup
+              label={t("groundTruthAnnotation")}
+              options={LABELS}
+              value={label}
+              format={(o) => optionLabel(t, o)}
+              invalid={checked && !label}
+              onChange={setLabel}
             />
-          </label>
-          <FormError>{error}</FormError>
-          <div className="space-y-3">
-            <button type="button" disabled={busy || gone} onClick={save} className={primaryButton}>
-              {busy ? t("saving") : t("reviewSave")}
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={gone ? () => onNext() : onSkip}
-              className={secondaryButton}
-            >
-              {t(gone ? "reviewNext" : "reviewSkip")}
-            </button>
-          </div>
-        </>
-      )}
+            <ChoiceGroup
+              label={t("reviewStance")}
+              options={STANCES}
+              value={stance}
+              format={(o) => t(`stance_${o}`)}
+              hint={(o) => t(`stance_${o}_hint`)}
+              invalid={checked && !stance}
+              onChange={setStance}
+            />
+            {stance === "harm_reported" && (
+              <Notice tone="warning" role="note">
+                {t("reviewDanger")}
+              </Notice>
+            )}
+            <label className="block">
+              <span className="mb-1 block font-semibold">{t("reviewNotes")}</span>
+              <span className="type-meta mb-2 block">{t("reviewNotesHint")}</span>
+              <textarea
+                rows={2}
+                maxLength={REVIEW_NOTES_MAX_CHARS}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className={fieldClass}
+              />
+            </label>
+            <FormError>{error}</FormError>
+            <div className="grid gap-3 sm:grid-cols-[3fr_2fr]">
+              <button
+                type="button"
+                disabled={busy || gone}
+                onClick={save}
+                className={primaryButton}
+              >
+                {busy ? t("saving") : t("reviewSave")}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={gone ? () => onNext() : onSkip}
+                className={secondaryButton}
+              >
+                {t(gone ? "reviewNext" : "reviewSkip")}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -196,11 +209,11 @@ export default function ReviewClient() {
 
   return (
     <>
-      <PageHead eyebrow={t("role_reviewer")} title={t("review")} desc={t("reviewDesc")} />
+      <PageHead title={t("review")} desc={t("reviewDesc")} />
       <div
         role="group"
         aria-label={t("reviewWhich")}
-        className="mx-auto mb-5 flex max-w-3xl flex-wrap items-center gap-2"
+        className="mb-5 flex flex-wrap items-center gap-2"
       >
         {STATES.map((state) => (
           <button
@@ -208,13 +221,15 @@ export default function ReviewClient() {
             type="button"
             aria-pressed={at.state === state}
             onClick={() => setAt((a) => ({ state, skipped: 0, round: a.round + 1 }))}
-            className="min-h-12 rounded-full border bg-card px-4 text-sm aria-pressed:bg-ink aria-pressed:text-ink-foreground"
+            className="btn btn-secondary px-4 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ink-foreground"
           >
             {t(`state_${state}`)}
           </button>
         ))}
         {!!query.data?.total && (
-          <span className="px-2 text-sm">{t("reviewLeft", { n: query.data.total })}</span>
+          <span className="type-meta px-2 font-semibold tabular-nums">
+            {t("reviewLeft", { n: query.data.total })}
+          </span>
         )}
       </div>
       <QueryNotice query={query} what={t("what_review")} />
@@ -234,19 +249,23 @@ export default function ReviewClient() {
         />
       )}
       {query.data && !item && (
-        <div className="card-soft mx-auto max-w-3xl space-y-4 p-6">
-          <p role="status">
+        <div className="card-soft">
+          <EmptyState
+            icon={ClipboardCheck}
+            action={
+              at.skipped > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setAt((a) => ({ ...a, skipped: 0, round: a.round + 1 }))}
+                  className="btn btn-secondary"
+                >
+                  {t("reviewBackToSkipped")}
+                </button>
+              )
+            }
+          >
             {t("reviewDone")} {at.skipped > 0 && t("reviewSkipped", { n: at.skipped })}
-          </p>
-          {at.skipped > 0 && (
-            <button
-              type="button"
-              onClick={() => setAt((a) => ({ ...a, skipped: 0, round: a.round + 1 }))}
-              className={secondaryButton}
-            >
-              {t("reviewBackToSkipped")}
-            </button>
-          )}
+          </EmptyState>
         </div>
       )}
     </>

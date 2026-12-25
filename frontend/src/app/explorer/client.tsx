@@ -39,11 +39,7 @@ export default function StoriesClient() {
         desc={maySeeAnalysis ? t("explorerDesc") : t("explorerDescOwn")}
         right={
           mayExport && (
-            <button
-              type="button"
-              onClick={() => setExporting(true)}
-              className="min-h-12 rounded-full border bg-card px-5 text-sm font-medium"
-            >
+            <button type="button" onClick={() => setExporting(true)} className="btn btn-secondary">
               {t("download")}
             </button>
           )
@@ -58,11 +54,11 @@ export default function StoriesClient() {
         onInspect={setInspect}
       />
       {hasNextPage && (
-        <div className="mt-4 text-center">
+        <div className="mt-6 text-center">
           <button
             onClick={() => fetchNextPage()}
             disabled={isFetchingNextPage}
-            className="min-h-12 rounded-full border bg-card px-6 text-sm disabled:opacity-50"
+            className="btn btn-secondary px-8"
           >
             {isFetchingNextPage ? t("loading") : t("loadMore")}
           </button>
