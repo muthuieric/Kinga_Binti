@@ -125,13 +125,18 @@ def _load_model():
     device = "cuda" if os.environ.get("CUDA_VISIBLE_DEVICES") else "cpu"
     compute_type = "int8" if device == "cpu" else "float16"
     logger.info("Loading %s (device=%s, compute_type=%s) …", settings.STT_MODEL, device, compute_type)
-    model = WhisperModel(
-        source,
-        device=device,
-        compute_type=compute_type,
-        cpu_threads=max(1, min(settings.STT_CPU_THREADS, os.cpu_count() or 1)),
-        num_workers=1,
-    )
+    options = {
+        "device": device,
+        "compute_type": compute_type,
+        "cpu_threads": max(1, min(settings.STT_CPU_THREADS, os.cpu_count() or 1)),
+        "num_workers": 1,
+    }
+    try:
+        # Without asking the internet first, which can take long on a bad connection.
+        model = WhisperModel(source, local_files_only=True, **options)
+    except FileNotFoundError:
+        logger.info("%s is not on this computer yet, so it is downloaded.", settings.STT_MODEL)
+        model = WhisperModel(source, **options)
     if settings.STT_SHORT_WINDOW:
         encode = model.encode
         model.encode = lambda features: encode(_without_padding(features))

@@ -175,3 +175,20 @@ def test_comparison_skips_a_model_that_cannot_run(compare, monkeypatch, tmp_path
     monkeypatch.setattr(compare.subprocess, "Popen", None)  # not even started
     assert compare.compare("whisper-small", [tmp_path / "a.wav"], show=False) is None
     assert "Skipped" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("here, asked", [(True, [True]), (False, [True, False])])
+def test_a_downloaded_model_needs_no_internet(setup, monkeypatch, here, asked):
+    faster_whisper = pytest.importorskip("faster_whisper")
+    setup("whisper-small")
+    seen = []
+
+    def model(source, local_files_only=False, **_):
+        seen.append(local_files_only)
+        if local_files_only and not here:
+            raise FileNotFoundError
+
+    monkeypatch.setattr(settings, "STT_SHORT_WINDOW", False)
+    monkeypatch.setattr(faster_whisper, "WhisperModel", model)
+    transcribe._load_model()
+    assert seen == asked
