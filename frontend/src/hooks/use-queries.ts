@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, type InfiniteData } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { PAGE_SIZE } from "@/shared/api";
 import type { NarrativeFilters } from "@/shared/types";
@@ -9,6 +9,20 @@ export const queryKeys = {
   validationReport: ["validation-report"] as const,
   ethicsLedger: ["ethics-ledger"] as const,
   reviewQueue: ["review-queue"] as const,
+  users: ["users"] as const,
+};
+
+/** Changes entries in all pages of a list that is already loaded. */
+export const inPages =
+  <T>(change: (entry: T) => T) =>
+  (data?: InfiniteData<T[], number>) =>
+    data && { ...data, pages: data.pages.map((page) => page.map(change)) };
+
+/** A page that is not full is the last one. */
+const paged = {
+  initialPageParam: 0,
+  getNextPageParam: (last: unknown[], pages: unknown[][]) =>
+    last.length < PAGE_SIZE ? undefined : pages.length * PAGE_SIZE,
 };
 
 /** All narratives that match, one page at a time. */
@@ -16,9 +30,7 @@ export const useNarratives = (filters: NarrativeFilters = {}) =>
   useInfiniteQuery({
     queryKey: [...queryKeys.narratives, filters],
     queryFn: ({ pageParam }) => api.narratives({ ...filters, limit: PAGE_SIZE, offset: pageParam }),
-    initialPageParam: 0,
-    getNextPageParam: (last, pages) =>
-      last.length < PAGE_SIZE ? undefined : pages.length * PAGE_SIZE,
+    ...paged,
     // A narrative recorded in the meantime moves the others, so one can be on two pages.
     select: ({ pages }) => [...new Map(pages.flat().map((r) => [r.narrative_id, r])).values()],
   });
@@ -47,4 +59,18 @@ export const useValidationReport = (enabled = true) =>
   useQuery({ queryKey: queryKeys.validationReport, queryFn: api.validationReport, enabled });
 
 export const useEthicsLedger = () =>
-  useQuery({ queryKey: queryKeys.ethicsLedger, queryFn: api.ethicsLedger });
+  useInfiniteQuery({
+    queryKey: queryKeys.ethicsLedger,
+    queryFn: ({ pageParam }) => api.ethicsLedger(pageParam),
+    ...paged,
+    select: ({ pages }) => [...new Map(pages.flat().map((r) => [r.narrative_id, r])).values()],
+  });
+
+/** Users of the admin's organization, one page at a time. */
+export const useUsers = () =>
+  useInfiniteQuery({
+    queryKey: queryKeys.users,
+    queryFn: ({ pageParam }) => api.users(pageParam),
+    ...paged,
+    select: ({ pages }) => [...new Map(pages.flat().map((u) => [u.id, u])).values()],
+  });

@@ -81,6 +81,17 @@ it("the home page leads a logged-in user to work", () => {
   expect(screen.getByRole("link", { name: "Open the app" })).toHaveAttribute("href", "/capture");
 });
 
+it("the password can be shown and covered again", async () => {
+  stubFetch(denied);
+  renderApp(<LoginForm />);
+  const password = screen.getByLabelText("Password");
+  expect(password).toHaveAttribute("type", "password");
+  fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+  expect(password).toHaveAttribute("type", "text");
+  fireEvent.click(screen.getByRole("button", { name: "Hide password" }));
+  expect(password).toHaveAttribute("type", "password");
+});
+
 it("logs in, shows the page and forgets everything on logout", async () => {
   let loggedIn = false;
   const fetch = stubFetch((url) => {
@@ -101,7 +112,11 @@ it("logs in, shows the page and forgets everything on logout", async () => {
   fireEvent.click(submit);
   await waitFor(() => expect(openPage).toHaveBeenCalledWith("/dashboard"));
   const body = fetch.mock.calls.find(([url]) => url.endsWith("/login"))![1]!.body as string;
-  expect(JSON.parse(body)).toEqual({ email: "me@example.org", password: "a password" });
+  expect(JSON.parse(body)).toEqual({
+    email: "me@example.org",
+    password: "a password",
+    cookie_session: true,
+  });
   expect({ ...localStorage, ...sessionStorage }).toEqual({});
 
   path = "/explorer";

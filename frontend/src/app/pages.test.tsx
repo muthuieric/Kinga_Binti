@@ -481,6 +481,28 @@ it("ledger clears a record that the server no longer has", async () => {
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
+it("the ledger loads further pages, then stops", async () => {
+  const all = Array.from({ length: 51 }, (_, i) => ({
+    ...ledgerRow,
+    narrative_id: `n${i}`,
+    pseudonymised_token: `KB-NAR-${i}`,
+  }));
+  const fetch = stubFetch((url) => {
+    const { searchParams } = new URL(url, "http://x");
+    const from = Number(searchParams.get("offset"));
+    return jsonResponse({
+      audit_ledger: all.slice(from, from + Number(searchParams.get("limit"))),
+    });
+  });
+  renderWithQuery(<Ledger />);
+  expect(await screen.findByText("KB-NAR-49")).toBeInTheDocument();
+  expect(screen.queryByText("KB-NAR-50")).not.toBeInTheDocument();
+  click("Load more");
+  expect(await screen.findByText("KB-NAR-50")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
 it("ledger shows what is on record and the result of a check", async () => {
   stubFetch((url) =>
     jsonResponse(url.endsWith("/ledger-check") ? { status: "altered" } : [ledgerRow]),

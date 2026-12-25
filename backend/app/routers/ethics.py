@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 
 from ..database import (
     StorageError, check_consent_log, delete_narrative_record, get_consents, log_action,
@@ -13,17 +13,22 @@ router = APIRouter(prefix="/ethics", tags=["Consent"])
 
 
 @router.get("/audit-ledger")
-def get_consent_audit_ledger(user: CurrentUser):
+def get_consent_audit_ledger(
+    user: CurrentUser,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0, le=1_000_000),
+):
     """
-    What the consent log says about each narrative of the user's organization. This is not a legal
+    One page of what the consent log says about each narrative of the user's organization. This is not a legal
     assessment, and nobody has checked independently that a narrator consented.
     """
     log_action(user, "consent_ledger_read", "consent")
+    total, rows = get_consents(user, limit, offset)
     ledger = [
         {**r, "pseudonymised_token": f"KB-NAR-{r['narrative_id'][:8].upper()}"}
-        for r in get_consents(user)
+        for r in rows
     ]
-    return {"total_records": len(ledger), "audit_ledger": ledger}
+    return {"total_records": total, "audit_ledger": ledger}
 
 
 @router.get("/ledger-check")

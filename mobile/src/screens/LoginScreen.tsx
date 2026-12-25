@@ -4,7 +4,7 @@ import { localize } from '@shared/errors';
 import { useAuth } from '../auth';
 import { ChangePasswordForm } from '../components/ChangePasswordForm';
 import { LanguageChoice } from '../components/LanguageChoice';
-import { Card, ErrorText, Field, Group, PrimaryButton, SecondaryButton, ui } from '../components/ui';
+import { Card, ErrorText, Field, Group, PasswordField, PrimaryButton, SecondaryButton, ui } from '../components/ui';
 import { useSubmit } from '../hooks/useSubmit';
 import { useT } from '../i18n';
 import { colors, space } from '../theme';
@@ -39,7 +39,7 @@ export function LoginScreen() {
         </Group>
         <Group>
           <Text style={ui.label}>{t('password')}</Text>
-          <Field accessibilityLabel={t('password')} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="current-password" maxLength={128} />
+          <PasswordField accessibilityLabel={t('password')} value={password} onChangeText={setPassword} autoComplete="current-password" />
         </Group>
         <ErrorText>{error}</ErrorText>
         <PrimaryButton label={t('login')} busy={busy} disabled={busy || !email || !password} onPress={submit} />

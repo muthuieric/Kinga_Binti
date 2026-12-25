@@ -66,6 +66,8 @@ export const en = {
   loginHint: "Accounts are created by your organisation's admin.",
   email: "Email",
   password: "Password",
+  passwordShow: "Show password",
+  passwordHide: "Hide password",
   logout: "Log out",
   stillLoggedIn: "You are still logged in.",
   changePassword: "Change password",
@@ -527,6 +529,8 @@ export const en = {
   errLoginEnded: "Your login has ended. Please log in again.",
   errTooMany: "Too many failed logins. Please try again later.",
   errPassword: "The current password is wrong.",
+  errEasyPassword:
+    "This password is too easy to guess. Use a few words that do not belong together.",
   errSamePassword: "The new password must be different.",
   errEmailUsed: "This email is already in use.",
   errRole: "Your role does not allow this.",

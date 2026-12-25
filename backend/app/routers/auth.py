@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Annotated, List, Literal, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 from .. import accounts
@@ -18,6 +18,7 @@ from ..security import (
     client_ip,
     create_access_token,
     hash_password,
+    is_easy_password,
     login_limiter,
     needs_rehash,
     refuse_foreign_origin,
@@ -46,6 +47,7 @@ FullName = Annotated[
 class LoginRequest(BaseModel):
     email: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=254)]
     password: AnyPassword
+    cookie_session: bool = Field(False, description="Leave the refresh token out of the reply")
 
 
 class RefreshRequest(BaseModel):
@@ -55,6 +57,7 @@ class RefreshRequest(BaseModel):
 class ChangePasswordRequest(BaseModel):
     current_password: AnyPassword
     new_password: NewPassword
+    cookie_session: bool = False
 
 
 class CreateUserRequest(BaseModel):
@@ -119,6 +122,14 @@ def _reply(
     )
 
 
+def _refuse_easy(password: str, *personal: str) -> None:
+    if is_easy_password(password, *personal):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "This password is too easy to guess. Use a few words that do not belong together.",
+        )
+
+
 def _refresh_token(request: Request, body: Optional[RefreshRequest]) -> tuple[Optional[str], bool]:
     """The token, and whether it came from a cookie."""
     if body and body.refresh_token:
@@ -142,7 +153,7 @@ def login(body: LoginRequest, request: Request, response: Response):
         # The same answer whether the email, the password or the account is the problem.
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "The email or password is wrong.")
     login_limiter.succeeded(body.email, ip)
-    return _reply(response, found["id"], *session)
+    return _reply(response, found["id"], *session, in_body=not body.cookie_session)
 
 
 @router.post("/refresh", response_model=TokenResponse)
@@ -177,26 +188,33 @@ def change_password(
     body: ChangePasswordRequest, user: CurrentUser, request: Request, response: Response
 ):
     """Logs the user out everywhere else."""
-    email = accounts.get_profile(user.id)["email"]
+    profile = accounts.get_profile(user.id)
+    email = profile["email"]
     login_limiter.start(email, user.ip)
     if not verify_password(accounts.find_login(email)["password_hash"], body.current_password):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "The current password is wrong.")
     login_limiter.succeeded(email, user.ip)
     if body.new_password == body.current_password:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "The new password must be different.")
+    _refuse_easy(body.new_password, email, profile["full_name"])
     session = accounts.change_password(user, body.new_password, request.headers.get("user-agent"))
-    return _reply(response, user.id, *session)
+    return _reply(response, user.id, *session, in_body=not body.cookie_session)
 
 
 @router.get("/users", response_model=List[Profile])
-def list_users(user: CurrentUser):
-    """Users of the admin's own organization."""
-    return accounts.list_users(user)
+def list_users(
+    user: CurrentUser,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0, le=1_000_000),
+):
+    """One page of the users of the admin's own organization, by email."""
+    return accounts.list_users(user, limit, offset)
 
 
 @router.post("/users", response_model=Profile, status_code=status.HTTP_201_CREATED)
 def create_user(body: CreateUserRequest, user: CurrentUser):
     """Adds a user to the admin's own organization."""
+    _refuse_easy(body.password, body.email, body.full_name)
     user_id = accounts.create_user(user, body.email, body.password, body.full_name, body.role)
     if not user_id:
         raise HTTPException(status.HTTP_409_CONFLICT, "This email is already in use.")
@@ -209,6 +227,8 @@ def update_user(user_id: UUID, body: UpdateUserRequest, user: CurrentUser):
     # So that an organization always keeps an admin.
     if str(user_id) == user.id and changes.keys() - {"full_name"}:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "You can only change your own name here.")
+    if body.password:
+        _refuse_easy(body.password)
     if not accounts.update_user(user, str(user_id), changes):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such user.")
     return accounts.get_profile(str(user_id))

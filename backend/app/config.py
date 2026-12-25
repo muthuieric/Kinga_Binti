@@ -71,6 +71,8 @@ class Settings(BaseModel):
     JWT_SECRET_KEY: str = _env_str("JWT_SECRET_KEY", "")
     ACCESS_TOKEN_MINUTES: int = _env_int("ACCESS_TOKEN_MINUTES", 15)
     REFRESH_TOKEN_DAYS: int = _env_int("REFRESH_TOKEN_DAYS", 14)
+    # However often it is used, a login ends after this many days.
+    SESSION_MAX_DAYS: int = _env_int("SESSION_MAX_DAYS", 30)
     # Anything but "development" counts as production: no public API docs, no generated samples,
     # and cookies only over HTTPS (browsers also accept http://localhost).
     IS_PRODUCTION: bool = _env_str("APP_ENV", "production") != "development"

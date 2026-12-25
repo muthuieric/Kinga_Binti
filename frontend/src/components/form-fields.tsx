@@ -1,4 +1,7 @@
+import { Eye, EyeOff } from "lucide-react";
+import { useState } from "react";
 import { Notice } from "@/components/Notice";
+import { useT } from "@/lib/i18n";
 
 export const fieldClass =
   "min-h-12 w-full rounded-xl border bg-card px-3.5 py-2.5 text-base outline-none transition-colors hover:border-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring disabled:opacity-60 aria-invalid:border-destructive";
@@ -75,18 +78,46 @@ interface PasswordFieldProps {
   minLength?: number;
 }
 
-export function PasswordField({ label, onChange, ...input }: PasswordFieldProps) {
+/** Covered until the eye is pressed, so that a typing mistake can be found. */
+export function PasswordInput({
+  label,
+  onChange,
+  ...input
+}: PasswordFieldProps & { placeholder?: string }) {
+  const { t } = useT();
+  const [shown, setShown] = useState(false);
+  const Icon = shown ? EyeOff : Eye;
   return (
-    <Field label={label}>
+    <div className="relative">
       <input
         aria-label={label}
-        type="password"
+        type={shown ? "text" : "password"}
         required
         maxLength={128}
-        className={fieldClass}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        className={`${fieldClass} pr-14`}
         onChange={(e) => onChange(e.target.value)}
         {...input}
       />
+      <button
+        type="button"
+        onClick={() => setShown(!shown)}
+        aria-label={t(shown ? "passwordHide" : "passwordShow")}
+        title={t(shown ? "passwordHide" : "passwordShow")}
+        className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-xl text-muted-foreground hover:text-foreground"
+      >
+        <Icon aria-hidden className="h-5 w-5" />
+      </button>
+    </div>
+  );
+}
+
+export function PasswordField(props: PasswordFieldProps) {
+  return (
+    <Field label={props.label}>
+      <PasswordInput {...props} />
     </Field>
   );
 }

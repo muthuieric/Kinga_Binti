@@ -14,7 +14,7 @@ from pydantic import BaseModel, ValidationError
 
 from app import accounts, database
 from app.routers.auth import Email, FullName, NewPassword
-from app.security import hash_password
+from app.security import hash_password, is_easy_password
 
 
 class Admin(BaseModel):
@@ -64,6 +64,8 @@ def main() -> None:
     except ValidationError as exc:
         # Without the values: one of them is the password.
         raise SystemExit("\n".join(f"{e['loc'][0]}: {e['msg']}" for e in exc.errors()))
+    if is_easy_password(admin.password, admin.email, admin.full_name):
+        raise SystemExit("password: too easy to guess. Use a few words that do not belong together.")
     database.open_pool()
     try:
         create_admin(admin, args.org)

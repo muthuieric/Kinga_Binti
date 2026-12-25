@@ -19,6 +19,8 @@ const KNOWN: Record<string, Key> = {
   "Too many failed logins. Please try again later.": "errTooMany",
   "The current password is wrong.": "errPassword",
   "The new password must be different.": "errSamePassword",
+  "This password is too easy to guess. Use a few words that do not belong together.":
+    "errEasyPassword",
   "This email is already in use.": "errEmailUsed",
   "Your role does not allow this.": "errRole",
   "You are not allowed to do this.": "errRole",

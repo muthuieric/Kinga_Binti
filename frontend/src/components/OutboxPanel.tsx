@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { fieldClass } from "@/components/form-fields";
+import { PasswordInput } from "@/components/form-fields";
 import { Notice } from "@/components/Notice";
 import { useAuth } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
@@ -60,15 +60,15 @@ function UnlockForm() {
     <form onSubmit={submit} className="space-y-3">
       <p className="text-sm">{t("outboxLocked")}</p>
       <div className="flex flex-wrap gap-2">
-        <input
-          type="password"
-          autoComplete="current-password"
-          aria-label={t("password")}
-          placeholder={t("password")}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className={`${fieldClass} sm:w-72`}
-        />
+        <div className="w-full sm:w-72">
+          <PasswordInput
+            label={t("password")}
+            placeholder={t("password")}
+            autoComplete="current-password"
+            value={password}
+            onChange={setPassword}
+          />
+        </div>
         <button disabled={busy || !password} className={`${button} whitespace-nowrap`}>
           {t("unlockAndSend")}
         </button>

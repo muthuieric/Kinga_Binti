@@ -4,9 +4,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Ban, Check, CircleHelp, ScrollText } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "@/components/EmptyState";
+import { LoadMore } from "@/components/LoadMore";
 import { Notice } from "@/components/Notice";
 import { QueryNotice } from "@/components/QueryNotice";
-import { queryKeys, useEthicsLedger } from "@/hooks/use-queries";
+import { inPages, queryKeys, useEthicsLedger } from "@/hooks/use-queries";
 import { api } from "@/lib/api";
 import { explain } from "@/shared/errors";
 import { HttpError } from "@/shared/http";
@@ -175,8 +176,9 @@ export function Ledger() {
   const handleWithdrawn = async (entry: ConsentLedgerEntry) => {
     // Stop any refresh in flight from bringing the withdrawn row back.
     await queryClient.cancelQueries({ queryKey: queryKeys.ethicsLedger });
-    queryClient.setQueryData<ConsentLedgerEntry[]>(queryKeys.ethicsLedger, (current) =>
-      current?.map((x) =>
+    queryClient.setQueryData(
+      queryKeys.ethicsLedger,
+      inPages<ConsentLedgerEntry>((x) =>
         x.narrative_id === entry.narrative_id
           ? {
               ...x,
@@ -203,7 +205,7 @@ export function Ledger() {
     <>
       <CheckLog />
       <div className="card-soft divide-y overflow-hidden">
-        {(ledger.isPending || ledger.error) && (
+        {(ledger.isPending || (ledger.error && !ledger.isFetchNextPageError)) && (
           <div className="p-4 sm:p-6">
             <QueryNotice query={ledger} what={t("what_consent")} />
           </div>
@@ -224,6 +226,7 @@ export function Ledger() {
           ),
         )}
       </div>
+      <LoadMore query={ledger} />
     </>
   );
 }

@@ -4,9 +4,7 @@ import { PASSWORD_MIN_CHARS } from '@shared/auth';
 import { useAuth } from '../auth';
 import { useSubmit } from '../hooks/useSubmit';
 import { useT } from '../i18n';
-import { ErrorText, Field, Group, PrimaryButton, ui } from './ui';
-
-const secret = { secureTextEntry: true, autoCapitalize: 'none', maxLength: 128 } as const;
+import { ErrorText, Group, PasswordField, PrimaryButton, ui } from './ui';
 
 export function ChangePasswordForm({ onDone }: { onDone?: () => void }) {
   const { changePassword } = useAuth();
@@ -25,15 +23,15 @@ export function ChangePasswordForm({ onDone }: { onDone?: () => void }) {
     <>
       <Group>
         <Text style={ui.label}>{t('currentPassword')}</Text>
-        <Field {...secret} accessibilityLabel={t('currentPassword')} value={current} onChangeText={setCurrent} autoComplete="current-password" />
+        <PasswordField accessibilityLabel={t('currentPassword')} value={current} onChangeText={setCurrent} autoComplete="current-password" />
       </Group>
       <Group>
         <Text style={ui.label}>{newLabel}</Text>
-        <Field {...secret} accessibilityLabel={newLabel} value={next} onChangeText={setNext} autoComplete="new-password" />
+        <PasswordField accessibilityLabel={newLabel} value={next} onChangeText={setNext} autoComplete="new-password" />
       </Group>
       <Group>
         <Text style={ui.label}>{t('repeatPassword')}</Text>
-        <Field {...secret} accessibilityLabel={t('repeatPassword')} value={repeat} onChangeText={setRepeat} autoComplete="new-password" />
+        <PasswordField accessibilityLabel={t('repeatPassword')} value={repeat} onChangeText={setRepeat} autoComplete="new-password" />
       </Group>
       <Text style={ui.hint}>{t('logsOutOthers')}</Text>
       <ErrorText>{error}</ErrorText>

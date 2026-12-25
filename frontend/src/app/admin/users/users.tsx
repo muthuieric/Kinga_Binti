@@ -1,9 +1,11 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { LoadMore } from "@/components/LoadMore";
 import { QueryNotice } from "@/components/QueryNotice";
 import { Field, FormError, SelectField, fieldClass, submitClass } from "@/components/form-fields";
+import { inPages, queryKeys, useUsers } from "@/hooks/use-queries";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -11,8 +13,6 @@ import { useT, type Key } from "@/lib/i18n";
 import { ROLES } from "@/shared/auth";
 import { explain } from "@/shared/errors";
 import type { Role, UserChanges, UserProfile } from "@/shared/types";
-
-const USERS = ["users"];
 
 /** 16 characters without look-alikes such as O and 0, so it can be read out loud. */
 function temporaryPassword(): string {
@@ -121,8 +121,9 @@ function UserRow({
     setBusy(true);
     try {
       const saved = await api.updateUser(user.id, changes);
-      queryClient.setQueryData<UserProfile[]>(USERS, (all) =>
-        all?.map((u) => (u.id === saved.id ? saved : u)),
+      queryClient.setQueryData(
+        queryKeys.users,
+        inPages<UserProfile>((u) => (u.id === saved.id ? saved : u)),
       );
       if (changes.password) onPassword({ email: user.email, password: changes.password });
     } catch (e) {
@@ -224,7 +225,7 @@ export function Users() {
   const { t } = useT();
   const { user: me } = useAuth();
   const queryClient = useQueryClient();
-  const users = useQuery({ queryKey: USERS, queryFn: api.users });
+  const users = useUsers();
   const [handover, setHandover] = useState<Handover | null>(null);
 
   return (
@@ -247,22 +248,25 @@ export function Users() {
         </div>
       )}
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="card-soft h-fit lg:col-span-2">
-          {(users.isPending || users.error) && (
-            <div className="p-4 sm:p-6">
-              <QueryNotice query={users} what={t("what_users")} />
-            </div>
-          )}
-          <ul className="divide-y">
-            {users.data?.map((u) => (
-              <UserRow key={u.id} user={u} isMe={u.id === me?.id} onPassword={setHandover} />
-            ))}
-          </ul>
+        <div className="lg:col-span-2">
+          <div className="card-soft h-fit">
+            {(users.isPending || (users.error && !users.isFetchNextPageError)) && (
+              <div className="p-4 sm:p-6">
+                <QueryNotice query={users} what={t("what_users")} />
+              </div>
+            )}
+            <ul className="divide-y">
+              {users.data?.map((u) => (
+                <UserRow key={u.id} user={u} isMe={u.id === me?.id} onPassword={setHandover} />
+              ))}
+            </ul>
+          </div>
+          <LoadMore query={users} />
         </div>
         <NewUserForm
           onCreated={(h) => {
             setHandover(h);
-            void queryClient.invalidateQueries({ queryKey: USERS });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.users });
           }}
         />
       </div>

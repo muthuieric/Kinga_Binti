@@ -42,10 +42,11 @@ def get_profile(user_id: str) -> Dict[str, Any]:
         return conn.execute(_PROFILE + "WHERE u.id = %s", (user_id,)).fetchone()
 
 
-def list_users(actor: User) -> List[Dict[str, Any]]:
+def list_users(actor: User, limit: int, offset: int) -> List[Dict[str, Any]]:
     with transaction() as conn:
         return conn.execute(
-            _PROFILE + "WHERE u.org_id = %s ORDER BY u.email", (actor.org_id,)
+            _PROFILE + "WHERE u.org_id = %s ORDER BY u.email LIMIT %s OFFSET %s",
+            (actor.org_id, limit, offset),
         ).fetchall()
 
 
@@ -133,13 +134,21 @@ def _lock_user(conn: psycopg.Connection, user_id: str) -> Dict[str, Any]:
 def _issue(
     conn: psycopg.Connection, user_id: str, family_id: str, user_agent: Optional[str]
 ) -> Tuple[str, str]:
+    """The token ends after REFRESH_TOKEN_DAYS, or when the login is SESSION_MAX_DAYS old."""
     token = new_refresh_token()
     conn.execute(
         """
         INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at, user_agent)
-        VALUES (%s, %s, %s, now() + make_interval(days => %s), %s)
+        VALUES (%(user)s, %(family)s, %(hash)s, LEAST(
+            now() + make_interval(days => %(days)s),
+            COALESCE((SELECT min(created_at) FROM refresh_tokens WHERE family_id = %(family)s), now())
+                + make_interval(days => %(max_days)s)), %(agent)s)
         """,
-        (user_id, family_id, hash_token(token), settings.REFRESH_TOKEN_DAYS, (user_agent or "")[:300]),
+        {
+            "user": user_id, "family": family_id, "hash": hash_token(token),
+            "days": settings.REFRESH_TOKEN_DAYS, "max_days": settings.SESSION_MAX_DAYS,
+            "agent": (user_agent or "")[:300],
+        },
     )
     return token, family_id
 

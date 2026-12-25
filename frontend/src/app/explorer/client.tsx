@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { LoadMore } from "@/components/LoadMore";
 import { PageHead } from "@/components/PageHead";
 import { useNarratives } from "@/hooks/use-queries";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -22,14 +23,8 @@ export default function StoriesClient() {
   const mayExport = useCan("exportNarratives");
   const maySeeAnalysis = useCan("seeAnalysis");
   const search = useDebouncedValue(filters.search ?? "", 300);
-  const {
-    data: rows = NO_ROWS,
-    isPending,
-    error,
-    hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  } = useNarratives({ ...filters, search });
+  const stories = useNarratives({ ...filters, search });
+  const { data: rows = NO_ROWS, isPending, error } = stories;
 
   return (
     <>
@@ -53,17 +48,7 @@ export default function StoriesClient() {
         error={error}
         onInspect={setInspect}
       />
-      {hasNextPage && (
-        <div className="mt-6 text-center">
-          <button
-            onClick={() => fetchNextPage()}
-            disabled={isFetchingNextPage}
-            className="btn btn-secondary px-8"
-          >
-            {isFetchingNextPage ? t("loading") : t("loadMore")}
-          </button>
-        </div>
-      )}
+      <LoadMore query={stories} />
       {exporting && <ExportDialog filters={filters} onClose={() => setExporting(false)} />}
       {inspect && (
         <RecordDialog

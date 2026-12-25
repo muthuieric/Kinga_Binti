@@ -46,7 +46,7 @@ const connection = {
   timeoutMessage: TIMEOUT,
   networkErrorMessage: UNREACHABLE,
 };
-const sessionApi = createApi(createRequest(connection));
+const sessionApi = createApi(createRequest(connection), { cookies: true });
 const request = createRequest({
   ...connection,
   auth: {
@@ -59,7 +59,7 @@ const request = createRequest({
   },
 });
 
-const shared = createApi(request);
+const shared = createApi(request, { cookies: true });
 export const api = {
   ...shared,
   transcribeAudio: (blob: Blob, language = "english") => {

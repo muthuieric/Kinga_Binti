@@ -509,31 +509,42 @@ def get_review_status(narrative_id: str, user: User) -> Optional[str]:
     return row["status"] if row else None
 
 
-def get_consents(user: User) -> List[Dict[str, Any]]:
+# Every narrative of the organization, also those that were deleted after a withdrawal.
+_CONSENT_IDS = """
+    (SELECT id FROM narratives WHERE org_id = %(org_id)s
+     UNION SELECT narrative_id FROM consent_events WHERE org_id = %(org_id)s) i
+"""
+
+
+def get_consents(user: User, limit: int, offset: int) -> Tuple[int, List[Dict[str, Any]]]:
     """
-    The consent log for every narrative of the user's organization, newest first. Withdrawn
+    How many narratives of the user's organization the consent log has, and one page of them,
+    newest first. Withdrawn
     narratives are deleted, so only their ID and times are left. Events from before 0005 have no
     organization of their own and are found through their narrative.
     """
     with transaction() as conn:
+        total = conn.execute(
+            "SELECT count(*) AS n FROM " + _CONSENT_IDS, {"org_id": user.org_id}
+        ).fetchone()["n"]
         rows = conn.execute(
             """
             SELECT i.id::text AS narrative_id, """ + _CONSENT_STATUS + """ AS status,
                    g.occurred_at AS consent_timestamp, w.occurred_at AS withdrawn_at,
                    n.source_org AS custodian_cbo, COALESCE(w.source, g.source) AS source,
                    CASE WHEN w.id IS NULL THEN g.signature ELSE w.signature END AS signature
-            FROM (SELECT id FROM narratives WHERE org_id = %(org_id)s
-                  UNION SELECT narrative_id FROM consent_events WHERE org_id = %(org_id)s) i
+            FROM """ + _CONSENT_IDS + """
             LEFT JOIN narratives n ON n.id = i.id
             """ + _consent_events("i.id") + """
             ORDER BY COALESCE(w.occurred_at, g.occurred_at) DESC NULLS LAST, i.id
+            LIMIT %(limit)s OFFSET %(offset)s
             """,
-            {"org_id": user.org_id},
+            {"org_id": user.org_id, "limit": limit, "offset": offset},
         ).fetchall()
     for r in rows:
         for name in ("consent_timestamp", "withdrawn_at"):
             r[name] = r[name].isoformat() if r[name] else None
-    return rows
+    return total, rows
 
 
 def check_consent_log() -> Dict[str, Any]:

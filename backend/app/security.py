@@ -6,6 +6,7 @@ PUBLIC or ACCESS. Reading and writing is further limited to the user's organizat
 """
 
 import hashlib
+import re
 import secrets
 import threading
 import time
@@ -146,6 +147,32 @@ def verify_password(password_hash: Optional[str], password: str) -> bool:
         except (VerificationError, InvalidHashError):
             return False
     return password_hash is not None
+
+
+# What a guesser tries first, longest first. Not a complete list.
+_COMMON_WORDS = (
+    "abcdefghijklmnopqrstuvwxyz", "abcdefghijkl", "1234567890", "qwertyuiop", "kingabinti",
+    "123456789", "asdfghjkl", "password", "passwort", "iloveyou", "12345678", "87654321", "kajiado",
+    "welcome", "letmein", "nairobi", "nywila", "qwerty", "zxcvbn", "monkey", "dragon", "123456",
+    "654321", "karibu", "admin", "kinga", "binti", "kenya", "narok", "login", "12345", "1234", "abc",
+)
+_LOOKALIKES = str.maketrans("@$430", "asaeo")
+
+
+def is_easy_password(password: str, *personal: str) -> bool:
+    """Whether little is left of it without common words and the user's own name and email."""
+    if len(set(password.lower())) < 5:
+        return True
+    own = {part for text in personal for part in re.split(r"[^\w]+", text.lower()) if len(part) > 2}
+    words = sorted({*_COMMON_WORDS, *own}, key=len, reverse=True)
+
+    def left(text: str) -> int:
+        for word in words:
+            text = text.replace(word, " ")
+        return sum(c.isalnum() for c in text)
+
+    text = password.lower()
+    return min(left(text), left(text.translate(_LOOKALIKES))) < 5
 
 
 def needs_rehash(password_hash: str) -> bool:

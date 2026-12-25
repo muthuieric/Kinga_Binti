@@ -50,6 +50,20 @@ export function Field({ style, ...props }: TextInputProps) {
   return <TextInput style={[ui.input, style]} placeholderTextColor={colors.mutedForeground} {...props} />;
 }
 
+/** Covered until "Show password" is pressed, so that a typing mistake can be found. */
+export function PasswordField(props: TextInputProps) {
+  const { t } = useT();
+  const [shown, setShown] = useState(false);
+  return (
+    <View>
+      <Field secureTextEntry={!shown} autoCapitalize="none" autoCorrect={false} spellCheck={false} maxLength={128} {...props} />
+      <Pressable style={({ pressed }) => [ui.showPassword, pressed && ui.pressed]} onPress={() => setShown(!shown)} accessibilityRole="button">
+        <Text style={ui.label}>{t(shown ? 'passwordHide' : 'passwordShow')}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export function PrimaryButton({ label, busy, disabled = busy, onPress }: {
   label: string; busy: boolean; disabled?: boolean; onPress: () => void;
 }) {
@@ -173,6 +187,7 @@ export const ui = StyleSheet.create({
   hint: type.meta,
   text: type.body,
   label: type.label,
+  showPassword: { alignSelf: 'flex-end', minHeight: 48, justifyContent: 'center', paddingHorizontal: space.sm },
   head: { gap: space.xs },
   group: { gap: space.sm },
   notice: { ...type.body, borderWidth: 1.5, borderColor: colors.warning, borderRadius: radius.field, paddingVertical: space.md, paddingHorizontal: 14 },

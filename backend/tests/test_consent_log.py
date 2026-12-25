@@ -190,3 +190,15 @@ def test_the_api_needs_a_signing_key_of_its_own(monkeypatch, key):
     monkeypatch.setattr(settings, "CONSENT_SIGNING_KEY", settings.JWT_SECRET_KEY if key is None else key)
     with pytest.raises(RuntimeError, match="CONSENT_SIGNING_KEY"):
         check_settings()
+
+
+def test_the_ledger_comes_in_pages():
+    ids = [client.post("/api/narratives/submit", json=SUBMISSION).json()["narrative_id"] for _ in range(5)]
+    assert client.post(f"/api/ethics/withdraw-consent/{ids[0]}").status_code == 200
+    pages = [
+        client.get("/api/ethics/audit-ledger", params={"limit": 2, "offset": n}).json() for n in (0, 2, 4, 6)
+    ]
+    assert [p["total_records"] for p in pages] == [5] * 4  # also the withdrawn one
+    assert [len(p["audit_ledger"]) for p in pages] == [2, 2, 1, 0]
+    # The withdrawal is the newest event.
+    assert [r["narrative_id"] for p in pages for r in p["audit_ledger"]] == [ids[0], *ids[:0:-1]]

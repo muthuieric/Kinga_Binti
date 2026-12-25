@@ -61,6 +61,7 @@ services:
       # Optional settings: empty means the default in backend/app/config.py.
       ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-}
       REFRESH_TOKEN_DAYS: ${REFRESH_TOKEN_DAYS:-}
+      SESSION_MAX_DAYS: ${SESSION_MAX_DAYS:-}
       TRANSLATOR_ENABLED: ${TRANSLATOR_ENABLED:-}
       TRANSLATION_ENGINE: ${TRANSLATION_ENGINE:-}
       TRANSLATION_DTYPE: ${TRANSLATION_DTYPE:-}

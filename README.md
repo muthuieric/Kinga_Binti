@@ -218,7 +218,7 @@ The web app's texts are in `frontend/src/shared/messages/`: `en.ts`, `sw.ts` and
 | `GET` | `/api/export` (alias: `/export`) | `format=csv` or `format=json`, with the same filters as `GET /api/narratives`. CSV has no story text unless `include_text=true` |
 | `GET` | `/api/export/count` | How many stories such an export contains |
 | `GET` | `/api/stats` | Aggregated corpus statistics (languages, categories, sub-counties, signals per sub-county, consent status). Categories, stances and signals are empty for field workers |
-| `GET` | `/api/ethics/audit-ledger` | Read-only ledger of consent records (coordinators and admins) |
+| `GET` | `/api/ethics/audit-ledger` | Read-only ledger of consent records, a page at a time with `limit` and `offset` (coordinators and admins) |
 | `GET` | `/api/ethics/ledger-check` | Checks the signatures of the consent log (coordinators and admins) |
 | `POST` | `/api/ethics/withdraw-consent/{narrative_id}` | Withdraw consent and delete the associated narrative. Coordinators and admins for their organization, field workers for their own narratives (`404` if the ID is unknown, `503` if it could not be deleted) |
 | `GET` | `/api/lexicon` | Cultural and dialect lexicon used by the classifier |
@@ -230,7 +230,7 @@ The web app's texts are in `frontend/src/shared/messages/`: `en.ts`, `sw.ts` and
 | `GET` | `/api/jobs/{id}` | Status (`queued`, `running`, `completed`, `failed`) and result of one of your own jobs |
 | `POST` | `/api/auth/login`, `/refresh`, `/logout` | Start, renew and end a session. The web gets HttpOnly cookies; other clients send `Authorization: Bearer <access_token>` |
 | `GET` / `POST` | `/api/auth/me`, `/api/auth/change-password` | The logged-in user |
-| `GET` / `POST` / `PATCH` | `/api/auth/users`, `/api/auth/users/{id}` | List, add and change users of the admin's organization |
+| `GET` / `POST` / `PATCH` | `/api/auth/users`, `/api/auth/users/{id}` | List (a page at a time with `limit` and `offset`), add and change users of the admin's organization |
 | `GET` | `/api/health` (alias: `/health`) | The process is running (no database check) |
 | `GET` | `/api/health/ready` | The database answers too (`503` if not) |
 
@@ -639,7 +639,7 @@ weights cached locally), opt in explicitly:
   - A check cannot see that the *newest* events are missing. Note the last signature that the script prints somewhere outside the server, and compare it later.
   - Events from before migration `0005` stay unsigned. The first signature covers them, so later changes to them are noticed, but earlier ones are not.
 - **Right to be forgotten.** Consent can be withdrawn via `/api/ethics/withdraw-consent/{narrative_id}`, which deletes the narrative, its details and its text together, and keeps only a random ID and the organization and the times consent was given and withdrawn. Database backups still contain the narrative until they are deleted; see [Backups](#11-backups-and-moving-from-the-old-files).
-- **Logins.** Access tokens last 15 minutes and refresh tokens 14 days. The web keeps them in HttpOnly cookies, the phone app in the system's secure storage. Logging out, deactivating a user or changing a role takes effect at once.
+- **Logins.** Access tokens last 15 minutes and refresh tokens 14 days; a login ends after 30 days at the latest (`SESSION_MAX_DAYS`). Passwords need 12 characters and may not be common ones or contain little more than the user's name or email. The web keeps them in HttpOnly cookies, the phone app in the system's secure storage. Logging out, deactivating a user or changing a role takes effect at once.
 - **Network binding.** On a server only Caddy has open ports, and all traffic uses HTTPS. `docker-compose.dev.yml` opens PostgreSQL, the API and the web app over plain HTTP on `127.0.0.1` only; do not use it on a server.
 - **Secrets.** `.env` is gitignored. Rotate any credential that was previously committed.
 

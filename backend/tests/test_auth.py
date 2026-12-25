@@ -235,6 +235,27 @@ def test_expired_refresh_tokens_are_refused(make_user, owner):
     assert me(tokens) == 401
 
 
+def test_a_login_ends_however_often_it_is_used(make_user, owner):
+    tokens = login(web(), make_user()).json()
+    owner.execute("UPDATE refresh_tokens SET created_at = now() - interval '29 days'")
+    second = refresh(tokens["refresh_token"]).json()["refresh_token"]
+    days_left = "SELECT extract(epoch FROM max(expires_at) - now()) / 86400 FROM refresh_tokens WHERE revoked_at IS NULL AND token_hash = %s"
+    assert 0.9 < owner.execute(days_left, (security.hash_token(second),)).fetchone()[0] <= 1
+    # Two days later
+    owner.execute("UPDATE refresh_tokens SET created_at = created_at - interval '2 days', expires_at = expires_at - interval '2 days'")
+    assert refresh(second).status_code == 401
+
+
+def test_the_web_app_never_gets_the_refresh_token_in_a_reply(make_user):
+    user, client = make_user(), web()
+    res = client.post("/api/auth/login", json={"email": user["email"], "password": PASSWORD, "cookie_session": True})
+    assert res.status_code == 200 and res.json()["refresh_token"] is None
+    body = {"current_password": PASSWORD, "new_password": "another password", "cookie_session": True}
+    res = client.post("/api/auth/change-password", json=body)
+    assert res.status_code == 200 and res.json()["refresh_token"] is None
+    assert client.post("/api/auth/refresh").status_code == 200  # the cookie works
+
+
 def test_logout_ends_the_session_on_the_server(make_user, actions):
     client = web()
     tokens = login(client, make_user()).json()
@@ -297,6 +318,40 @@ def test_new_users_must_replace_their_password(make_user, actions):
     assert login(web(), NEW_USER, NEW_USER["password"]).status_code == 401
     changes = [a for a in actions() if "log" not in a and "read" not in a]
     assert changes == ["user_created", "password_changed"]
+
+
+@pytest.mark.parametrize("password, easy", [
+    ("password1234", True), ("P@ssw0rd2026!", True), ("123456789012", True), ("KingaBinti2026", True),
+    ("aaaaaaaaaaaa", True), ("wanjiku.2026", True), ("Wanjiku Example", True),
+    ("correct horse battery", False), ("maji ndizi baiskeli", False), ("k7mq2xw9hbtr4ncz", False),
+])
+def test_easy_passwords(password, easy):
+    assert security.is_easy_password(password, "wanjiku@example.org", "Wanjiku Example") == easy
+
+
+def test_easy_passwords_are_refused_when_they_are_set(make_user):
+    user = make_user()
+    admin, worker = as_user(user), make_user("field_worker")
+    easy = "password1234"
+    replies = [
+        admin.post("/api/auth/users", json={**NEW_USER, "password": easy}),
+        admin.patch(f"/api/auth/users/{worker['id']}", json={"password": easy}),
+        admin.post("/api/auth/change-password", json={"current_password": PASSWORD, "new_password": easy}),
+    ]
+    for res in replies:
+        assert res.status_code == 400 and "too easy to guess" in res.json()["detail"]
+    assert login(web(), worker).status_code == 200
+
+
+def test_users_come_in_pages(make_user):
+    admin = as_user(make_user())
+    for _ in range(3):
+        make_user("field_worker")
+    everyone = admin.get("/api/auth/users").json()
+    assert len(everyone) == 5  # with the admin of every test
+    pages = [admin.get("/api/auth/users", params={"limit": 2, "offset": n}).json() for n in (0, 2, 4, 6)]
+    assert [len(p) for p in pages] == [2, 2, 1, 0] and sum(pages, []) == everyone
+    assert admin.get("/api/auth/users?limit=1000").status_code == 422
 
 
 def test_changes_to_a_user_take_effect_at_once(make_user, actions):

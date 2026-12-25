@@ -22,7 +22,7 @@ import type {
   ValidationReport,
 } from "./types";
 
-/** Narratives loaded at a time. A shorter page is the last one. */
+/** Entries of a list loaded at a time. A shorter page is the last one. */
 export const PAGE_SIZE = 50;
 
 const STATUS_TIMEOUT_MS = 8_000;
@@ -76,8 +76,14 @@ async function waitForJob<T>(request: RequestFn, id: string, limitMs: number): P
   );
 }
 
-/** Backend endpoints shared by both apps; each app supplies its own `request`. */
-export function createApi(request: RequestFn) {
+const page = (offset: number) => `?limit=${PAGE_SIZE}&offset=${offset}`;
+
+/**
+ * Backend endpoints shared by both apps; each app supplies its own `request`. With `cookies`, the
+ * server keeps the refresh token out of its replies, where page scripts could read it.
+ */
+export function createApi(request: RequestFn, { cookies = false } = {}) {
+  const session = cookies ? { cookie_session: true } : {};
   /** Starts a job and returns its result. No request stays open while the server works on it. */
   const runJob = async <T>(
     kind: string,
@@ -94,7 +100,7 @@ export function createApi(request: RequestFn) {
       runJob<TranscribeResponse>("transcribe", upload, TRANSCRIBE_LIMIT_MS, UPLOAD_TIMEOUT_MS),
     health: () => request<HealthResponse>("/api/health", undefined, STATUS_TIMEOUT_MS),
     login: (email: string, password: string) =>
-      request<SessionResponse>("/api/auth/login", post({ email, password })),
+      request<SessionResponse>("/api/auth/login", post({ email, password, ...session })),
     /** Without a token, the server uses the one in the cookie. */
     refresh: (refresh_token?: string) =>
       request<SessionResponse>("/api/auth/refresh", post(refresh_token ? { refresh_token } : {})),
@@ -104,9 +110,10 @@ export function createApi(request: RequestFn) {
     changePassword: (current_password: string, new_password: string) =>
       request<SessionResponse>(
         "/api/auth/change-password",
-        post({ current_password, new_password }),
+        post({ current_password, new_password, ...session }),
       ),
-    users: () => request<UserProfile[]>("/api/auth/users"),
+    /** One page, by email. */
+    users: (offset = 0) => request<UserProfile[]>(`/api/auth/users${page(offset)}`),
     createUser: (user: NewUser) => request<UserProfile>("/api/auth/users", post(user)),
     updateUser: (id: string, changes: UserChanges) =>
       request<UserProfile>(`/api/auth/users/${id}`, send("PATCH", changes)),
@@ -139,9 +146,10 @@ export function createApi(request: RequestFn) {
       ),
     stats: () => request<StatsResponse>("/api/stats"),
     validationReport: () => request<ValidationReport>("/api/narratives/validation-report"),
-    ethicsLedger: async () => {
+    /** One page, newest first. */
+    ethicsLedger: async (offset = 0) => {
       const payload = await request<{ audit_ledger?: ConsentLedgerEntry[] } | ConsentLedgerEntry[]>(
-        "/api/ethics/audit-ledger",
+        `/api/ethics/audit-ledger${page(offset)}`,
       );
       // Backend returns { audit_ledger: [...] }; accept a bare array too for safety.
       return Array.isArray(payload) ? payload : (payload.audit_ledger ?? []);
