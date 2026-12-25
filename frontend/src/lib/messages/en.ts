@@ -185,6 +185,7 @@ export const en = {
   contextNotes: "Cultural context notes",
   withdraw: "Withdraw consent",
   withdrawConfirm: "This permanently deletes the narrative. Continue?",
+  withdrawConfirmRef: "This permanently deletes the narrative {ref}. Continue?",
   withdrawYes: "Yes, delete it",
   withdrawing: "Withdrawing…",
   withdrawFailed: "Withdrawal not completed.",

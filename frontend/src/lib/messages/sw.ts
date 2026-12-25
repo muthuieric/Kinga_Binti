@@ -181,6 +181,7 @@ export const sw: Record<Key, string> = {
   contextNotes: "Maelezo ya muktadha wa utamaduni",
   withdraw: "Ondoa ridhaa",
   withdrawConfirm: "Hii itafuta simulizi kabisa. Uendelee?",
+  withdrawConfirmRef: "Hii itafuta simulizi {ref} kabisa. Uendelee?",
   withdrawYes: "Ndiyo, ifute",
   withdrawing: "Inaondoa…",
   withdrawFailed: "Ridhaa haikuondolewa.",

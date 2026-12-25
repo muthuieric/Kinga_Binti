@@ -102,6 +102,7 @@ it("ledger shows a record as purged only after the server confirms", async () =>
   );
   renderWithQuery(<Ledger />);
   fireEvent.click(await screen.findByRole("button", { name: "Withdraw consent" }));
+  fireEvent.click(screen.getByRole("button", { name: "Yes, delete it" }));
   expect(await screen.findByRole("button", { name: "Withdrawing…" })).toBeDisabled();
   expect(screen.queryByText(/record purged/)).not.toBeInTheDocument();
 
@@ -127,6 +128,7 @@ it.each([
   stubFetch((url) => (url.includes("withdraw") ? reply() : jsonResponse([stored])));
   renderWithQuery(<Ledger />);
   fireEvent.click(await screen.findByRole("button", { name: "Withdraw consent" }));
+  fireEvent.click(screen.getByRole("button", { name: "Yes, delete it" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(message);
   expect(screen.getByText("KB-NAR-N1")).toBeInTheDocument();
   expect(screen.queryByText(/record purged/)).not.toBeInTheDocument();
@@ -328,6 +330,26 @@ it("a refused narrative stays in the form", async () => {
   expect(screen.getByRole("checkbox")).toBeChecked();
 });
 
+it("ledger withdraws consent only after a confirmation that names the record", async () => {
+  const other = { ...ledgerRow, narrative_id: "n2", pseudonymised_token: "KB-NAR-N2" };
+  const fetch = stubFetch((url) =>
+    jsonResponse(url.includes("withdraw") ? { status: "revoked" } : [ledgerRow, other]),
+  );
+  const posts = () => fetch.mock.calls.filter(([url]) => url.includes("withdraw"));
+  renderWithQuery(<Ledger />);
+  const buttons = await screen.findAllByRole("button", { name: "Withdraw consent" });
+  fireEvent.click(buttons[1]!);
+  expect(screen.getByText(/permanently deletes the narrative KB-NAR-N2/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByText(/permanently deletes/)).not.toBeInTheDocument();
+  expect(posts()).toHaveLength(0);
+
+  fireEvent.click(screen.getAllByRole("button", { name: "Withdraw consent" })[1]!);
+  fireEvent.click(screen.getByRole("button", { name: "Yes, delete it" }));
+  await waitFor(() => expect(posts().map(([url]) => url)).toEqual([expect.stringMatching(/n2$/)]));
+});
+
 it("ledger clears a record that the server no longer has", async () => {
   let gone = false;
   stubFetch((url) => {
@@ -339,6 +361,7 @@ it("ledger clears a record that the server no longer has", async () => {
   });
   renderWithQuery(<Ledger />);
   fireEvent.click(await screen.findByRole("button", { name: "Withdraw consent" }));
+  fireEvent.click(screen.getByRole("button", { name: "Yes, delete it" }));
   fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
   expect(await screen.findByText(/record purged/)).toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();

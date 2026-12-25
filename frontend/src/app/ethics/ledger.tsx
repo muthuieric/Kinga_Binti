@@ -47,6 +47,9 @@ function CheckLog() {
   );
 }
 
+const dangerButton =
+  "min-h-11 rounded-full border border-destructive/40 px-4 text-sm text-destructive transition hover:bg-destructive hover:text-destructive-foreground disabled:pointer-events-none disabled:opacity-50";
+
 interface LedgerRowProps {
   entry: ConsentLedgerEntry;
   /** Called only once the server has confirmed the withdrawal. */
@@ -57,6 +60,7 @@ interface LedgerRowProps {
 
 function LedgerRow({ entry, onWithdrawn, onNotFound }: LedgerRowProps) {
   const { t } = useT();
+  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -92,13 +96,35 @@ function LedgerRow({ entry, onWithdrawn, onNotFound }: LedgerRowProps) {
           {day(entry.consent_timestamp)} · {entry.custodian_cbo} · {signature(entry)}
         </p>
       </div>
-      <button
-        onClick={withdraw}
-        disabled={busy}
-        className="rounded-full border border-destructive/40 px-4 py-1.5 text-sm text-destructive transition hover:bg-destructive hover:text-destructive-foreground disabled:pointer-events-none disabled:opacity-50"
-      >
-        {busy ? "Withdrawing…" : error ? "Try again" : "Withdraw consent"}
-      </button>
+      {!confirming && (
+        <button onClick={() => setConfirming(true)} className={dangerButton}>
+          {t("withdraw")}
+        </button>
+      )}
+      {confirming && (
+        <div
+          role="group"
+          aria-label={t("withdraw")}
+          className="flex w-full flex-wrap items-center gap-3 rounded-xl border border-destructive/40 p-4"
+        >
+          <p className="w-full">{t("withdrawConfirmRef", { ref: entry.pseudonymised_token })}</p>
+          <button onClick={withdraw} disabled={busy} className={dangerButton}>
+            {busy ? t("withdrawing") : error ? t("tryAgain") : t("withdrawYes")}
+          </button>
+          <button
+            // Safe to press by accident, so this one gets the focus.
+            autoFocus
+            onClick={() => {
+              setConfirming(false);
+              setError("");
+            }}
+            disabled={busy}
+            className="min-h-11 rounded-full border px-4 text-sm disabled:opacity-50"
+          >
+            {t("cancel")}
+          </button>
+        </div>
+      )}
       {error && (
         <p
           role="alert"
