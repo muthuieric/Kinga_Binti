@@ -1,20 +1,25 @@
 """
 Runs the jobs in the queue (see jobs.py), one at a time:  python -m app.worker
 
-A model is loaded by the first job that needs it. SIGTERM and SIGINT (Ctrl+C) let the current job
+A model is loaded by the first job that needs it, and given up after MODEL_IDLE_MINUTES without jobs. SIGTERM and SIGINT (Ctrl+C) let the current job
 finish; a second signal gives it back to the queue and stops at once. Several workers can run side
 by side, but each one loads its own copy of the models.
 """
 
+import ctypes
+import gc
 import logging
 import os
 import signal
+import sys
 import threading
+import time
 import traceback
 from contextlib import contextmanager
 from typing import Any, Callable, Dict, Iterator, Optional
 
 from . import jobs
+from .config import settings
 from .database import (
     NotReviewedYet, StorageError, User, close_pool, get_narrative_text, open_pool,
 )
@@ -25,6 +30,8 @@ logger = logging.getLogger("worker")
 POLL_SECONDS = 0.25
 CLEAN_UP_SECONDS = 60
 RENEW_SECONDS = 20
+# With less than this free, the models of the other kind of job are unloaded first.
+ENOUGH_MEMORY_GB = 2.5
 
 _GENERAL_FAILURE = "This could not be done. Please try again."
 
@@ -142,6 +149,7 @@ def run_job(job: Dict[str, Any]) -> None:
     logger.info("Job %s (%s): attempt %s.", job["id"], job["job_type"], job["attempts"])
     try:
         with _renewing(job):
+            make_room(job["job_type"])
             result = HANDLERS[job["job_type"]](job)
         saved = jobs.complete(job, result)
         logger.info("Job %s %s.", job["id"], "completed" if saved else "was taken over")
@@ -154,6 +162,35 @@ def run_job(job: Dict[str, Any]) -> None:
     except Exception as exc:
         logger.error("Job %s failed: %s", job["id"], _describe(exc))
         jobs.fail(job, _GENERAL_FAILURE, retry=True)
+
+
+def unload_models(translation: bool = True, speech: bool = True) -> None:
+    """Gives the memory of models back to the computer. The next job that needs one loads it again."""
+    # What was never imported has loaded nothing.
+    if translation and (translator := sys.modules.get("app.nlp.translator")):
+        translator.unload_translator()
+    if speech and (transcribe := sys.modules.get("app.routers.transcribe")):
+        transcribe._load_model.cache_clear()
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)  # or else Python keeps part of it for itself
+    except (OSError, AttributeError):
+        pass  # another system than Linux with glibc
+
+
+def _free_memory_gb() -> float:
+    try:
+        with open("/proc/meminfo", encoding="ascii") as f:
+            return next(int(line.split()[1]) for line in f if line.startswith("MemAvailable")) / 1e6
+    except (OSError, StopIteration):
+        return float("inf")  # not Linux, so unknown
+
+
+def make_room(job_type: str) -> None:
+    """On a small computer, translation and speech models together can use up all memory."""
+    if job_type == "classify" or _free_memory_gb() >= ENOUGH_MEMORY_GB:
+        return
+    unload_models(translation=job_type == "transcribe", speech=job_type != "transcribe")
 
 
 class Worker:
@@ -203,16 +240,23 @@ class Worker:
 
     def run(self) -> None:
         waited = CLEAN_UP_SECONDS  # clean up at the start
+        last_job: Optional[float] = None  # None while no model can be loaded
         while not self._stop.is_set():
             try:
                 if waited >= CLEAN_UP_SECONDS:
                     jobs.clean_up()
                     waited = 0
                 if self.run_once():
+                    last_job = time.monotonic()
                     # Counted as a pause too, so that a long queue does not put off the cleaning.
                     waited += POLL_SECONDS
                     continue
                 pause = POLL_SECONDS
+                idle = settings.MODEL_IDLE_MINUTES * 60
+                if idle > 0 and last_job is not None and time.monotonic() - last_job >= idle:
+                    unload_models()
+                    logger.info("No jobs for a while: the models were unloaded.")
+                    last_job = None
             except StorageError as exc:
                 logger.error("The queue cannot be reached: %s", _describe(exc.__cause__ or exc))
                 pause = 5

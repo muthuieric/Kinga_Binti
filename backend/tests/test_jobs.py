@@ -337,6 +337,39 @@ def test_stop_lets_the_current_job_finish(translator, monkeypatch):
     assert (read(first)["status"], read(second)["status"]) == ("completed", "queued")
 
 
+@pytest.mark.parametrize("minutes, unloaded", [(0.001, 1), (0, 0)])
+def test_models_are_unloaded_once_after_a_while_without_jobs(monkeypatch, minutes, unloaded):
+    monkeypatch.setattr(settings, "MODEL_IDLE_MINUTES", minutes)
+    monkeypatch.setattr(worker, "POLL_SECONDS", 0.01)
+    calls = []
+    monkeypatch.setattr(worker, "unload_models", lambda: calls.append(1))
+    job_id = start()
+    w = worker.Worker()
+    threading.Timer(0.6, w.stop).start()
+    w.run()
+    assert read(job_id)["status"] == "completed" and len(calls) == unloaded
+
+
+def test_unloading_lets_go_of_both_models(monkeypatch):
+    monkeypatch.setattr(translator_module, "_translator_instance", object())
+    cleared = []
+    monkeypatch.setattr(transcribe._load_model, "cache_clear", lambda: cleared.append(1), raising=False)
+    worker.unload_models()
+    assert translator_module._translator_instance is None and cleared
+
+
+@pytest.mark.parametrize("free, job_type, expected", [
+    (1, "transcribe", [(True, False)]), (1, "translate", [(False, True)]),
+    (1, "translate_batch", [(False, True)]), (1, "classify", []), (8, "transcribe", []),
+])
+def test_with_little_memory_only_one_kind_of_model_stays(monkeypatch, free, job_type, expected):
+    monkeypatch.setattr(worker, "_free_memory_gb", lambda: free)
+    calls = []
+    monkeypatch.setattr(worker, "unload_models", lambda translation, speech: calls.append((translation, speech)))
+    worker.make_room(job_type)
+    assert calls == expected
+
+
 def test_a_released_job_does_not_lose_an_attempt():
     job_id = start()
     jobs.release(jobs.claim_job())

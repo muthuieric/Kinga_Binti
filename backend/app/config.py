@@ -125,6 +125,8 @@ class Settings(BaseModel):
 
     # Speech to text: "whisper-small" or "paza-whisper-turbo" (see routers/transcribe.py).
     STT_MODEL: str = _env_str("STT_MODEL", "whisper-small")
+    # The worker gives the memory of its models back after this long without a job. 0 keeps them.
+    MODEL_IDLE_MINUTES: int = _env_int("MODEL_IDLE_MINUTES", 15)
     STT_CPU_THREADS: int = _env_int("STT_CPU_THREADS", 2)
     STT_BEAM_SIZE: int = _env_int("STT_BEAM_SIZE", 1)
     STT_VAD: bool = _env_bool("STT_VAD", True)  # skips silence

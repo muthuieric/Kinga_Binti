@@ -250,7 +250,10 @@ Every reply says `Cache-Control: no-store`, so that no browser or proxy keeps a 
 ### Background jobs
 On a CPU a translation can take minutes, longer than phones and proxies keep a request open. So the
 web and mobile apps start a job and ask for it until it is done. There is no other way to translate or
-transcribe, so only the worker ever holds a model.
+transcribe, so only the worker ever holds a model. After 15 minutes without a job (`MODEL_IDLE_MINUTES`,
+`0` for never) it unloads its models, which frees up to about 2 GB; the next job loads what it needs
+again, which takes some seconds. With less than 2.5 GB of free memory it also never holds translation
+and speech models at the same time.
 
 The worker takes one job at a time with `FOR UPDATE SKIP LOCKED`, so more workers can run side by
 side; each needs memory for its own models. A failed job is tried again after 10 and 20 seconds. If a

@@ -538,3 +538,10 @@ def get_translator() -> MaaTranslator:
         if not _translator_instance._loaded:
             _translator_instance.load()
         return _translator_instance
+
+
+def unload_translator() -> None:
+    """Lets go of the models. The next translation loads them again."""
+    global _translator_instance
+    with _load_lock:
+        _translator_instance = None
