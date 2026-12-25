@@ -69,7 +69,10 @@ ACCESS = {
     ("GET", "/api/narratives/lexicon-evaluation"): REVIEWERS,
     ("POST", "/api/narratives/batch-import"): COORDINATORS,
     ("POST", "/api/narratives/seed-corpus"): {ADMIN},  # and never in production
+    ("GET", "/api/reviews/queue"): REVIEWERS,
+    ("POST", "/api/reviews/{narrative_id}"): REVIEWERS,
     ("GET", "/api/export"): COORDINATORS,
+    ("GET", "/api/export/count"): COORDINATORS,
     ("GET", "/export"): COORDINATORS,
     ("GET", "/api/ethics/audit-ledger"): COORDINATORS,
     ("GET", "/api/ethics/ledger-check"): COORDINATORS,

@@ -1,8 +1,6 @@
 import uuid
 from fastapi import APIRouter, HTTPException, Query, Response, status
-from typing import Annotated, List, Optional, Dict, Any
-
-from pydantic import AfterValidator
+from typing import List, Dict, Any
 
 from ..schemas import (
     NOT_SURE,
@@ -11,7 +9,6 @@ from ..schemas import (
     NarrativeRecord,
     BatchImportRequest,
     BatchImportResponse,
-    no_null_characters,
 )
 from ..config import settings
 from ..nlp.classifier import classifier_engine
@@ -22,19 +19,21 @@ from ..database import (
     SYNTHETIC,
     NarrativeIdTaken,
     NarrativeWithdrawn,
+    count_reviews,
     get_records,
     log_action,
     save_narrative_record,
     save_narrative_records_bulk,
 )
 from ..security import CurrentUser, may_see_analysis
+from ..signals import MIN_REVIEWED, count_signals, signals_by_sub_county
+from .filters import RecordFilters
 
 router = APIRouter(prefix="/narratives", tags=["Narratives"])
-NoNull = Annotated[str, AfterValidator(no_null_characters)]
 
 ANALYSIS_FIELDS = (
     "prediction_label", "prediction_score", "discourse_stance", "detected_markers",
-    "cultural_context_notes",
+    "cultural_context_notes", "review_status", "review_label", "review_stance",
 )
 
 
@@ -179,8 +178,12 @@ def batch_import_narratives(request_data: BatchImportRequest, user: CurrentUser)
 
 
 def _labelled(user: CurrentUser, include_synthetic: bool) -> List[Dict[str, Any]]:
-    """What the analysis can be compared with. "Not sure" is no label to compare with."""
+    """
+    What the analysis can be compared with. A reviewer's label replaces the one chosen when the
+    narrative was recorded. "Not sure" is no label to compare with.
+    """
     records = get_records(user, EVALUATED + SYNTHETIC if include_synthetic else EVALUATED)
+    records = [{**r, "label": r["review_label"] or r["label"]} for r in records]
     return [r for r in records if r["label"] != NOT_SURE]
 
 
@@ -190,12 +193,19 @@ def get_corpus_validation_report(user: CurrentUser, include_synthetic: bool = Fa
     Computes agreement metrics across field narratives. Synthetic records are added on request;
     unverified ones never are.
     Directly evaluates Objective 2 (target F1 >= 0.75).
+
+    `reviewed` says how many of the compared labels come from a reviewer, who did not see the
+    analysis first; `reviews` counts all reviews, including those that cannot be compared.
     """
     valid_records = _labelled(user, include_synthetic)
     gts = [r["label"] for r in valid_records]
     preds = [r["prediction_label"] for r in valid_records]
 
-    return classifier_engine.compute_validation_metrics(gts, preds)
+    return {
+        **classifier_engine.compute_validation_metrics(gts, preds),
+        "reviewed": sum(r["review_label"] is not None for r in valid_records),
+        "reviews": count_reviews(user),
+    }
 
 
 @router.post("/seed-corpus")
@@ -265,46 +275,20 @@ SUB_COUNTY_COORDS = {
 @router.get("/geographic-heatmap")
 def get_geographic_heatmap(user: CurrentUser, include_synthetic: bool = False):
     """
-    Returns aggregated spatial discourse prevalence across Narok & Kajiado Sub-Counties.
-    Operationalises Section 5.2 & Objective 2 for GIS spatial risk mapping.
+    What reviewers found in the narratives of each sub-county, as plain numbers. There is no risk
+    level: the numbers show which narratives were recorded and reviewed, not what happens in a place.
     """
-    records = get_records(user, SHOWN + SYNTHETIC if include_synthetic else SHOWN)
-    by_loc: Dict[str, List[Any]] = {}
-
-    for r in records:
-        loc = r.get("sub_county") or "Narok North"
-        if loc not in by_loc:
-            by_loc[loc] = []
-        by_loc[loc].append(r)
-
-    results = []
-    for loc_name, coords in SUB_COUNTY_COORDS.items():
-        loc_records = by_loc.get(loc_name, [])
-        total = len(loc_records)
-        fgm_count = sum(1 for r in loc_records if r.get("prediction_label") == "FGM")
-        cm_count = sum(1 for r in loc_records if r.get("prediction_label") == "Child marriage")
-        advocacy_count = sum(1 for r in loc_records if "Challenging" in (r.get("discourse_stance") or ""))
-
-        results.append({
-            "sub_county": loc_name,
-            "county": coords["county"],
-            "lat": coords["lat"],
-            "lng": coords["lng"],
-            "narrative_count": total,
-            "fgm_prevalence_pct": round((fgm_count / total * 100), 1) if total > 0 else 0.0,
-            "child_marriage_prevalence_pct": round((cm_count / total * 100), 1) if total > 0 else 0.0,
-            "advocacy_prevalence_pct": round((advocacy_count / total * 100), 1) if total > 0 else 0.0,
-            "dominant_practice": (
-                "FGM" if fgm_count >= cm_count and fgm_count > 0 else
-                "Child marriage" if cm_count > 0 else "None / Balanced"
-            ),
-            "risk_index": round((fgm_count + cm_count) / max(1, total), 2) if total > 0 else 0.1
-        })
-
+    signals = signals_by_sub_county(
+        get_records(user, SHOWN + SYNTHETIC if include_synthetic else SHOWN)
+    )
     return {
         "region": "Narok and Kajiado Counties, Kenya",
-        "total_sub_counties": len(results),
-        "data_points": results
+        "total_sub_counties": len(SUB_COUNTY_COORDS),
+        "min_reviewed": MIN_REVIEWED,
+        "data_points": [
+            {"sub_county": name, **coords, **(signals.get(name) or count_signals([])).model_dump()}
+            for name, coords in SUB_COUNTY_COORDS.items()
+        ],
     }
 
 
@@ -361,10 +345,7 @@ def evaluate_lexicon(
 @router.get("", response_model=List[NarrativeRecord])
 def list_narratives(
     user: CurrentUser,
-    language: Optional[NoNull] = Query(None, description="Filter by language (Swahili or Maa)"),
-    sub_county: Optional[NoNull] = Query(None, description="Filter by sub-county"),
-    category: Optional[NoNull] = Query(None, description="Filter by category (FGM, Child marriage, etc.)"),
-    search: Optional[NoNull] = Query(None, max_length=200, description="Part of the narrative text or ID"),
+    filters: RecordFilters,
     include_synthetic: bool = Query(False, description="Also return generated samples and test records"),
     limit: int = Query(50, ge=1, le=200, description="Narratives per page"),
     offset: int = Query(0, ge=0, le=1_000_000, description="Narratives to skip"),
@@ -374,14 +355,12 @@ def list_narratives(
     Returns one page; fewer narratives than `limit` means there are no more.
     """
     shows_analysis = may_see_analysis(user.role)
-    if category and not shows_analysis:
-        # The matches would give away the analysis.
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your role cannot filter by category.")
-    # This is the only way to read narrative texts besides the export, so it covers every read.
+    if not shows_analysis and (filters.category or filters.label or filters.review_status):
+        # The matches would give away the analysis, or what a reviewer decided.
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your role cannot use this filter.")
+    # Every way to read narrative texts is logged: this one, the review queue and the export.
     log_action(user, "narratives_read", "narrative")
     records = get_records(
-        user, SHOWN + SYNTHETIC if include_synthetic else SHOWN,
-        language=language, sub_county=sub_county, category=category, search=search,
-        limit=limit, offset=offset,
+        user, SHOWN + SYNTHETIC if include_synthetic else SHOWN, filters, limit=limit, offset=offset
     )
     return records if shows_analysis else [without_analysis(r) for r in records]

@@ -195,7 +195,11 @@ def test_backup_and_restore(server, settings, tmp_path):
 
     # Consent for `late` is withdrawn after the old backup, which therefore still contains it.
     python("-c", STEPS, "withdraw", late)
-    before = query(backup.SESSION + backup.FINGERPRINTS)
+    query("INSERT INTO narrative_reviews"
+          " (narrative_id, reviewer_user_id, label, stance, model_guess_snapshot, status)"
+          f" SELECT '{kept}', id, 'None', 'neutral_or_context', '{{}}', 'verified' FROM users")
+    fingerprints = backup.SESSION + backup.fingerprints(backup.TABLES)
+    before = query(fingerprints)
     ok("create")
     assert "Withdrawals to reapply: 1" in ok("restore-test", "--backup", old)
     assert "reapply the withdrawals" in ok("restore", "--backup", old, "--database", "restored")
@@ -212,13 +216,15 @@ def test_backup_and_restore(server, settings, tmp_path):
     # A newer backup that lost a withdrawal does not make the others forget it.
     settings.setenv("POSTGRES_DB", "forgetful")
     ok("restore", "--backup", old, "--database", "forgetful")
+    query("DROP TABLE narrative_reviews", "forgetful")  # like a database before migration 0006
     ok("create")
+    ok("restore-test")
     settings.setenv("POSTGRES_DB", "narratives_meta")
     assert {row[0] for row in json.loads(ok("withdrawals"))} == {early, late}
 
     # The original was only read, and an existing database is never overwritten.
     assert "already exists" in run("restore", "--database", "narratives_meta").stderr
-    assert query(backup.SESSION + backup.FINGERPRINTS) == before
+    assert query(fingerprints) == before
 
     # A failed backup leaves no traces and deletes nothing, however old the others are.
     names = [p.name for p in backup.backups()]

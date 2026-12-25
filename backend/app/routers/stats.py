@@ -1,27 +1,17 @@
 from fastapi import APIRouter
 from collections import Counter
-from typing import Any, Dict, List
 from ..database import SHOWN, SYNTHETIC, get_records
 from ..security import CurrentUser, may_see_analysis
-from ..schemas import StatsResponse, SubCountySignals
+from ..schemas import StatsResponse
+from ..signals import signals_by_sub_county
 
 router = APIRouter(prefix="/stats", tags=["Statistics"])
-
-def _signals(records: List[Dict[str, Any]], sub_county: str) -> SubCountySignals:
-    here = [r for r in records if (r.get("sub_county") or "Unknown") == sub_county]
-    return SubCountySignals(
-        total=len(here),
-        fgm=sum(r["prediction_label"] == "FGM" for r in here),
-        child_marriage=sum(r["prediction_label"] == "Child marriage" for r in here),
-        advocacy=sum("Challenging" in r["discourse_stance"] for r in here),
-    )
-
 
 @router.get("", response_model=StatsResponse)
 def get_statistics(user: CurrentUser, include_synthetic: bool = False):
     """
     Returns aggregated research statistics across narratives and demographic metadata.
-    Categories, stances and signals come from the analysis, so they are empty for field workers.
+    Categories and stances come from the analysis, signals from reviews; field workers get neither.
     """
     records = get_records(user, SHOWN + SYNTHETIC if include_synthetic else SHOWN)
     total = len(records)
@@ -34,6 +24,7 @@ def get_statistics(user: CurrentUser, include_synthetic: bool = False):
             by_sub_county={},
             by_stance={},
             signals_by_sub_county={},
+            by_review={},
             by_consent={},
         )
 
@@ -50,8 +41,9 @@ def get_statistics(user: CurrentUser, include_synthetic: bool = False):
         by_sub_county=dict(sub_counties),
         by_stance=dict(stances) if shows_analysis else {},
         signals_by_sub_county=(
-            {place: _signals(records, place) for place in sub_counties} if shows_analysis else {}
+            signals_by_sub_county(records) if shows_analysis else {}
         ),
+        by_review=dict(Counter(r["review_status"] for r in records)) if shows_analysis else {},
         by_consent=dict(Counter(r["consent_status"] for r in records)),
     )
 

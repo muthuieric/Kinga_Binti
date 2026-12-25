@@ -24,6 +24,13 @@ SubCounty = Literal[
 Label = Literal["FGM", "Child marriage", "Other", "None", "Not sure"]
 NOT_SURE = "Not sure"  # no human label, so never compared with the analysis
 AGE_BANDS = get_args(AgeBand)
+# What a reviewer says a narrative does. Speaking against a practice is never counted as harm.
+Stance = Literal["harm_reported", "opposition_or_advocacy", "neutral_or_context", "needs_review"]
+# Verified and corrected: the reviewer chose the same label as the keywords, or another one.
+# Flagged: the reviewer could not decide.
+ReviewState = Literal["waiting", "verified", "corrected", "flagged"]
+REVIEW_STATES = get_args(ReviewState)
+REVIEW_NOTES_MAX_CHARS = 500
 
 NARRATIVE_MIN_CHARS = 10
 NARRATIVE_MAX_CHARS = 10_000
@@ -104,14 +111,28 @@ class NarrativeRecord(BaseModel):
     discourse_stance: Optional[str]
     detected_markers: Optional[List[Dict[str, Any]]]
     cultural_context_notes: Optional[str]
+    # Also None for field workers, because "corrected" would give the analysis away.
+    review_status: Optional[ReviewState]
+    review_label: Optional[str]
+    review_stance: Optional[str]
     origin: str
     is_synthetic: bool
 
 class SubCountySignals(BaseModel):
+    """
+    What reviewers found in the narratives of a sub-county. Every narrative is in exactly one of
+    harm, advocacy, neutral and needs_review; the last includes those that nobody reviewed yet.
+    """
+
     total: int
-    fgm: int
-    child_marriage: int
+    harm: int
     advocacy: int
+    neutral: int
+    needs_review: int
+    # Of `harm`, by the reviewer's label
+    harm_fgm: int
+    harm_child_marriage: int
+    enough: bool  # whether enough narratives were reviewed to describe the place
 
 class StatsResponse(BaseModel):
     total_narratives: int
@@ -120,6 +141,7 @@ class StatsResponse(BaseModel):
     by_sub_county: Dict[str, int]
     by_stance: Dict[str, int]
     signals_by_sub_county: Dict[str, SubCountySignals]
+    by_review: Dict[str, int]
     by_consent: Dict[str, int]  # by status in the consent log, e.g. "granted" or "legacy_import"
 
 class BatchImportRequest(BaseModel):
@@ -131,3 +153,42 @@ class BatchImportResponse(BaseModel):
     imported_count: int
     rejected_count: int
     validation_report: Dict[str, Any]
+
+
+class QueueItem(BaseModel):
+    """Without the analysis and without the label of whoever recorded it: neither may lead the reviewer."""
+
+    narrative_id: str
+    narrative: str
+    language: str
+    sub_county: str
+    date_collected: str
+    is_synthetic: bool
+    version: int  # to send back with the review; 0 if there is none yet
+
+class ReviewQueue(BaseModel):
+    total: int
+    items: List[QueueItem]
+
+class ReviewSubmission(BaseModel):
+    label: Label
+    stance: Stance
+    notes: Optional[
+        Annotated[
+            str,
+            StringConstraints(strip_whitespace=True, max_length=REVIEW_NOTES_MAX_CHARS),
+            AfterValidator(no_null_characters),
+        ]
+    ] = None
+    version: int = Field(0, ge=0, description="The version that was reviewed, 0 for a first review")
+
+class ReviewResult(BaseModel):
+    narrative_id: str
+    label: str
+    stance: str
+    notes: Optional[str]
+    status: ReviewState
+    version: int
+    model_guess_snapshot: Dict[str, Any]
+    recorded_label: str  # chosen by whoever recorded the narrative
+    agrees: Optional[bool]  # whether the analysis has the reviewer's label; None for "Not sure"

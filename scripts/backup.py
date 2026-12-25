@@ -45,15 +45,24 @@ NAME = re.compile(r"backup-(\d{8}T\d{6}Z)")
 PARTIAL = re.compile(r"\.partial-\d{8}T\d{6}Z")
 DUMP, WITHDRAWALS, MANIFEST = "database.dump.gpg", "withdrawals.json.gpg", "manifest.json.gpg"
 
-# In one JSON line. The hashes do not depend on where or when they are made.
-FINGERPRINTS = "SELECT json_build_object({}) ".format(", ".join(
-    f"'{table}', (SELECT json_build_array(count(*), md5(coalesce(string_agg(md5(t::text), '' ORDER BY {key}), '')))"
-    f" FROM {table} t)"
-    for table, key in (
-        ("narratives", "id"), ("narrative_contents", "narrative_id"), ("consent_events", "id"),
-        ("users", "id"), ("organizations", "id"),
-    )
-))
+# The tables that a restore is checked against, with what to sort them by.
+TABLES = {
+    "narratives": "id", "narrative_contents": "narrative_id", "consent_events": "id", "users": "id",
+    "organizations": "id", "narrative_reviews": "narrative_id",
+}
+# Databases before migration 0006 have no reviews.
+EXISTING = "SELECT json_agg(tablename) FROM pg_tables WHERE schemaname = 'public'"
+
+
+def fingerprints(tables):
+    """In one JSON line. The hashes do not depend on where or when they are made."""
+    return "SELECT json_build_object({}) ".format(", ".join(
+        f"'{table}', (SELECT json_build_array(count(*), md5(coalesce(string_agg(md5(t::text), '' ORDER BY {TABLES[table]}), '')))"
+        f" FROM {table} t)"
+        for table in tables
+    ))
+
+
 # org_id is read through JSON, because databases before migration 0005 have none here.
 WITHDRAWN = """
     SELECT coalesce(json_agg(json_build_array(
@@ -310,13 +319,15 @@ def create(_):
         work.mkdir(mode=0o700)
         try:
             with Snapshot() as snapshot:
+                existing = json.loads(snapshot.ask(EXISTING))
+                tables = [table for table in TABLES if table in existing]
                 manifest = {
                     "created": stamp,
                     "database": DATABASE,
                     "owner": OWNER,
                     "app_role": APP_ROLE,
                     "schema": snapshot.ask("SELECT version_num FROM alembic_version"),
-                    "tables": json.loads(snapshot.ask(FINGERPRINTS)),
+                    "tables": json.loads(snapshot.ask(fingerprints(tables))),
                 }
                 dump(snapshot, work / DUMP)
             # After the dump, so that a withdrawal in between is in this list.
@@ -346,7 +357,7 @@ def load(container, backup, manifest, database):
         backup / DUMP,
         in_container(container, "pg_restore", "--exit-on-error", "-U", OWNER, "-d", database),
     )
-    restored = json.loads(psql(container, database, FINGERPRINTS))
+    restored = json.loads(psql(container, database, fingerprints(manifest["tables"])))
     if restored != manifest["tables"]:
         different = [t for t in restored if restored[t] != manifest["tables"][t]]
         raise Failed(f"The restored data differs from the original in: {', '.join(different)}.")

@@ -52,19 +52,21 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
-from .routers import auth, narratives, export, stats, ethics, lexicon_router, translate, transcribe, jobs_router
+from .routers import auth, narratives, export, stats, reviews, ethics, lexicon_router, translate, transcribe, jobs_router
 
 # Include API v1 Routers
 app.include_router(auth.router, prefix=settings.API_V1_STR)
 app.include_router(narratives.router, prefix=settings.API_V1_STR)
 app.include_router(export.router, prefix=settings.API_V1_STR)
 app.include_router(stats.router, prefix=settings.API_V1_STR)
+app.include_router(reviews.router, prefix=settings.API_V1_STR)
 app.include_router(ethics.router, prefix=settings.API_V1_STR)
 app.include_router(lexicon_router.router, prefix=settings.API_V1_STR)
 app.include_router(translate.router, prefix=settings.API_V1_STR)
 app.include_router(transcribe.router, prefix=settings.API_V1_STR)
 app.include_router(jobs_router.router, prefix=settings.API_V1_STR)
 
+from .routers.filters import RecordFilters
 from .schemas import NewNarrative, SubmitResponse
 from fastapi import Query, Response
 
@@ -97,10 +99,12 @@ def submit_legacy(submission: NewNarrative, user: CurrentUser, response: Respons
 @app.get("/export", tags=["Paper Compatibility"])
 def export_legacy(
     user: CurrentUser,
+    filters: RecordFilters,
     format: str = Query("json", pattern="^(json|csv)$"),
+    include_text: bool = False,
     include_synthetic: bool = False,
 ):
-    return export.export_data(user, format, include_synthetic)
+    return export.export_data(user, filters, format, include_text, include_synthetic)
 
 @app.get("/api/health/ready", tags=["Health"])
 def readiness_check():

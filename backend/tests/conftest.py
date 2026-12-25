@@ -50,7 +50,7 @@ def empty_database(owner):
     with owner.transaction():
         # Only a superuser can switch off the trigger that keeps consent_events append-only.
         owner.execute("SET LOCAL session_replication_role = replica")
-        owner.execute("TRUNCATE narratives, narrative_contents, consent_events, users, refresh_tokens, audit_logs, lexicon_terms, jobs")
+        owner.execute("TRUNCATE narratives, narrative_contents, consent_events, users, refresh_tokens, audit_logs, lexicon_terms, jobs, narrative_reviews")
         owner.execute("DELETE FROM organizations WHERE slug <> 'default'")
     security.login_limiter.reset()
     classifier_engine.use_added_terms([])

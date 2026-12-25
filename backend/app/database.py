@@ -11,8 +11,8 @@ import re
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Any, Dict, Iterator, List, Optional, Sequence
+from datetime import date, datetime, timezone
+from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 import psycopg
 from psycopg.rows import dict_row
@@ -21,7 +21,7 @@ from psycopg_pool import ConnectionPool, PoolTimeout
 
 from . import consent_log
 from .config import settings
-from .schemas import NOT_SURE
+from .schemas import NOT_SURE, REVIEW_STATES
 
 logger = logging.getLogger("db_service")
 
@@ -41,6 +41,15 @@ EVALUATED = (FIELD,)
 # narrative has "None" there and this mark next to its analysis. Read labels through _LABEL only.
 NOT_SURE_MARK = "label_not_sure"
 _LABEL = f"CASE WHEN c.analysis ? '{NOT_SURE_MARK}' THEN '{NOT_SURE}' ELSE c.label END"
+
+# What a person said the narrative is about: the reviewer if there was one, else whoever recorded it.
+# Needs the review joined as `v`.
+HUMAN_LABEL = f"COALESCE(v.label, {_LABEL})"
+_REVIEW = "LEFT JOIN narrative_reviews v ON v.narrative_id = n.id"
+_REVIEW_STATUS = "COALESCE(v.status, 'waiting')"
+
+# Days start at midnight where the narratives are recorded.
+TIME_ZONE = "Africa/Nairobi"
 
 # Parts of an analysis that are only displayed, never filtered on.
 _ANALYSIS_KEYS = ("confidence_breakdown", "detected_markers", "cultural_context_notes")
@@ -90,7 +99,7 @@ def open_pool() -> None:
         pool.open()
         pool.wait(timeout=STARTUP_TIMEOUT_SECONDS)
         with pool.connection() as conn:
-            conn.execute("SELECT 1 FROM narratives, users, lexicon_terms, jobs LIMIT 1")
+            conn.execute("SELECT 1 FROM narratives, users, lexicon_terms, jobs, narrative_reviews LIMIT 1")
     except PoolTimeout as exc:
         pool.close()
         raise StorageError(f"PostgreSQL at {where} is not reachable") from exc
@@ -137,23 +146,30 @@ def audit(
     actor_id: Optional[str] = None,
     org_id: Optional[str] = None,
     ip: Optional[str] = None,
+    details: Optional[Dict[str, Any]] = None,
 ) -> None:
-    """Logs an action in the caller's transaction. IDs only: never text, emails or tokens."""
+    """
+    Logs an action in the caller's transaction. IDs, counts and settings only: never narrative
+    text, what someone searched for, emails or tokens.
+    """
     if user:
         actor_id, org_id, ip = user.id, user.org_id, user.ip
     conn.execute(
         """
         INSERT INTO audit_logs
-            (actor_user_id, action, resource_type, resource_id, org_id, ip_address)
-        VALUES (%s, %s, %s, %s, %s, %s)
+            (actor_user_id, action, resource_type, resource_id, org_id, ip_address, details)
+        VALUES (%s, %s, %s, %s, %s, %s, %s)
         """,
-        (actor_id, action, resource_type, resource_id, org_id, ip),
+        (actor_id, action, resource_type, resource_id, org_id, ip, details and Jsonb(details)),
     )
 
 
-def log_action(user: User, action: str, resource_type: Optional[str] = None) -> None:
+def log_action(
+    user: User, action: str, resource_type: Optional[str] = None,
+    details: Optional[Dict[str, Any]] = None,
+) -> None:
     with transaction() as conn:
-        audit(conn, action, user, resource_type)
+        audit(conn, action, user, resource_type, details=details)
 
 
 def find_session_user(user_id: str, session_id: str, ip: Optional[str]) -> Optional[User]:
@@ -360,37 +376,59 @@ def _contains(text: str) -> str:
     return "%" + re.sub(r"([\\%_])", r"\\\1", text) + "%"
 
 
+@dataclass(frozen=True)
+class Filters:
+    """Which narratives to list, count or export. All that are set must match."""
+
+    language: Optional[str] = None
+    sub_county: Optional[str] = None
+    category: Optional[str] = None  # what the keywords suggest
+    label: Optional[str] = None  # what a person chose
+    review_status: Optional[str] = None  # "waiting" or the status of the review
+    date_from: Optional[date] = None
+    date_to: Optional[date] = None  # including that day
+    search: Optional[str] = None  # a piece of the text or of the ID, with or without "KB-NAR-"
+
+
+_DAY = f"(n.collected_at AT TIME ZONE '{TIME_ZONE}')::date"
+_CONDITIONS = {
+    "language": "lower(c.language) = lower(%(language)s)",
+    "sub_county": "lower(n.sub_county) = lower(%(sub_county)s)",
+    "category": "lower(c.prediction_label) = lower(%(category)s)",
+    "label": f"{HUMAN_LABEL} = %(label)s",
+    "review_status": f"{_REVIEW_STATUS} = %(review_status)s",
+    "date_from": f"{_DAY} >= %(date_from)s",
+    "date_to": f"{_DAY} <= %(date_to)s",
+    "search": "(c.body ILIKE %(search)s OR 'KB-NAR-' || n.id::text ILIKE %(search)s)",
+}
+
+
+def _matching(user: User, origins: Sequence[str], filters: Filters) -> Tuple[str, Dict[str, Any]]:
+    """FROM and WHERE for the narratives that match and that the user may see."""
+    chosen = {name: value for name, value in vars(filters).items() if value}
+    params = {
+        **chosen, "origins": list(origins), "org_id": user.org_id, "role": user.role, "id": user.id,
+    }
+    if filters.search:
+        params["search"] = _contains(filters.search)
+    where = " AND ".join(["n.origin = ANY(%(origins)s)", _VISIBLE, *(_CONDITIONS[n] for n in chosen)])
+    return f"""
+        FROM narratives n JOIN narrative_contents c ON c.narrative_id = n.id {_REVIEW}
+        {_consent_events("n.id")}
+        WHERE {where}
+    """, params
+
+
 def get_records(
     user: User,
     origins: Sequence[str] = SHOWN,
+    filters: Filters = Filters(),
     *,
-    language: Optional[str] = None,
-    sub_county: Optional[str] = None,
-    category: Optional[str] = None,
-    search: Optional[str] = None,
     limit: Optional[int] = None,
     offset: int = 0,
 ) -> List[Dict[str, Any]]:
-    """
-    Narratives of the given origins that the user may see, newest first.
-
-    `search` looks for a piece of the text or of the ID, with or without "KB-NAR-".
-    """
-    params: Dict[str, Any] = {
-        "origins": list(origins), "org_id": user.org_id, "role": user.role, "id": user.id,
-        "limit": limit, "offset": offset,
-    }
-    filters = ""
-    for column, value in (
-        ("c.language", language), ("n.sub_county", sub_county), ("c.prediction_label", category)
-    ):
-        if value:
-            name = column.split(".")[1]
-            filters += f" AND lower({column}) = lower(%({name})s)"
-            params[name] = value
-    if search:
-        filters += " AND (c.body ILIKE %(search)s OR 'KB-NAR-' || n.id::text ILIKE %(search)s)"
-        params["search"] = _contains(search)
+    """Narratives of the given origins that the user may see, newest first."""
+    matching, params = _matching(user, origins, filters)
     with transaction() as conn:
         rows = conn.execute(
             """
@@ -398,14 +436,14 @@ def get_records(
                    n.origin, n.is_synthetic, n.collected_at, c.body AS narrative, c.language,
                    """ + _LABEL + """ AS label, c.prediction_label, c.prediction_score,
                    c.stance AS discourse_stance, c.analysis,
-                   """ + _CONSENT_STATUS + """ AS consent_status
-            FROM narratives n JOIN narrative_contents c ON c.narrative_id = n.id
-            """ + _consent_events("n.id") + """
-            WHERE n.origin = ANY(%(origins)s) AND """ + _VISIBLE + filters + """
+                   """ + _CONSENT_STATUS + """ AS consent_status,
+                   """ + _REVIEW_STATUS + """ AS review_status,
+                   v.label AS review_label, v.stance AS review_stance
+            """ + matching + """
             ORDER BY n.collected_at DESC, n.id
             LIMIT %(limit)s OFFSET %(offset)s
             """,
-            params,
+            {**params, "limit": limit, "offset": offset},
         ).fetchall()
     for r in rows:
         analysis = r.pop("analysis")
@@ -414,6 +452,22 @@ def get_records(
         r["detected_markers"] = analysis.get("detected_markers", [])
         r["cultural_context_notes"] = analysis.get("cultural_context_notes", "")
     return rows
+
+
+def count_records(user: User, origins: Sequence[str], filters: Filters) -> int:
+    matching, params = _matching(user, origins, filters)
+    with transaction() as conn:
+        return conn.execute("SELECT count(*) AS n" + matching, params).fetchone()["n"]
+
+
+def count_reviews(user: User, origins: Sequence[str] = SHOWN) -> Dict[str, int]:
+    """How many narratives are waiting, verified, corrected and flagged."""
+    matching, params = _matching(user, origins, Filters())
+    with transaction() as conn:
+        rows = conn.execute(
+            f"SELECT {_REVIEW_STATUS} AS status, count(*) AS n {matching} GROUP BY 1", params
+        ).fetchall()
+    return {**dict.fromkeys(REVIEW_STATES, 0), **{r["status"]: r["n"] for r in rows}}
 
 
 def get_narrative_text(narrative_id: str, user: User) -> Optional[Dict[str, Any]]:

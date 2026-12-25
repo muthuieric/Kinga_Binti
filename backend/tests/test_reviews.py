@@ -1,0 +1,272 @@
+"""The review queue, reviews, and exports that follow the filters on the screen."""
+
+import csv
+import io
+import uuid
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import database
+from app.main import app
+from test_storage import SUBMISSION
+
+client = TestClient(app)
+FGM_TEXT = "Ukeketaji unaendelea kijijini"
+
+
+def as_user(user):
+    return TestClient(app, headers=user["headers"])
+
+
+def submit(who=client, **changes):
+    res = who.post("/api/narratives/submit", json={**SUBMISSION, "narrative": FGM_TEXT, **changes})
+    assert res.status_code == 201, res.text
+    return res.json()["narrative_id"]
+
+
+def review(narrative_id, who=client, **changes):
+    body = {"label": "FGM", "stance": "harm_reported", **changes}
+    return who.post(f"/api/reviews/{narrative_id}", json=body)
+
+
+def queue(who=client, **params):
+    res = who.get("/api/reviews/queue", params=params)
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+def ids(result):
+    return [item["narrative_id"] for item in result["items"]]
+
+
+@pytest.fixture
+def other_org(owner):
+    owner.execute("INSERT INTO organizations (name, slug) VALUES ('Reviews', 'reviews')")
+    return "reviews"
+
+
+# --- Queue ---------------------------------------------------------------------------------------
+
+
+def test_the_queue_is_oldest_first_and_gives_nothing_away():
+    stories = [submit(narrative=f"{FGM_TEXT} {i}") for i in range(3)]
+    result = queue(limit=2)
+    assert (result["total"], ids(result)) == (3, stories[:2])
+    assert ids(queue(limit=2, offset=2)) == stories[2:]
+    assert set(result["items"][0]) == {
+        "narrative_id", "narrative", "language", "sub_county", "date_collected", "is_synthetic",
+        "version",
+    }
+    assert review(stories[0]).status_code == 200
+    assert ids(queue()) == stories[1:]
+
+
+def test_samples_are_in_the_queue_only_on_request():
+    client.post("/api/narratives/seed-corpus?count=5")
+    story = submit()
+    assert ids(queue()) == [story]
+    result = queue(include_synthetic=True)
+    assert result["total"] == 6 and sum(i["is_synthetic"] for i in result["items"]) == 5
+
+
+def test_reviews_stay_within_the_organization(make_user, other_org):
+    story = submit()
+    stranger = as_user(make_user("reviewer", org=other_org))
+    assert queue(stranger) == {"total": 0, "items": []}
+    assert review(story, stranger).status_code == 404
+    assert review(uuid.uuid4()).status_code == 404
+    assert queue()["total"] == 1
+
+
+@pytest.mark.parametrize(
+    "role, allowed", [("field_worker", False), ("reviewer", True), ("coordinator", True)]
+)
+def test_who_may_review(make_user, role, allowed):
+    story, who = submit(), as_user(make_user(role))
+    expected = 200 if allowed else 403
+    assert who.get("/api/reviews/queue").status_code == expected
+    assert review(story, who).status_code == expected
+
+
+# --- Reviews -------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "label, stance, status, agrees",
+    [
+        ("FGM", "harm_reported", "verified", True),
+        ("FGM", "opposition_or_advocacy", "verified", True),
+        ("Other", "neutral_or_context", "corrected", False),
+        ("Not sure", "harm_reported", "flagged", None),
+        ("FGM", "needs_review", "flagged", True),
+    ],
+)
+def test_the_guess_is_shown_with_the_saved_review(label, stance, status, agrees):
+    story = submit(label="None")
+    saved = review(story, label=label, stance=stance, notes="  ").json()
+    guess = saved.pop("model_guess_snapshot")
+    assert guess["label"] == "FGM" and set(guess) == {"label", "score", "stance"}
+    assert saved == {
+        "narrative_id": story, "label": label, "stance": stance, "notes": None, "status": status,
+        "version": 1, "recorded_label": "None", "agrees": agrees,
+    }
+    [listed] = client.get("/api/narratives").json()
+    assert [listed[k] for k in ("review_status", "review_label", "review_stance")] == [
+        status, label, stance,
+    ]
+
+
+def test_two_reviewers_cannot_overwrite_each_other(make_user, owner):
+    story = submit()
+    first, second = as_user(make_user("reviewer")), as_user(make_user("reviewer"))
+    assert review(story, first).json()["version"] == 1
+    assert review(story, first).json()["version"] == 1  # the same again, after a lost answer
+    assert review(story, second).status_code == 409  # even with the same content
+    assert review(story, first, label="Other").status_code == 409
+    changed = review(story, second, label="Other", version=1).json()
+    assert (changed["version"], changed["status"]) == (2, "corrected")
+    assert review(story, second, version=5).status_code == 409
+    log = owner.execute(
+        "SELECT action, resource_id, details FROM audit_logs WHERE action LIKE 'review%' ORDER BY id"
+    ).fetchall()
+    assert log == [
+        ("review_created", story, {"status": "verified", "version": 1}),
+        ("review_changed", story, {"status": "corrected", "version": 2}),
+    ]
+
+
+def test_flagged_stories_can_get_a_second_look():
+    story = submit()
+    review(story, label="Not sure", stance="needs_review")
+    assert queue()["total"] == 0
+    [item] = queue(state="flagged")["items"]
+    assert (item["narrative_id"], item["version"]) == (story, 1)
+    review(story, version=1)
+    assert queue(state="flagged")["total"] == 0
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"label": "Harm"}, {"stance": "danger"}, {"notes": "x" * 501}, {"notes": "a\0"}, {"version": -1}],
+)
+def test_invalid_reviews_are_refused(changes):
+    assert review(submit(), **changes).status_code == 422
+    assert queue()["total"] == 1
+
+
+def test_a_withdrawal_deletes_the_review_too(owner):
+    story = submit()
+    review(story, notes="Private note")
+    assert client.post(f"/api/ethics/withdraw-consent/{story}").status_code == 200
+    assert owner.execute("SELECT count(*) FROM narrative_reviews").fetchone() == (0,)
+    assert review(story, version=1).status_code == 404
+
+
+def test_reviews_and_their_log_never_hold_what_was_said(owner):
+    story = submit()
+    review(story, notes="Private note")
+    queue()
+    for table in ("audit_logs", "narrative_reviews"):
+        assert FGM_TEXT not in str(owner.execute(f"SELECT * FROM {table}").fetchall())
+    assert "Private note" not in str(owner.execute("SELECT * FROM audit_logs").fetchall())
+
+
+def test_a_review_that_cannot_be_logged_is_not_saved(break_step, owner):
+    story = submit()
+    break_step("INSERT", "audit_logs")
+    assert review(story).status_code == 503
+    assert owner.execute("SELECT count(*) FROM narrative_reviews").fetchone() == (0,)
+
+
+def test_accuracy_uses_the_label_of_the_reviewer():
+    def report():
+        r = client.get("/api/narratives/validation-report").json()
+        return r["total_evaluated"], r["accuracy"], r["reviewed"], r["reviews"]
+
+    wrong, unsure = submit(label="None"), submit(label="FGM")
+    counts = {"waiting": 2, "verified": 0, "corrected": 0, "flagged": 0}
+    assert report() == (2, 0.5, 0, counts)
+    review(wrong)
+    review(unsure, label="Not sure")
+    assert report() == (1, 1.0, 1, {**counts, "waiting": 0, "verified": 1, "flagged": 1})
+    assert client.get("/api/narratives/lexicon-evaluation").json()["total_evaluated"] == 1
+    assert client.get("/api/stats").json()["by_review"] == {"verified": 1, "flagged": 1}
+
+
+# --- Filters and exports ---------------------------------------------------------------------------
+
+
+def test_the_export_has_exactly_what_the_filters_show():
+    submit(recorded_at="2026-03-01T20:59:00Z")  # still 1 March in Kenya
+    second = submit(
+        recorded_at="2026-03-01T21:00:00Z", language="English", sub_county="Kajiado West",
+        label="Other", narrative="A meeting about water",
+    )
+    client.post("/api/narratives/seed-corpus?count=5")
+    review(second, label="None", stance="neutral_or_context")
+    for filters, expected in (
+        ({}, 2), ({"include_synthetic": True}, 7),
+        ({"date_from": "2026-03-02"}, 1), ({"date_to": "2026-03-01"}, 1),
+        ({"date_from": "2026-03-01", "date_to": "2026-03-02"}, 2),
+        ({"language": "English"}, 1), ({"sub_county": "Kajiado West"}, 1), ({"category": "FGM"}, 1),
+        ({"label": "None"}, 1 + (SUBMISSION["label"] == "None")), ({"label": "Other"}, 0),
+        ({"review_status": "waiting"}, 1), ({"review_status": "verified"}, 1),
+        ({"search": "water"}, 1), ({"search": "water", "language": "Maa"}, 0),
+    ):
+        listed = client.get("/api/narratives", params=filters).json()
+        assert len(listed) == expected, filters
+        assert client.get("/api/export/count", params=filters).json() == {"count": expected}
+        exported = client.get("/api/export", params=filters)
+        assert exported.json() == listed and exported.headers["x-record-count"] == str(expected)
+        rows = list(csv.DictReader(io.StringIO(
+            client.get("/api/export", params={**filters, "format": "csv"}).text, newline="")))
+        assert [r["narrative_id"] for r in rows] == [r["narrative_id"] for r in listed]
+
+
+@pytest.mark.parametrize("filters", [{"date_from": "soon"}, {"review_status": "x"}, {"label": "x"}])
+def test_a_wrong_filter_never_exports_everything(filters):
+    submit()
+    for path in ("/api/narratives", "/api/export", "/api/export/count", "/export"):
+        assert client.get(path, params=filters).status_code == 422, path
+
+
+def test_csv_has_the_text_only_on_request():
+    submit()
+    plain = client.get("/api/export?format=csv").text
+    assert "narrative_id" in plain and "review_status" in plain
+    assert "narrative," not in plain.replace("\r\n", ",") and "keketaji" not in plain
+    assert FGM_TEXT in client.get("/api/export?format=csv&include_text=true").text
+
+
+def test_exports_are_logged_without_the_search(owner):
+    submit()
+    client.get("/api/export", params={"search": "Ukeketaji", "language": "Swahili", "format": "csv"})
+    client.get("/api/export")
+    log = owner.execute(
+        "SELECT details FROM audit_logs WHERE action = 'narratives_exported' ORDER BY id"
+    ).fetchall()
+    base = {"includes_synthetic": False}
+    assert [r[0] for r in log] == [
+        {**base, "format": "csv", "includes_text": False,
+         "count": 1 if SUBMISSION["language"] == "Swahili" else 0,
+         "filters": {"language": "Swahili", "search": True}},
+        {**base, "format": "json", "count": 1, "includes_text": True, "filters": {}},
+    ]
+
+
+def test_field_workers_learn_nothing_from_reviews(make_user):
+    worker = as_user(make_user("field_worker"))
+    review(submit(worker))
+    [mine] = worker.get("/api/narratives").json()
+    assert [mine[k] for k in ("review_status", "review_label", "review_stance")] == [None] * 3
+    assert worker.get("/api/stats").json()["by_review"] == {}
+    for filters in ({"review_status": "corrected"}, {"label": "FGM"}):
+        assert worker.get("/api/narratives", params=filters).status_code == 403
+    assert worker.get("/api/export/count").status_code == 403
+
+
+def test_the_app_role_cannot_delete_reviews():
+    with pytest.raises(database.StorageError):
+        with database.transaction() as conn:
+            conn.execute("DELETE FROM narrative_reviews")

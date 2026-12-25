@@ -363,7 +363,7 @@ def test_users_only_reach_their_own_organization(make_user, other_org):
     assert len(boss.get("/api/export").json()) == 1 and stranger.get("/api/export").json() == []
     assert stranger.get("/api/narratives/validation-report").json()["total_evaluated"] == 0
     points = stranger.get("/api/narratives/geographic-heatmap").json()["data_points"]
-    assert sum(p["narrative_count"] for p in points) == 0
+    assert sum(p["total"] for p in points) == 0
     assert stranger.get("/api/ethics/audit-ledger").json()["total_records"] == 0
     # The answer does not reveal that the record exists.
     assert stranger.post(f"/api/ethics/withdraw-consent/{nid}").status_code == 404
@@ -397,8 +397,10 @@ def test_field_workers_never_get_the_analysis(make_user):
             stats[k] for k in ("by_category", "by_stance", "signals_by_sub_county")
         ]
 
-    assert seen(worker) == [None] * 5 + [{}] * 3
-    assert seen(reviewer)[0] == "FGM" and None not in seen(reviewer) and {} not in seen(reviewer)
+    assert seen(worker) == [None] * len(ANALYSIS_FIELDS) + [{}] * 3
+    shown = seen(reviewer)
+    assert shown[0] == "FGM" and None not in shown[:6] and {} not in shown
+    assert shown[6:8] == [None, None]  # not reviewed yet
     assert reviewer.post("/api/narratives/submit", json=SUBMISSION).json()["analysis"]
     # What a category filter finds would give it away.
     assert worker.get("/api/narratives", params={"category": "FGM"}).status_code == 403

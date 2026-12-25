@@ -1,0 +1,40 @@
+"""Reviewers read a narrative and decide for themselves, before they see what the keywords suggest."""
+
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException, Query, status
+
+from .. import reviews
+from ..schemas import QueueItem, ReviewQueue, ReviewResult, ReviewSubmission
+from ..security import CurrentUser
+
+router = APIRouter(prefix="/reviews", tags=["Reviews"])
+
+
+@router.get("/queue", response_model=ReviewQueue)
+def review_queue(
+    user: CurrentUser,
+    state: Literal["waiting", "flagged"] = Query("waiting", description="Flagged: for a second look"),
+    include_synthetic: bool = Query(False, description="Also return generated samples and test records"),
+    limit: int = Query(10, ge=1, le=50),
+    offset: int = Query(0, ge=0, le=1_000_000),
+):
+    """Narratives of the user's organization that need a review, oldest first."""
+    total, items = reviews.get_queue(user, state, include_synthetic, limit, offset)
+    return ReviewQueue(total=total, items=[QueueItem(**item) for item in items])
+
+
+@router.post("/{narrative_id}", response_model=ReviewResult)
+def submit_review(narrative_id: UUID, review: ReviewSubmission, user: CurrentUser):
+    """
+    Saves a review and answers with what the keywords had suggested. `version` is the one that the
+    reviewer saw: if somebody else has saved a review since, this is refused with 409.
+    """
+    try:
+        saved = reviews.save_review(str(narrative_id), review, user)
+    except reviews.ReviewChanged:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Someone else has already reviewed this story.")
+    if not saved:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This story no longer exists.")
+    return saved

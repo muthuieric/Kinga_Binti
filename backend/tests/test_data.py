@@ -68,22 +68,39 @@ def test_filters_run_before_paging():
         assert texts(search=wanted) == ["Emuratare_e nkoitoi"]
 
 
-def test_signals_per_sub_county():
-    submit(narrative="Ukeketaji umefanyika")
-    submit(narrative="Komesha ukeketaji, tetea elimu kwa wasichana na haki za watoto")
+def review(narrative_id, label="FGM", stance="harm_reported", version=0):
+    body = {"label": label, "stance": stance, "version": version}
+    return client.post(f"/api/reviews/{narrative_id}", json=body)
+
+
+def test_signals_count_only_what_reviewers_found():
+    def signals():
+        return client.get("/api/stats").json()["signals_by_sub_county"]
+
+    ids = [submit(narrative="Ukeketaji umefanyika") for _ in range(6)]
     submit(sub_county="Kajiado West")
-    listed = client.get("/api/narratives").json()
-    signals = client.get("/api/stats").json()["signals_by_sub_county"]
-    assert set(signals) == {"Narok North", "Kajiado West"}
-    for place, counts in signals.items():
-        here = [r for r in listed if r["sub_county"] == place]
-        assert counts == {
-            "total": len(here),
-            "fgm": sum(r["prediction_label"] == "FGM" for r in here),
-            "child_marriage": sum(r["prediction_label"] == "Child marriage" for r in here),
-            "advocacy": sum("Challenging" in r["discourse_stance"] for r in here),
-        }
-    assert signals["Narok North"]["fgm"] == 2
+    # The keywords found FGM six times, but nobody has read the stories yet.
+    nothing = {"harm": 0, "advocacy": 0, "neutral": 0, "harm_fgm": 0, "harm_child_marriage": 0,
+               "enough": False}
+    assert signals() == {
+        "Narok North": {**nothing, "total": 6, "needs_review": 6},
+        "Kajiado West": {**nothing, "total": 1, "needs_review": 1},
+    }
+    review(ids[0])
+    review(ids[1], "Child marriage")
+    review(ids[2], "FGM", "opposition_or_advocacy")  # never counted as harm
+    review(ids[3], "None", "neutral_or_context")
+    review(ids[4], "Not sure", "needs_review")
+    expected = {"total": 6, "harm": 2, "advocacy": 1, "neutral": 1, "needs_review": 2,
+                "harm_fgm": 1, "harm_child_marriage": 1, "enough": False}
+    assert signals()["Narok North"] == expected
+    review(ids[5])
+    expected.update(harm=3, harm_fgm=2, needs_review=1, enough=True)
+    assert signals()["Narok North"] == expected
+    points = client.get("/api/narratives/geographic-heatmap").json()["data_points"]
+    here = {p["sub_county"]: p for p in points}
+    assert expected.items() <= here["Narok North"].items()
+    assert here["Narok East"]["total"] == 0 and "risk_index" not in here["Narok East"]
 
 
 # --- Export --------------------------------------------------------------------------------------
@@ -96,7 +113,7 @@ def test_exported_text_is_never_a_formula(start):
     submit(narrative=text, source_org=org)
     stored = client.get("/api/export").json()[0]["narrative"]  # JSON keeps the text as it is
     assert stored == text.strip()
-    [row] = csv.DictReader(io.StringIO(client.get("/api/export?format=csv").text, newline=""))
+    [row] = csv.DictReader(io.StringIO(client.get("/api/export?format=csv&include_text=true").text, newline=""))
     assert row["narrative"] == "'" + stored
     assert row["source_org"] == "'=1+1"
     assert float(row["prediction_score"]) > 0
