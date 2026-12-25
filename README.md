@@ -27,8 +27,8 @@ Narratives can be entered in **English**, **Swahili (Kiswahili)** or **Maa**, ar
 2. **Consent gate** — Submissions without explicit consent (`consent_given: false`) are rejected immediately with HTTP 400. Nothing is stored or analysed without it.
 3. **Trilingual NLP analysis** — The backend matches the text against keyword lexicons for English, Swahili and Maa dialect terms; no trained model is involved yet. It returns a suggested category (FGM / Child Marriage / Other harmful norm / None), a score with per-class breakdown, detected cultural markers, and a stance. Keywords cannot tell support from survivor testimony or denial, so matches without advocacy terms are marked **Needs review** for a person to assess. Everyday uses such as "cutting trees" or "nywele kukatwa" do not count as FGM, but are still marked for review. "Mahali" (place) counts as bride price only in phrases such as "mahali kulipwa", where it stands for "mahari".
 4. **Explainable result** — For reviewers, coordinators and admins, the frontend highlights detected terms directly on the narrative text with weights and translations, so the reasoning behind a classification is visible. Field workers never get the analysis, because the narrator is often next to them: the server leaves it out of its replies to them.
-5. **Review & validate** — Predictions can be compared against human ground-truth annotations. Narratives labelled "Not sure" are left out. The validation view reports agreement (Cohen's Kappa), Macro F1, and a confusion matrix.
-6. **Explore & export** — All narratives are searchable and filterable (by language, sub-county, category) in an archive view, mappable as a geographic heatmap of risk and practice prevalence, and exportable as CSV or JSON for offline review.
+5. **Review** — A reviewer reads each story in the review queue and says what it is about, and whether it reports harm, speaks against the practice, or neither. The app's guess is shown only after that answer is saved. The accuracy page compares the guesses with these answers, and warns while there are fewer than 30 stories to compare. "Not sure" is left out.
+6. **Signals & downloads** — "Signals recorded" counts per sub-county what reviewers found, without a risk level; with fewer than 5 reviewed stories it says "Too few stories to tell". Stories can be searched and filtered, and downloaded with exactly the filters on the screen: as a table without the story text (CSV), or with the full text (JSON) after a second confirmation.
 7. **Works offline** — If the server cannot be reached, narratives are kept encrypted on the phone or in the browser and sent later. See [Offline use](#offline-use).
 
 ### Key capabilities
@@ -59,9 +59,10 @@ The navigation bar shows the pages your role can open, next to the connection ba
 | Dashboard | `/dashboard` | Every role | Figures on the narratives you can see |
 | Capture | `/capture` | Every role | Consent, then the narrative form. The analysis is shown after saving, but not to field workers |
 | Translate | `/translate` | Every role | English → Maasai translation |
-| Explorer | `/explorer` | Every role | Search, filter and open narratives. Withdrawing consent and exporting are here, for the roles that may |
-| Risk map | `/map` | Reviewer, coordinator, admin | Risk and practice prevalence by sub-county |
-| Validation | `/validation` | Reviewer, coordinator, admin | Agreement with human labels (Cohen's Kappa, Macro F1) |
+| Review stories | `/review` | Reviewer, coordinator, admin | Read one story at a time and answer before seeing the app's guess. Reviewers start here |
+| Stories | `/explorer` | Every role | Search, filter and open stories. Withdrawing consent and downloading are here, for the roles that may |
+| Signals recorded | `/map` | Reviewer, coordinator, admin | Counts of what reviewers found, by sub-county |
+| Accuracy | `/validation` | Reviewer, coordinator, admin | How often the app's guess matches people's answers. Cohen's Kappa and Macro F1 are under "Technical details" |
 | Ethics ledger | `/ethics` | Coordinator, admin | When consent was given and withdrawn |
 | Users | `/admin/users` | Admin | Add users, change roles, set temporary passwords, deactivate accounts |
 
@@ -174,7 +175,9 @@ The web app's texts are in `frontend/src/shared/messages/`: `en.ts`, `sw.ts` and
 │   │   │   └── corpus_generator.py # Synthetic corpus generation
 │   │   └── routers/
 │   │       ├── auth.py             # Login, sessions, users
-│   │       ├── narratives.py       # Submit, list, batch import, validation, heatmap
+│   │       ├── narratives.py       # Submit, list, batch import, validation, signals
+│   │       ├── reviews.py          # Review queue and reviews
+│   │       ├── filters.py          # Filters shared by the list and the export
 │   │       ├── export.py           # CSV / JSON export
 │   │       ├── stats.py            # Aggregated corpus statistics
 │   │       ├── ethics.py           # Consent audit ledger and withdrawal
@@ -210,8 +213,11 @@ The web app's texts are in `frontend/src/shared/messages/`: `en.ts`, `sw.ts` and
 | `POST` | `/api/narratives/batch-import` | Bulk import of annotated records for validation |
 | `GET` | `/api/narratives/validation-report` | Agreement metrics (Cohen's Kappa, Macro F1, confusion matrix) |
 | `GET` | `/api/narratives/lexicon-evaluation` | Scores the current keyword lexicon against human labels of field narratives, overall and in `groups` (2–10) to show the variation. No model is trained, so this is not cross-validation |
-| `GET` | `/api/narratives/geographic-heatmap` | Aggregated per-sub-county risk and practice prevalence |
-| `GET` | `/api/export` (alias: `/export`) | Data export as `format=csv` or `format=json` |
+| `GET` | `/api/narratives/geographic-heatmap` | What reviewers found, counted per sub-county. No risk level |
+| `GET` | `/api/reviews/queue` | Stories to review, oldest first, without the app's guess. `state=flagged` for those set aside |
+| `POST` | `/api/reviews/{narrative_id}` | Save a review (`label`, `stance`, `notes`, `version`) and get the app's guess. 409 if someone else was faster |
+| `GET` | `/api/export` (alias: `/export`) | `format=csv` or `format=json`, with the same filters as `GET /api/narratives`. CSV has no story text unless `include_text=true` |
+| `GET` | `/api/export/count` | How many stories such an export contains |
 | `GET` | `/api/stats` | Aggregated corpus statistics (languages, categories, sub-counties, signals per sub-county, consent status). Categories, stances and signals are empty for field workers |
 | `GET` | `/api/ethics/audit-ledger` | Read-only ledger of consent records (coordinators and admins) |
 | `GET` | `/api/ethics/ledger-check` | Checks the signatures of the consent log (coordinators and admins) |
@@ -265,7 +271,7 @@ own organization, and field workers only the ones they recorded.
 |---|---|---|---|---|
 | Record and read narratives | own only | yes | yes | yes |
 | See the analysis | | yes | yes | yes |
-| Map and validation figures | | yes | yes | yes |
+| Review stories, signals and accuracy | | yes | yes | yes |
 | Withdraw consent | own only | | yes | yes |
 | Export, consent ledger | | | yes | yes |
 | Manage users | | | | yes |
@@ -278,8 +284,9 @@ docker compose exec backend python -m scripts.create_admin       # on a server
 ```
 
 Users added by an admin get a temporary password that they must replace. Logins, failed logins,
-reads, exports, withdrawals and user changes are recorded in `audit_logs`, without narrative text,
-passwords or tokens. Sample data can only be generated in development.
+reads, reviews, exports, withdrawals and user changes are recorded in `audit_logs`, without narrative
+text, passwords or tokens. For an export the log also has its format, filters and number of stories,
+but only that a search was used, not the words. Sample data can only be generated in development.
 
 ### Consent enforcement
 Submissions lacking explicit informed consent are rejected with HTTP 400:
