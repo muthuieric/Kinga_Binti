@@ -278,6 +278,7 @@ it("says known problems in the user's language and shows others as they are", ()
   const wrong = "The email or password is wrong.";
   expect(explain(t, new Error(wrong))).toBe(t("errLogin"));
   expect(localize(t, `${NOT_SAVED} ${wrong}`)).toBe(`${t("errNotSaved")} ${t("errLogin")}`);
+  expect(localize(t, "Translation disabled via TRANSLATOR_ENABLED=false.")).toBe(t("errNoAI"));
   expect(explain(t, new Error("db down"))).toBe("db down");
   expect(explain(t, "?", "fallback")).toBe("fallback");
 });

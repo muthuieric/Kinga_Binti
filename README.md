@@ -23,21 +23,21 @@ Narratives can be entered in **English**, **Swahili (Kiswahili)** or **Maa**, ar
 
 ## 1. How It Works
 
-1. **Capture** — A field worker asks for consent and confirms it in the web or phone form; until then every other field is locked. Then they enter the narrative, its language (English, Swahili or Maa), age band, gender, sub-county, partner organisation, and a practice label ("Not sure" is allowed). The form suggests no answers. On the web, audio capture with in-browser recording and transcription preview is available for narrators who speak rather than type.
+1. **Record a story** — A field worker asks for consent and confirms it in the web or phone form; until then every other field is locked. Then they enter the narrative, its language (English, Swahili or Maa), age band, gender, sub-county, partner organisation, and a practice label ("Not sure" is allowed). The form suggests no answers. On the web, audio capture with in-browser recording and transcription preview is available for narrators who speak rather than type.
 2. **Consent gate** — Submissions without explicit consent (`consent_given: false`) are rejected immediately with HTTP 400. Nothing is stored or analysed without it.
 3. **Trilingual NLP analysis** — The backend matches the text against keyword lexicons for English, Swahili and Maa dialect terms; no trained model is involved yet. It returns a suggested category (FGM / Child Marriage / Other harmful norm / None), a score with per-class breakdown, detected cultural markers, and a stance. Keywords cannot tell support from survivor testimony or denial, so matches without advocacy terms are marked **Needs review** for a person to assess. Everyday uses such as "cutting trees" or "nywele kukatwa" do not count as FGM, but are still marked for review. "Mahali" (place) counts as bride price only in phrases such as "mahali kulipwa", where it stands for "mahari".
-4. **Explainable result** — For reviewers, coordinators and admins, the frontend highlights detected terms directly on the narrative text with weights and translations, so the reasoning behind a classification is visible. Field workers never get the analysis, because the narrator is often next to them: the server leaves it out of its replies to them.
+4. **Explainable result** — For reviewers, coordinators and admins, "What the app noticed" marks the detected words in the story. It is closed at first, because the narrator may still see the screen; weights and scores are under "Technical details". Field workers never get the analysis, because the narrator is often next to them: the server leaves it out of its replies to them.
 5. **Review** — A reviewer reads each story in the review queue and says what it is about, and whether it reports harm, speaks against the practice, or neither. The app's guess is shown only after that answer is saved. The accuracy page compares the guesses with these answers, and warns while there are fewer than 30 stories to compare. "Not sure" is left out.
 6. **Signals & downloads** — "Signals recorded" counts per sub-county what reviewers found, without a risk level; with fewer than 5 reviewed stories it says "Too few stories to tell". Stories can be searched and filtered, and downloaded with exactly the filters on the screen: as a table without the story text (CSV), or with the full text (JSON) after a second confirmation.
 7. **Works offline** — If the server cannot be reached, narratives are kept encrypted on the phone or in the browser and sent later. See [Offline use](#offline-use).
 
 ### Key capabilities
 
-- **Interface languages** — The public home page, Login, Dashboard, Capture and Explorer are in English and Kiswahili. The other pages are English, apart from the navigation. The Kiswahili texts are drafts by the developers. Maa has a few unchecked menu labels, marked as such on screen, and shows Kiswahili for the rest. See [Translating the interface](#translating-the-interface).
+- **Interface languages** — All pages of the web app and all screens of the phone app are in English and Kiswahili. The Kiswahili texts are drafts by the developers, and a Kiswahili speaker must check them before field use, above all those about consent, withdrawal and safeguarding. Maa has a few unchecked labels, marked as such on screen, and shows Kiswahili for the rest. See [Translating the interface](#translating-the-interface).
 - **Oral narrative capture** — In-browser recording with playback. Transcribed on your own server, never by the browser's speech recognition, which would send voices to a third party. Recordings are not kept.
-- **Explainable AI (XAI) token highlighter** — Token-level visual breakdown of dialect terms, semantic weights, and translations on the narrative.
+- **Words the app noticed** — Marked in the story, with their translations and weights.
 - **Field validation** — Automated comparison of NLP predictions against community annotations, with Cohen's Kappa and Macro F1.
-- **Narrative explorer & audit archive** — Searchable repository with sub-county filters and a signed consent log.
+- **Stories and consent records** — Searchable stories with sub-county filters and a signed consent log.
 - **Consent withdrawal** — Consent can be withdrawn from a narrative's record, which deletes the narrative.
 - **Logins and roles** — Everyone logs in, and sees only what their role and organization allow.
 
@@ -51,27 +51,27 @@ Open **http://localhost:3000** during local development, or `https://YOUR_DOMAIN
 
 ### Pages
 
-The navigation bar shows the pages your role can open, next to the connection badge, the language switcher (English, Swahili, Maa) and your account.
+One bar stays at the top of every page, with **Help now**, **Hide** and **Menu**. On wide screens it also shows the main pages of your role. The menu has all other pages your role can open, the language (English, Kiswahili, Maa), your password and **Log out**. A strip below the bar appears only while you are offline or stories are waiting.
 
 | Page | URL path | Who | What it does |
 |------|----------|-----|--------------|
 | Home | `/` | Anyone, without a login | How stories are recorded, what a narrator consents to, and how to withdraw. Shows no data |
-| Dashboard | `/dashboard` | Every role | Figures on the narratives you can see |
-| Capture | `/capture` | Every role | Consent, then the narrative form. The analysis is shown after saving, but not to field workers |
-| Translate | `/translate` | Every role | English → Maasai translation |
+| Overview | `/dashboard` | Every role | Figures on the stories you can see |
+| Record a story | `/capture` | Every role | Consent, then the story and its details. The analysis is shown after saving, but not to field workers |
+| Translate | `/translate` | Every role | Drafts of outreach messages (English to Maa or Kiswahili, Kiswahili to English). Every Maa draft says that a Maa speaker must check it. A failed translation shows an error, never a word-by-word text |
 | Review stories | `/review` | Reviewer, coordinator, admin | Read one story at a time and answer before seeing the app's guess. Reviewers start here |
 | Stories | `/explorer` | Every role | Search, filter and open stories. Withdrawing consent and downloading are here, for the roles that may |
 | Signals recorded | `/map` | Reviewer, coordinator, admin | Counts of what reviewers found, by sub-county |
 | Accuracy | `/validation` | Reviewer, coordinator, admin | How often the app's guess matches people's answers. Cohen's Kappa and Macro F1 are under "Technical details" |
-| Ethics ledger | `/ethics` | Coordinator, admin | When consent was given and withdrawn |
-| Users | `/admin/users` | Admin | Add users, change roles, set temporary passwords, deactivate accounts |
+| Consent records | `/ethics` | Coordinator, admin | When consent was given and withdrawn. Not proof of legal compliance |
+| Users | `/admin/users` | Admin | Add users, change roles, set temporary passwords, deactivate accounts. These three ask for a confirmation first |
 
 ### Recording a story
 
 Four screens, the same in the web and the phone app:
 
 1. **Consent.** Read the script aloud, in English or Kiswahili, and tap **Yes** or **No**. Nothing can be written or recorded before a yes. A later no deletes what was written.
-2. **Story.** Write it, or record the voice. Recordings are transcribed on your own server only and are not kept. If that fails, **Transcribe again** repeats it.
+2. **Story.** Write it, or record the voice. Recordings are transcribed on your own server only and are not kept. If that fails, **Try the recording again** repeats it.
 3. **Details.** Nothing is filled in except the sub-county and language you used last, which are remembered for each user on the device. "Under 18" shows a notice: the partner organisation has to confirm its policy before field use.
 4. **Saved.** Shows the withdrawal code and **Record another**. Giving the code to the narrator is optional.
 
@@ -98,7 +98,7 @@ The button is on every page, also without a login. Everything it shows, in both 
 
 ### Offline use
 
-If the server cannot be reached, a submitted narrative waits on the device. The phone app and the web app show how many are waiting, send them when the connection is back, and delete each copy once the server has confirmed it. Reviewers find it in the archive afterwards.
+If the server cannot be reached, a submitted narrative waits on the device. The phone app and the web app show how many are waiting, send them when the connection is back, and delete each copy once the server has confirmed it. Reviewers find it in the review queue afterwards.
 
 | | Phone app | Web app |
 |---|---|---|
@@ -115,7 +115,7 @@ If the server cannot be reached, a submitted narrative waits on the device. The 
 
 ### Translating the interface
 
-The web app's texts are in `frontend/src/shared/messages/`: `en.ts`, `sw.ts` and `maa.ts`. The language is remembered in the browser. The server always receives the English form values, so records stay comparable. The phone app is in English only.
+The web app's texts are in `frontend/src/shared/messages/`: `en.ts`, `sw.ts` and `maa.ts`. The language is remembered in the browser. The server always receives the English form values, so records stay comparable. Both apps use the same files.
 
 - **Kiswahili** (`sw.ts`) is complete but was drafted by the developers. A Kiswahili speaker should check it, above all the texts about consent and withdrawal.
 - **Maa** (`maa.ts`) has only short menu labels, and no Maa speaker has checked them. The app says so while Maa is selected and shows Kiswahili for everything else. Texts about consent, withdrawal or deleting must not be added before a Maa speaker has written or confirmed them; a test enforces this. Change that test together with the confirmed texts.

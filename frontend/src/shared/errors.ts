@@ -50,6 +50,8 @@ const KNOWN: Record<string, Key> = {
 export function localize(t: Translate, message: string): string {
   if (message.startsWith(NOT_SAVED))
     return `${t("errNotSaved")} ${localize(t, message.slice(NOT_SAVED.length).trim())}`.trim();
+  // Written for whoever runs the server, who finds the same text in its log.
+  if (/_ENABLED=|not installed|Missing Python/.test(message)) return t("errNoAI");
   return KNOWN[message] ? t(KNOWN[message]) : message;
 }
 

@@ -187,7 +187,7 @@ export function SiteHeader() {
           href="/"
           onClick={close}
           aria-label={`Kinga Binti, ${t("home")}`}
-          className="flex min-h-12 shrink-0 items-center gap-2.5"
+          className="flex min-h-12 min-w-12 shrink-0 items-center gap-2.5"
         >
           <span
             aria-hidden

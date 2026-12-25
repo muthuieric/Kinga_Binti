@@ -91,6 +91,20 @@
   button {
     min-width: 3rem;
   }
+  /* Also where the summary is a flex box, which has no arrow of its own. */
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::before {
+    content: "▸" / "";
+    margin-right: 0.5rem;
+  }
+  details[open] > summary::before {
+    content: "▾" / "";
+  }
   h1,
   h2,
   h3 {

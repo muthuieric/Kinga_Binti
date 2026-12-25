@@ -82,7 +82,7 @@ function LedgerRow({ entry, onWithdrawn, onNotFound }: LedgerRowProps) {
       >
         {entry.status === "granted" ? "✓" : "?"}
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-[calc(100%-4rem)] sm:basis-0">
         <p className="font-mono text-sm break-all">{entry.pseudonymised_token}</p>
         <p className="text-sm">
           {t("consent")}: {t(`consent_${entry.status}`)}

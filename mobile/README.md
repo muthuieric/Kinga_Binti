@@ -1,6 +1,6 @@
 # Kinga Binti Mobile (React Native / Expo SDK 58)
 
-Mobile client for the Kinga Binti FastAPI backend. Web-matching UI (colors/theme), consent-gated narrative capture + NLP analysis, English→Maa translation, archive, and corpus stats.
+Mobile client for the Kinga Binti backend: recording stories with consent, the stories stored so far, an overview, and drafts of outreach messages.
 
 ## Run (mobile + backend)
 ```bash
@@ -29,17 +29,18 @@ npx expo start -c    # scan QR with Expo Go (SDK 58)
 - `http://` works only in development and for local network addresses. Release builds refuse any address that is not `https://`.
 
 ## Capabilities
-- **Login:** required for everything; log out from the header.
-- **Home:** backend connectivity/status, web-style hero/roles and trust info.
+- **Login:** required for everything.
+- **Home:** starts a recording, shows what is waiting, and explains what narrators consent to.
 - **Recording a story:** four steps with consent first, text or voice, and encrypted drafts; see [Recording a story](../README.md#recording-a-story). Without a connection the story waits encrypted on the phone; see [Offline use](../README.md#offline-use).
 - **Privacy:** the app covers itself when it leaves the screen, and blocks screenshots; see [Privacy on the screen](../README.md#privacy-on-the-screen).
-- **Translate:** English→Maa as a [background job](../README.md#background-jobs) (draft aid; the first one takes minutes on a CPU, and the worker must be running; review by Maa speaker).
-- **Archive:** lists `/api/narratives` (field workers see their own) and withdraws consent.
-- **Stats:** shows `/api/stats` (totals, language/category/sub-county/stance).
+- **Stories:** the stored stories (field workers see their own), and withdrawal of consent.
+- **Overview:** totals, and for reviewers, coordinators and admins what reviewers found.
+- **More:** Translate, the language (English, Kiswahili, Maa), **Change password**, **Log out**, and **Technical details** with the server's address and status. Translations are [background jobs](../README.md#background-jobs): the first one takes minutes, and the worker must be running. Every Maa draft says that a Maa speaker must check it.
+- Reviewing, signals, accuracy, consent records and accounts are in the web app only.
 
 ## Stack & config
 - Expo SDK 58, React Native 0.88, React 19, React Navigation (tabs), New Architecture enabled.
-- Theming: `src/theme.ts` (web-matched palette), branded header with shuka stripe.
+- Colours: `../frontend/src/shared/palette.ts`, the same as in the web app. Icon: `assets/`.
 - API client: `src/api/client.ts` (timeouts, clear network errors). App config: `app.json`.
 - Offline: `src/vault.ts` (encryption), `src/outboxStore.ts` and `src/draftStore.ts` (files), `src/outbox.ts` (when to send).
 - Covering the app: `src/lock.ts` and `src/components/LockScreen.tsx`. Voice: `src/useVoice.ts`.
