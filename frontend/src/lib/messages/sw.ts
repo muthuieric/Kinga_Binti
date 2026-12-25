@@ -60,6 +60,7 @@ export const sw: Record<Key, string> = {
   opt_other: "Nyingine",
   opt_preferNot: "Sipendi kusema",
   opt_none: "Hakuna",
+  opt_notSure: "Sina uhakika",
   opt_swahili: "Kiswahili",
   opt_childMarriage: "Ndoa za utotoni",
   cat_fgm: "Ukeketaji",

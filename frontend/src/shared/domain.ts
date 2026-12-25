@@ -15,7 +15,9 @@ export const BACKEND_LABEL: Record<Category, string> = {
   none: "None",
 };
 
-export const LABELS = Object.values(BACKEND_LABEL);
+/** For a field worker who cannot tell. Such narratives are left out of the accuracy figures. */
+export const LABEL_NOT_SURE = "Not sure";
+export const LABELS = [...Object.values(BACKEND_LABEL), LABEL_NOT_SURE];
 
 /** Maps any backend label or breakdown key to a category; unknown values become "none". */
 export function toCategory(label: string | undefined): Category {

@@ -147,7 +147,7 @@ def files(old, tmp_path):
 def test_rollback_keeps_new_records_and_withdrawals(old, files, tmp_path):
     data, ids = old
     migrate(data, json.loads(json.dumps(migrate(data))))
-    new = client.post("/api/narratives/submit", json={**SUBMISSION, "narrative": "Simulizi mpya"}).json()
+    new = client.post("/api/narratives/submit", json={**SUBMISSION, "label": "Not sure", "narrative": "Simulizi mpya"}).json()
     gone = client.post("/api/narratives/submit", json=SUBMISSION).json()
     for nid in (ids["unknown"], gone["narrative_id"]):
         assert client.post(f"/api/ethics/withdraw-consent/{nid}").status_code == 200
@@ -162,6 +162,7 @@ def test_rollback_keeps_new_records_and_withdrawals(old, files, tmp_path):
     assert result.metadata.keys() == (backup.metadata.keys() - {ids["unknown"]}) | {new["narrative_id"]}
     assert result.docs[ids["sample"]] == backup.docs[ids["sample"]]
     assert result.docs[new["narrative_id"]]["narrative"] == "Simulizi mpya"
+    assert result.docs[new["narrative_id"]]["label"] == "Not sure"
     for path in (tmp_path / "out").iterdir():
         assert path.stat().st_mode & 0o777 == 0o600
         assert b"kijiji" not in path.read_bytes().replace(SAMPLE.encode(), b"").replace(TEST_TEXT.encode(), b"")

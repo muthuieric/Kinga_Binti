@@ -77,6 +77,7 @@ const OPTION: Record<string, Key> = {
   Other: "opt_other",
   "Prefer not to say": "opt_preferNot",
   None: "opt_none",
+  "Not sure": "opt_notSure",
   FGM: "cat_fgm",
   "Child marriage": "opt_childMarriage",
   Swahili: "opt_swahili",

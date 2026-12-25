@@ -16,6 +16,8 @@ from typing import Any, Dict
 import psycopg
 
 from app.config import settings
+from app.database import NOT_SURE_MARK
+from app.schemas import NOT_SURE
 
 from .legacy import LegacyData, read_legacy, write_legacy
 
@@ -47,9 +49,11 @@ def rebuild(conn: psycopg.Connection, old: LegacyData) -> tuple[LegacyData, Dict
             "consent_timestamp": r["occurred_at"].isoformat(),
             "date_collected": collected,
         }
+        not_sure = r["analysis"].pop(NOT_SURE_MARK, False)
         docs[r["nid"]] = {
             "narrative": r["body"],
-            **{k: r[k] for k in ("language", "label", "prediction_label", "prediction_score")},
+            **{k: r[k] for k in ("language", "prediction_label", "prediction_score")},
+            "label": NOT_SURE if not_sure else r["label"],
             "discourse_stance": r["stance"],
             **r["analysis"],
             "narrative_id": r["nid"],

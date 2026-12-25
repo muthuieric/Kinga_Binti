@@ -21,7 +21,8 @@ SubCounty = Literal[
     "Kajiado East",
     "Kajiado West",
 ]
-Label = Literal["FGM", "Child marriage", "Other", "None"]
+Label = Literal["FGM", "Child marriage", "Other", "None", "Not sure"]
+NOT_SURE = "Not sure"  # no human label, so never compared with the analysis
 AGE_BANDS = get_args(AgeBand)
 
 NARRATIVE_MAX_CHARS = 10_000

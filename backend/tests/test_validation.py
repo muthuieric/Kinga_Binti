@@ -65,7 +65,8 @@ def test_forms_and_api_accept_the_same_values():
     assert ts_list("SUB_COUNTY_NAMES") == list(get_args(schemas.SubCounty))
     assert set(narratives.SUB_COUNTY_COORDS) == set(get_args(schemas.SubCounty))
     labels = re.search(r"BACKEND_LABEL.*?\{(.*?)\}", source, re.S)[1]
-    assert re.findall(r'"([^"]+)"', labels) == list(get_args(schemas.Label))
+    not_sure = re.search(r'LABEL_NOT_SURE = "(.*?)"', source)[1]
+    assert [*re.findall(r'"([^"]+)"', labels), not_sure] == list(get_args(schemas.Label))
     assert ts_number("NARRATIVE_MAX_CHARS") == schemas.NARRATIVE_MAX_CHARS
     assert ts_number("SOURCE_ORG_MAX_CHARS") == schemas.SOURCE_ORG_MAX_CHARS
     assert ts_number("TRANSLATE_MAX_CHARS") == translate.TRANSLATE_MAX_CHARS

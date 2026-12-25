@@ -21,6 +21,7 @@ from psycopg_pool import ConnectionPool, PoolTimeout
 
 from . import consent_log
 from .config import settings
+from .schemas import NOT_SURE
 
 logger = logging.getLogger("db_service")
 
@@ -35,6 +36,11 @@ SYNTHETIC = (GENERATED_SAMPLE, AUTOMATED_TEST)
 # Nobody has confirmed what unverified records are, so they are shown but never evaluated.
 SHOWN = (FIELD, UNVERIFIED)
 EVALUATED = (FIELD,)
+
+# The label column accepts only the four categories. Until a migration adds "Not sure" to it, such a
+# narrative has "None" there and this mark next to its analysis. Read labels through _LABEL only.
+NOT_SURE_MARK = "label_not_sure"
+_LABEL = f"CASE WHEN c.analysis ? '{NOT_SURE_MARK}' THEN '{NOT_SURE}' ELSE c.label END"
 
 # Parts of an analysis that are only displayed, never filtered on.
 _ANALYSIS_KEYS = ("confidence_breakdown", "detected_markers", "cultural_context_notes")
@@ -207,9 +213,12 @@ def insert_narrative(
     created_by: Optional[str] = None,
 ) -> None:
     """Adds one narrative with its text and consent event to the caller's transaction."""
+    not_sure = doc["label"] == NOT_SURE
+    analysis = {k: doc[k] for k in _ANALYSIS_KEYS if k in doc}
     row = {
         **metadata,
         **doc,
+        "label": "None" if not_sure else doc["label"],
         "id": narrative_id,
         "origin": origin,
         "is_legacy": is_legacy,
@@ -217,7 +226,7 @@ def insert_narrative(
         "created_by": created_by,
         "collected_at": collected_at,
         "stance_source": stance_source,
-        "analysis": Jsonb({k: doc[k] for k in _ANALYSIS_KEYS if k in doc}),
+        "analysis": Jsonb({**analysis, NOT_SURE_MARK: True} if not_sure else analysis),
     }
     conn.execute(
         """
@@ -387,7 +396,7 @@ def get_records(
             """
             SELECT n.id::text AS narrative_id, n.age_band, n.gender, n.sub_county, n.source_org,
                    n.origin, n.is_synthetic, n.collected_at, c.body AS narrative, c.language,
-                   c.label, c.prediction_label, c.prediction_score,
+                   """ + _LABEL + """ AS label, c.prediction_label, c.prediction_score,
                    c.stance AS discourse_stance, c.analysis,
                    """ + _CONSENT_STATUS + """ AS consent_status
             FROM narratives n JOIN narrative_contents c ON c.narrative_id = n.id

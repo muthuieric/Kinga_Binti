@@ -5,6 +5,7 @@ from typing import Annotated, List, Optional, Dict, Any
 from pydantic import AfterValidator
 
 from ..schemas import (
+    NOT_SURE,
     NewNarrative,
     SubmitResponse,
     NarrativeRecord,
@@ -128,8 +129,9 @@ def batch_import_narratives(request_data: BatchImportRequest, user: CurrentUser)
 
         # Run NLP
         analysis = classifier_engine.analyze_text(item.narrative, item.language)
-        ground_truths.append(item.label)
-        predictions.append(analysis["prediction_label"])
+        if item.label != NOT_SURE:
+            ground_truths.append(item.label)
+            predictions.append(analysis["prediction_label"])
 
         doc = {
             "narrative": item.narrative,
@@ -165,6 +167,12 @@ def batch_import_narratives(request_data: BatchImportRequest, user: CurrentUser)
     )
 
 
+def _labelled(user: CurrentUser, include_synthetic: bool) -> List[Dict[str, Any]]:
+    """What the analysis can be compared with. "Not sure" is no label to compare with."""
+    records = get_records(user, EVALUATED + SYNTHETIC if include_synthetic else EVALUATED)
+    return [r for r in records if r["label"] != NOT_SURE]
+
+
 @router.get("/validation-report")
 def get_corpus_validation_report(user: CurrentUser, include_synthetic: bool = False):
     """
@@ -172,8 +180,7 @@ def get_corpus_validation_report(user: CurrentUser, include_synthetic: bool = Fa
     unverified ones never are.
     Directly evaluates Objective 2 (target F1 >= 0.75).
     """
-    records = get_records(user, EVALUATED + SYNTHETIC if include_synthetic else EVALUATED)
-    valid_records = [r for r in records if r.get("label") and r.get("prediction_label")]
+    valid_records = _labelled(user, include_synthetic)
     gts = [r["label"] for r in valid_records]
     preds = [r["prediction_label"] for r in valid_records]
 
@@ -304,7 +311,7 @@ def evaluate_lexicon(
     predictions stored with each narrative, this analyses every text again. Synthetic records are
     added on request; unverified ones never are.
     """
-    records = get_records(user, EVALUATED + SYNTHETIC if include_synthetic else EVALUATED)
+    records = _labelled(user, include_synthetic)
     result = {
         "method": "Fixed keyword lexicon scored against human labels. No model is trained.",
         "includes_synthetic": include_synthetic,

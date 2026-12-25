@@ -2,6 +2,7 @@
 
 import csv
 import io
+import uuid
 
 import pytest
 from fastapi.testclient import TestClient
@@ -145,13 +146,14 @@ def test_the_app_loads_added_terms_when_it_starts(monkeypatch):
 
 
 def test_terms_are_added_once_and_logged(owner):
+    owner.execute("SELECT setval(pg_get_serial_sequence('lexicon_terms', 'id'), 8)")  # then 9 and 10
     add()
     assert add(term="ENKIPOLOO").json()["status"] == "already_exists"
     assert add(language="English", term="FGM").json()["status"] == "already_exists"  # built in
     assert add(category="child_marriage").json()["status"] == "created"
     assert owner.execute("SELECT count(*) FROM lexicon_terms").fetchone() == (2,)
-    logged = owner.execute("SELECT resource_id FROM audit_logs WHERE action = 'lexicon_term_added'")
-    ids = owner.execute("SELECT id::text FROM lexicon_terms ORDER BY id").fetchall()
+    logged = owner.execute("SELECT resource_id FROM audit_logs WHERE action = 'lexicon_term_added' ORDER BY id")
+    ids = owner.execute("SELECT id::text FROM lexicon_terms ORDER BY lexicon_terms.id").fetchall()
     assert logged.fetchall() == ids
 
 
@@ -171,3 +173,22 @@ def test_a_term_that_was_not_saved_is_not_used(break_step):
     break_step("INSERT", "lexicon_terms")
     assert add().status_code == 503
     assert analyse("Etii enkipoloo taata") == "None"
+
+
+# --- "Not sure" ----------------------------------------------------------------------------------
+
+
+def test_not_sure_is_stored_as_such_and_never_evaluated(owner):
+    submit(label="FGM", narrative="Ukeketaji unaendelea kijijini")
+    submit(label="None")
+    unsure = submit(label="Not sure", narrative_id=str(uuid.uuid4()))
+    labels = {r["narrative_id"]: r["label"] for r in client.get("/api/narratives").json()}
+    assert labels[unsure] == "Not sure" and sorted(labels.values()) == ["FGM", "None", "Not sure"]
+    assert "Not sure" in client.get("/api/export?format=csv").text
+
+    report = client.get("/api/narratives/validation-report").json()
+    assert (report["total_evaluated"], report["confusion_matrix"]["None"]["None"]) == (2, 1)
+    assert client.get("/api/narratives/lexicon-evaluation").json()["total_evaluated"] == 2
+    items = [{**SUBMISSION, "label": label} for label in ("None", "Not sure")]
+    imported = client.post("/api/narratives/batch-import", json={"narratives": items}).json()
+    assert (imported["imported_count"], imported["validation_report"]["total_evaluated"]) == (2, 1)

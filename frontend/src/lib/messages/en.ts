@@ -61,6 +61,7 @@ export const en = {
   opt_other: "Other",
   opt_preferNot: "Prefer not to say",
   opt_none: "None",
+  opt_notSure: "Not sure",
   opt_swahili: "Kiswahili",
   opt_childMarriage: "Child marriage",
   cat_fgm: "FGM",
