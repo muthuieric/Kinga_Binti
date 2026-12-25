@@ -32,13 +32,15 @@ interface Draft {
 function DraftCard({ draft }: { draft: Draft }) {
   const { t } = useT();
   const [copied, setCopied] = useState<"yes" | "failed">();
-  const { target, engine } = TRANSLATION_MODES[draft.mode];
+  const { target, engine, warning: known } = TRANSLATION_MODES[draft.mode];
   const warning = t(target === "maa" ? "trMaaDraft" : "trDraft");
 
   const copy = async () => {
     try {
       // The warning goes along, because the draft is easily passed on without this page.
-      await navigator.clipboard.writeText(`[${warning}]\n${draft.text}`);
+      await navigator.clipboard.writeText(
+        `[${warning}${known ? ` ${t(known)}` : ""}]\n${draft.text}`,
+      );
       setCopied("yes");
     } catch {
       setCopied("failed");
@@ -94,7 +96,7 @@ export default function TranslateClient() {
   const voice = useVoice((spoken) =>
     setText((prev) => (prev ? `${prev} ${spoken}` : spoken).slice(0, TRANSLATE_MAX_CHARS)),
   );
-  const { source, target } = TRANSLATION_MODES[mode];
+  const { source, target, warning } = TRANSLATION_MODES[mode];
   const name = (language: keyof typeof LANGUAGE_NAME) => t(LANGUAGE_NAME[language]);
 
   const translate = async () => {
@@ -224,6 +226,11 @@ export default function TranslateClient() {
         </div>
         <section className="card-soft h-fit space-y-5 p-5 sm:p-6">
           <h2 className="type-section">{t("trResult", { language: name(target) })}</h2>
+          {warning && (
+            <Notice tone="warning" role="note">
+              {t(warning)}
+            </Notice>
+          )}
           <FormError>{error}</FormError>
           {draft ? (
             <DraftCard key={draft.text} draft={draft} />

@@ -15,7 +15,7 @@ export default function TranslateScreen() {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const { source, target, engine } = TRANSLATION_MODES[mode];
+  const { source, target, engine, warning } = TRANSLATION_MODES[mode];
   const pair = (key: TranslationMode) =>
     `${t(LANGUAGE_NAME[TRANSLATION_MODES[key].source])} → ${t(LANGUAGE_NAME[TRANSLATION_MODES[key].target])}`;
 
@@ -76,6 +76,7 @@ export default function TranslateScreen() {
       </Card>
       <Card>
         <Text style={ui.h2} accessibilityRole="header">{t('trResult', { language: t(LANGUAGE_NAME[target]) })}</Text>
+        {warning ? <Text style={ui.notice}>{t(warning)}</Text> : null}
         <ErrorText>{error}</ErrorText>
         {draft ? (
           <>

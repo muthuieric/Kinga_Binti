@@ -14,12 +14,19 @@ interface TranslationModeInfo {
   target: Language;
   /** Shown among the technical details only. */
   engine: string;
+  /** A mistake that this translator is known to make. Shown before and after translating. */
+  warning?: Key;
 }
 
 export const TRANSLATION_MODES: Record<TranslationMode, TranslationModeInfo> = {
   en_to_maa: { source: "english", target: "maa", engine: "NLLB-200 + LoRA" },
   en_to_swh: { source: "english", target: "swahili", engine: "NLLB-200" },
-  swh_to_en: { source: "swahili", target: "english", engine: "NLLB-200" },
+  swh_to_en: {
+    source: "swahili",
+    target: "english",
+    engine: "NLLB-200",
+    warning: "trCutting",
+  },
 };
 
 export const TRANSLATION_MODE_KEYS = Object.keys(TRANSLATION_MODES) as TranslationMode[];

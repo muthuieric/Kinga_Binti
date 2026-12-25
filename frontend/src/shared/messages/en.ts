@@ -506,6 +506,8 @@ export const en = {
   trEmpty: "The server sent no text.",
   trMaaDraft: "Draft: a Maa speaker must check this",
   trDraft: "Draft made by a computer. Have someone who speaks the language check it.",
+  trCutting:
+    "Check every sentence about cutting (ukeketaji) against the Kiswahili. The computer has turned “anayemkeketa msichana” (who cuts a girl) into “who cut the girl's hair”.",
   trWords:
     "Single words from our word list. Nobody has checked them, and they are not a translation of the message.",
   trCopy: "Copy",

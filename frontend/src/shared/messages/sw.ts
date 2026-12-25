@@ -502,6 +502,9 @@ export const sw: Record<Key, string> = {
   trEmpty: "Seva haikutuma maandishi.",
   trMaaDraft: "Rasimu: lazima mzungumzaji wa Kimaa aikague",
   trDraft: "Rasimu iliyotengenezwa na kompyuta. Mtu anayeijua lugha hiyo aikague.",
+  // DRAFT, for review: no Kiswahili speaker has checked this sentence yet.
+  trCutting:
+    "Linganisha kila sentensi kuhusu ukeketaji na maandishi ya Kiswahili. Kompyuta iliwahi kutafsiri “anayemkeketa msichana” kuwa “who cut the girl's hair” (aliyemkata msichana nywele).",
   trWords: "Maneno mamoja kutoka kwenye orodha yetu. Hakuna aliyeyakagua, na si tafsiri ya ujumbe.",
   trCopy: "Nakili",
   trCopied: "Imenakiliwa",

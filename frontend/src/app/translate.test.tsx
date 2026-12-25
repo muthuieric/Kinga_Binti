@@ -40,3 +40,30 @@ it.each([
   expect(screen.queryByRole("button", { name: "Copy" })).not.toBeInTheDocument();
   expect(document.body).not.toHaveTextContent("enkiyieu");
 });
+
+it("warns of the known mistake about cutting, for Kiswahili to English only", async () => {
+  const writeText = vi.fn(async () => {});
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  stubFetch((url) =>
+    jsonResponse(
+      url.endsWith("/translate")
+        ? { id: "j1" }
+        : { status: "completed", result: { translated_text: "An English draft" } },
+    ),
+  );
+  renderWithQuery(<TranslateClient />);
+  expect(screen.queryByText(/anayemkeketa/)).not.toBeInTheDocument();
+  // Before anything is translated, and still there next to the draft.
+  fireEvent.click(screen.getByRole("button", { name: "Kiswahili → English" }));
+  expect(screen.getByText(/anayemkeketa msichana/)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText(/^Message in/), { target: { value: "Habari" } });
+  fireEvent.click(screen.getByRole("button", { name: "Translate" }));
+  expect(await screen.findByText("An English draft")).toBeInTheDocument();
+  expect(screen.getByText(/anayemkeketa msichana/)).toBeInTheDocument();
+  // And it goes along when the draft is copied.
+  fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+  expect(await screen.findByText("Copied")).toBeInTheDocument();
+  expect(writeText).toHaveBeenCalledWith(
+    expect.stringMatching(/^\[Draft made.*anayemkeketa msichana.*\]\nAn English draft$/),
+  );
+});
