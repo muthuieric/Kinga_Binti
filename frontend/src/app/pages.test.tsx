@@ -565,6 +565,8 @@ const EMPTY_REPORT = {
   confusion_matrix: {},
   reviewed: 0,
   reviews: { waiting: 0, verified: 0, corrected: 0, flagged: 0 },
+  agreement: { stories: 0, same_label: 0, same_stance: 0, label_kappa: null, stance_kappa: null },
+  engines: {},
 };
 const backend =
   (stats: object, report: object, rows: object[]) =>
@@ -589,16 +591,28 @@ it.each([
 });
 
 const SIGNALS = {
-  total: 9,
+  total: 10,
   harm: 4,
+  support: 1,
   advocacy: 2,
   neutral: 1,
   needs_review: 2,
+  reviewed: 8,
   harm_fgm: 3,
   harm_child_marriage: 1,
   enough: true,
 };
-const FEW = { ...SIGNALS, total: 3, harm: 1, advocacy: 0, neutral: 0, harm_fgm: 1, enough: false };
+const FEW = {
+  ...SIGNALS,
+  total: 3,
+  harm: 1,
+  support: 0,
+  advocacy: 0,
+  neutral: 0,
+  reviewed: 1,
+  harm_fgm: 1,
+  enough: false,
+};
 
 it("the signals page shows plain numbers and never a risk level", async () => {
   const places = { "Narok West": SIGNALS, "Kajiado East": FEW };
@@ -607,11 +621,19 @@ it("the signals page shows plain numbers and never a risk level", async () => {
   const { container } = renderWithQuery(<SignalsClient />);
   const west = (await screen.findByRole("heading", { name: "Narok West" })).closest("li")!;
   expect(west).toHaveTextContent(
-    /Harm or concern reported4FGM: 3 · Child marriage: 1Speaking against it2Neither1Not reviewed, or unclear2$/,
+    /Harm or concern reported4FGM: 3 · Child marriage: 1Speaking in favour of it1Speaking against it2None of these1Not reviewed, or unclear2$/,
   );
   const east = screen.getByRole("heading", { name: "Kajiado East" }).closest("li")!;
   expect(east).toHaveTextContent(/Too few stories to tell. At least 5 must/);
   expect(screen.getAllByText("No stories recorded")).toHaveLength(9);
+  // The shades follow how much was reviewed, not how much harm was found.
+  const tile = (n: number) => screen.getAllByText(`${n} reviewed`).map((p) => p.parentElement!);
+  expect(tile(8)).toHaveLength(1);
+  expect(tile(8)[0]).toHaveTextContent("Narok West8 reviewed");
+  expect(tile(8)[0]).toHaveClass("bg-ink/20");
+  expect(tile(1)[0]).toHaveClass("bg-ink/10");
+  expect(tile(0)).toHaveLength(9);
+  expect(screen.getByText(/Darker means that more stories were reviewed/)).toBeInTheDocument();
   expect(container).not.toHaveTextContent(/risk|critical|moderate|%/i);
 });
 
@@ -645,6 +667,25 @@ it("overview, accuracy and signals have empty states", async () => {
   renderWithQuery(<SignalsClient />);
   expect(await screen.findAllByText("No stories recorded")).toHaveLength(11);
   expect(screen.getByRole("status")).toHaveTextContent("No stories recorded yet.");
+});
+
+it.each([
+  [12, 0.41, "too few stories to interpret"],
+  [40, null, "too few stories to interpret"],
+  [40, 0.41, "Cohen's κ: 0.41"],
+])("shows how far reviewers agree on %s stories, with kappa %s", async (n, kappa, shown) => {
+  const agreement = {
+    stories: n,
+    same_label: 9,
+    same_stance: 8,
+    label_kappa: kappa,
+    stance_kappa: null,
+  };
+  stubFetch(() => jsonResponse({ ...EMPTY_REPORT, agreement }));
+  renderWithQuery(<Report />);
+  const row = (await screen.findByText("Same topic")).parentElement!;
+  expect(row).toHaveTextContent(`9 of ${n}`);
+  expect(row).toHaveTextContent(shown);
 });
 
 it.each([

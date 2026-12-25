@@ -27,7 +27,12 @@ function Technical({ report, small }: { report: ValidationReport; small: boolean
         {t("technical")}
       </summary>
       <div className="mt-2 space-y-8 pb-3">
-        <p>{t("accTechDesc")}</p>
+        <p>
+          {t("accTechDesc", {
+            keywords: report.engines.keywords ?? 0,
+            model: report.engines.model ?? 0,
+          })}
+        </p>
         <dl className="grid gap-3 sm:grid-cols-3">
           {[
             ["Macro F1", report.macro_f1, t("accTarget", { n: MACRO_F1_TARGET })],
@@ -157,6 +162,39 @@ function Figures({ report }: { report: ValidationReport }) {
   );
 }
 
+/** People against people. Without this, nobody knows how well an app could do at all. */
+function Agreement({ of: a }: { of: ValidationReport["agreement"] }) {
+  const { t } = useT();
+  const rows = [
+    ["accSameLabel", a.same_label, a.label_kappa],
+    ["accSameStance", a.same_stance, a.stance_kappa],
+  ] as const;
+  return (
+    <section className="card-soft p-5 sm:p-6">
+      <h2 className="type-section">{t("accPeople")}</h2>
+      <p className="mt-2 max-w-3xl">{t("accPeopleDesc")}</p>
+      {a.stories ? (
+        <dl className="mt-2 divide-y">
+          {rows.map(([name, same, kappa]) => (
+            <div key={name} className="flex flex-wrap justify-between gap-x-4 py-3.5">
+              <dt>{t(name)}</dt>
+              <dd className="font-semibold tabular-nums">
+                {t("accOf", { k: same, n: a.stories })}
+              </dd>
+              <dd className="type-meta w-full tabular-nums">
+                Cohen&apos;s κ:{" "}
+                {a.stories < SMALL_SAMPLE || kappa === null ? t("accSmallKappa") : kappa.toFixed(2)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="type-meta mt-3">{t("accPeopleNone")}</p>
+      )}
+    </section>
+  );
+}
+
 function Reviews({ counts }: { counts: ValidationReport["reviews"] }) {
   const { t } = useT();
   return (
@@ -191,6 +229,7 @@ export function Report() {
             <Reviews counts={query.data.reviews} />
           </>
         ))}
+      {query.data && <Agreement of={query.data.agreement} />}
     </div>
   );
 }

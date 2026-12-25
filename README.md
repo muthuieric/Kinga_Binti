@@ -25,10 +25,10 @@ Narratives can be entered in **English**, **Swahili (Kiswahili)** or **Maa**, ar
 
 1. **Record a story** — A field worker asks for consent and confirms it in the web or phone form; until then every other field is locked. Then they enter the narrative, its language (English, Swahili or Maa), age band, gender, sub-county, partner organisation, and a practice label ("Not sure" is allowed). The form suggests no answers. On the web, audio capture with in-browser recording and transcription preview is available for narrators who speak rather than type.
 2. **Consent gate** — Submissions without explicit consent (`consent_given: false`) are rejected immediately with HTTP 400. Nothing is stored or analysed without it.
-3. **Trilingual NLP analysis** — The backend matches the text against keyword lexicons for English, Swahili and Maa dialect terms; no trained model is involved yet. It returns a suggested category (FGM / Child Marriage / Other harmful norm / None), a score with per-class breakdown, detected cultural markers, and a stance. Keywords cannot tell support from survivor testimony or denial, so matches without advocacy terms are marked **Needs review** for a person to assess. Everyday uses such as "cutting trees" or "nywele kukatwa" do not count as FGM, but are still marked for review. "Mahali" (place) counts as bride price only in phrases such as "mahali kulipwa", where it stands for "mahari".
+3. **Trilingual NLP analysis** — The backend matches the text against keyword lexicons for English, Swahili and Maa dialect terms; a trained model can take over the topic later, see [Training a topic model](#training-a-topic-model). It returns a suggested category (FGM / Child Marriage / Other harmful norm / None), a score with per-class breakdown, detected cultural markers, and a stance. Keywords cannot tell support from survivor testimony or denial, so matches without advocacy terms are marked **Needs review** for a person to assess. Everyday uses such as "cutting trees" or "nywele kukatwa" do not count as FGM, but are still marked for review. "Mahali" (place) counts as bride price only in phrases such as "mahali kulipwa", where it stands for "mahari".
 4. **Explainable result** — After saving, "What the app noticed" marks the detected words in the story. It is closed at first, because the narrator may still see the screen; weights and scores are under "Technical details". Field workers never get the analysis, because the narrator is often next to them. Reviewers get it only once the story has a saved review, so that it cannot influence their answer. The server leaves it out of its replies in both cases.
-5. **Review** — A reviewer reads each story in the review queue and says what it is about, and whether it reports harm, speaks against the practice, or neither. The app's guess is shown only after that answer is saved, here and on every other page. The accuracy page compares the guesses with these answers, and warns while there are fewer than 30 stories to compare. "Not sure" is left out.
-6. **Signals & downloads** — "Signals recorded" counts per sub-county what reviewers found, without a risk level; with fewer than 5 reviewed stories it says "Too few stories to tell". Stories can be searched and filtered, and downloaded with exactly the filters on the screen: as a table without the story text (CSV), or with the full text (JSON) after a second confirmation.
+5. **Review** — A reviewer reads each story in the review queue and says what it is about, and whether it reports harm, speaks in favour of or against the practice, or none of these. The app's guess is shown only after that answer is saved, here and on every other page. The accuracy page compares the guesses with these answers, and warns while there are fewer than 30 stories to compare. "Not sure" is left out.
+6. **Signals & downloads** — "Signals recorded" counts per sub-county what reviewers found, without a risk level. The map is shaded by how many stories were reviewed, not by what was found; with fewer than 5 reviewed stories it says "Too few stories to tell". Stories can be searched and filtered, and downloaded with exactly the filters on the screen: as a table without the story text (CSV), or with the full text (JSON) after a second confirmation.
 7. **Works offline** — If the server cannot be reached, narratives are kept encrypted on the phone or in the browser and sent later. See [Offline use](#offline-use).
 
 ### Key capabilities
@@ -78,6 +78,25 @@ Four screens, the same in the web and the phone app:
 **Withdrawal code.** `KB-NAR-` and the first 8 characters of the ID that the device chose. It is therefore known offline, and is the same in the consent records after the story was sent.
 
 **Drafts.** An unfinished story is saved on the device while it is written, encrypted like the waiting stories below, one per user. Opening the page again offers **Resume draft** or **Delete draft**. After a page reload the web app asks for the password first. Recordings are never part of a draft.
+
+### Two reviewers for every story
+
+Each story is answered by two people with the role **reviewer**. The second one is not told that there is
+an answer already, and sees neither it nor the app's guess before saving their own.
+
+- **Same answer:** the story is settled.
+- **Different answers:** it counts as unclear and is set aside, until a third reviewer, a coordinator or an
+  admin decides. The two who differ cannot decide it themselves.
+- **Accuracy page:** shows how often two reviewers agreed, with Cohen's Kappa from 30 stories on. This uses
+  their first answers only, which are never changed.
+
+Coordinators and admins can look up the app's guess, so they are not asked for a second answer, and a story
+that one of them reviews first gets none. To measure agreement, let reviewers go first. With only one
+reviewer account, everything works with one answer.
+
+"Speaks in favour of the practice" means approval without a report that something happened or that someone
+is at risk; otherwise "Reports harm or concern" applies. This definition is a draft: have your experts
+confirm it before reviewing starts.
 
 ### Privacy on the screen
 
@@ -429,12 +448,14 @@ Stop a running `./run-dev.sh` first; without `--demo` it uses the app's own data
 
 What `seed` adds:
 
-- 25 stories in English, Kiswahili and Maa from 10 sub-counties, and one from Narok East that was
+- 26 stories in English, Kiswahili and Maa from 10 sub-counties, and one from Narok East that was
   withdrawn. Narok North and Kajiado Central have enough reviewed stories for the map; the other
   sub-counties show "Too few stories".
-- 16 reviews. The other 9 stories wait in the review queue. One was recorded by the demo reviewer and
-  one by the demo coordinator, who cannot review their own.
-- Five users, one for each role and a second field worker. Every `seed` gives them a new password.
+- 17 reviewed stories, 13 of them by both demo reviewers, who differ on one. The other 9 stories wait in
+  the review queue. One was recorded by a demo reviewer and one by the demo coordinator, who cannot
+  review their own.
+- Six users: two field workers, two reviewers, a coordinator and an admin. Every `seed` gives them a new
+  password.
 
 Everything belongs to the organization "DEMO – made-up data". Each story starts with "DEMO", and the
 web app shows a bar saying that the data is made up. In that database they are stored as field
@@ -447,6 +468,37 @@ including what you recorded or reviewed as a demo user, and nothing else.
 Both commands accept `--database NAME`, but only names ending in `_demo` or `_test`. The app's own
 database is refused on purpose: the consent log is signed as a chain, so demo events in it could not
 be deleted later without the log of real consents counting as altered.
+
+### Training a topic model
+
+The app comes with keywords only. Once enough stories have been reviewed, `backend/scripts/topic_model.py`
+can train a model (AfroXLMR by default) that suggests the topic instead. The keywords still mark the words
+and suggest the stance, and take over if the model is missing, fails, or gets a story that is too long.
+
+Before you start: the ethics approval must cover training. The download contains full stories, and a
+trained model can repeat words from them, so keep both on encrypted disks, never put them into Git or
+into a cloud service that the approval does not name, and delete the download afterwards.
+
+1. On the Stories page, download the full text (JSON) as a coordinator or admin.
+2. Count what can be used. Only field stories with a reviewer's topic count, never demo data or samples:
+   ```bash
+   cd backend
+   venv/bin/python -m scripts.topic_model check stories-with-text.json --holdout-org "Name of the CBO"
+   ```
+   Stories of a `--holdout-org` are kept for the external test and never learned from. Write the
+   organisation exactly as in the stories, and use the same names in every step.
+3. Train on a computer with a GPU (needs its own build of PyTorch; downloads about 1.1 GB):
+   ```bash
+   venv/bin/python -m scripts.topic_model train stories-with-text.json --holdout-org "Name of the CBO"
+   ```
+   This prints macro F1, Cohen's Kappa and the measured tokens per second for the model, next to the
+   keywords on the same stories, and saves them in `report.json`.
+4. Copy `backend/models/topic-classifier` to the server, set `TOPIC_CLASSIFIER=model` in `.env` and restart.
+   The app refuses a model that was not better than the keywords.
+
+`train` needs at least 20 stories per topic to learn from; that is only the least that runs, not enough for
+a good model. AfroXLMR knows Swahili and English but not Maa, so look at the figures for each language.
+No model has been trained yet, so there are no results to report.
 
 ### Speech to text
 

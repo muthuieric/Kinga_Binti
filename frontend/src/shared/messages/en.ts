@@ -304,11 +304,15 @@ export const en = {
   state_flagged: "Set aside for a second look",
   reviewStance: "What does the story do?",
   stance_harm_reported: "Reports harm or concern",
-  stance_harm_reported_hint: "It happened, or someone may be at risk.",
+  stance_harm_reported_hint:
+    "It happened, or someone may be at risk. Also if the speaker approves of it.",
+  stance_supports_practice: "Speaks in favour of the practice",
+  stance_supports_practice_hint:
+    "Says it is right or needed, but nothing happened and nobody is named as at risk.",
   stance_opposition_or_advocacy: "Speaks against the practice",
   stance_opposition_or_advocacy_hint:
     "Such as a campaign, or a parent who refuses. Never counted as harm.",
-  stance_neutral_or_context: "Neither",
+  stance_neutral_or_context: "None of these",
   stance_neutral_or_context_hint: "Background, or another topic.",
   stance_needs_review: "I cannot tell",
   stance_needs_review_hint: "The story is set aside for a second look.",
@@ -327,6 +331,9 @@ export const en = {
   reviewAgreed: "The app guessed the same as you.",
   reviewDiffered: "The app guessed something else. Your answer counts.",
   reviewUnsure: "You were not sure, so there is nothing to compare.",
+  reviewColleagueSame: "A colleague had already read this story and answered the same.",
+  reviewColleagueDiffers:
+    "You and a colleague answered differently, so someone else has to decide.",
   reviewNotSaved: "Your answer was not saved.",
   reviewOwn:
     "Stories you recorded that wait here for someone else: {n}. You cannot review your own recordings.",
@@ -340,13 +347,18 @@ export const en = {
     "What reviewers found in the stories recorded in each sub-county. More stories means that more were recorded there, not that more happens there.",
   countyName: "{name} County",
   sigHarm: "Harm or concern reported",
+  sigSupport: "Speaking in favour of it",
   sigAdvocacy: "Speaking against it",
-  sigNeutral: "Neither",
+  sigNeutral: "None of these",
   sigNeedsReview: "Not reviewed, or unclear",
   sigFew: "Too few stories to tell",
   sigFewHint: "At least {n} must have been reviewed.",
   sigNone: "No stories recorded",
   nStories: "Stories: {n}",
+  heatTitle: "Reviewed stories by sub-county",
+  heatDesc:
+    "Darker means that more stories were reviewed there. It says nothing about what happens there.",
+  heatReviewed: "{n} reviewed",
   countedAt: "Counted at {time}, without generated samples and tests.",
 
   // Filters and downloads
@@ -386,7 +398,7 @@ export const en = {
   // Accuracy
   accTitle: "How accurate is the app?",
   accDesc:
-    "This compares the app's guess with what people said each story is about. The app only looks for keywords. It does not understand the story.",
+    "This compares the app's guess with what people said each story is about. The app does not understand the story.",
   accMatch: "The app's guess matched people's answer in {k} of {n} stories.",
   accSmall:
     "Too few stories to judge the app. Only {n} can be compared, so a few more could change these figures a lot. Do not rely on them.",
@@ -396,11 +408,18 @@ export const en = {
   accTopics: "What the app found, by topic",
   accFound: "Found {k} of {n}",
   accNoTopic: "No stories to compare",
+  accPeople: "Do reviewers agree with each other?",
+  accPeopleDesc:
+    "Two reviewers read each story without knowing of each other's answer. Where they differ, someone else decides.",
+  accPeopleNone: "No story has two answers yet.",
+  accSameLabel: "Same topic",
+  accSameStance: "Same answer to what the story does",
+  accOf: "{k} of {n}",
   accReviews: "Reviews so far",
   accNothing:
     "There is nothing to compare yet. Stories collected in the field appear here once someone has said what they are about.",
   accTechDesc:
-    "The keyword list is fixed; no model is trained. Rows are people's answers, columns are the app's guesses.",
+    "Guesses made by keywords: {keywords}, by a trained model: {model}. Rows are people's answers, columns are the app's guesses.",
   accSmallKappa: "too few stories to interpret",
   accTarget: "Target: {n} or more",
   accConfusion: "Confusion matrix",

@@ -65,12 +65,13 @@ USERS = {
     "field": ("demo-field@example.org", "Demo field worker", "field_worker"),
     "field2": ("demo-field2@example.org", "Demo field worker 2", "field_worker"),
     "reviewer": ("demo-reviewer@example.org", "Demo reviewer", "reviewer"),
+    "reviewer2": ("demo-reviewer2@example.org", "Demo reviewer 2", "reviewer"),
     "coordinator": ("demo-coordinator@example.org", "Demo coordinator", "coordinator"),
     "admin": ("demo-admin@example.org", "Demo admin", "admin"),
 }
 
-HARM, AGAINST, NEUTRAL, UNDECIDED = (
-    "harm_reported", "opposition_or_advocacy", "neutral_or_context", "needs_review",
+HARM, FOR, AGAINST, NEUTRAL, UNDECIDED = (
+    "harm_reported", "supports_practice", "opposition_or_advocacy", "neutral_or_context", "needs_review",
 )
 FGM, MARRIAGE, OTHER, NONE, NOT_SURE = "FGM", "Child marriage", "Other", "None", "Not sure"
 
@@ -112,6 +113,7 @@ STORIES = [
     Story("tw-1", "Trans Mara West", "Maa", _maa(1, "Trans Mara West"), FGM, (FGM, HARM), by="field2", age_band="50+"),
     Story("kc-5", "Kajiado Central", "Swahili", "Wakazi walikutana kujadili maji safi, malisho na afya ya mifugo.", NONE, (NONE, NEUTRAL), by="field2", gender="Male"),
     Story("ns-2", "Narok South", "English", "People here say the custom is changing, but nobody wanted to say more about it.", NOT_SURE, (NOT_SURE, UNDECIDED), age_band="50+"),
+    Story("ns-4", "Narok South", "English", "An elder said that the cut is part of who we are, and that it should never stop.", FGM, (FGM, FOR), gender="Male", age_band="50+"),
     Story("kc-6", "Kajiado Central", "English", "Some say that a ceremony is planned for December. The speaker did not know which kind.", FGM, (NOT_SURE, UNDECIDED)),
     # Nobody has reviewed the ones below.
     Story("nn-7", "Narok North", "Swahili", "Tulisikia kwamba ngariba atakuja kijijini wakati wa likizo ya Desemba.", FGM),
@@ -126,10 +128,14 @@ STORIES = [
     Story("tw-2", "Trans Mara West", "English", "The women said that girls who are not cut are still laughed at by others of their age.", FGM, by="coordinator", age_band="36–50"),
 ]
 
+# The second reviewer answers the same, except here. None: still waits for the second answer.
+SECOND_ANSWERS = {"tw-1": (FGM, FOR), "ns-1": None, "ns-2": None, "kw-1": None, "kc-6": None}
+
 _DEMO_NARRATIVES = "narrative_id IN (SELECT id FROM narratives WHERE org_id = %(org)s)"
 _DEMO_USERS = "(SELECT id FROM users WHERE org_id = %(org)s)"
 # What belongs to the demo organization, in the order in which it can be deleted.
 DEMO_ROWS = {
+    "review_answers": _DEMO_NARRATIVES,
     "narrative_reviews": _DEMO_NARRATIVES,
     "narrative_contents": _DEMO_NARRATIVES,
     "narratives": "org_id = %(org)s",
@@ -217,6 +223,11 @@ def _add_story(story: Story, users: Dict[str, database.User], recorded_at: datet
         )
 
 
+def _review(narrative_id: str, answer: Tuple[str, str], user: database.User) -> None:
+    label, stance = answer
+    save_review(narrative_id, ReviewSubmission(label=label, stance=stance), user)
+
+
 def seed(name: str) -> str:
     """Adds what is missing and returns the new password of the demo users. Needs an open pool."""
     with connect_as_owner(name) as conn:
@@ -233,10 +244,13 @@ def seed(name: str) -> str:
         narrative_id = _story_id(story)
         if story.withdrawn:
             database.delete_narrative_record(narrative_id, users["coordinator"])
-        # On a repeat, your own reviews stay as they are.
-        elif story.review and database.get_review_status(narrative_id, users["admin"]) == "waiting":
-            label, stance = story.review
-            save_review(narrative_id, ReviewSubmission(label=label, stance=stance), users["reviewer"])
+        elif story.review:
+            # On a repeat, your own reviews stay as they are.
+            if database.get_review_status(narrative_id, users["admin"]) == "waiting":
+                _review(narrative_id, story.review, users["reviewer"])
+            second = SECOND_ANSWERS.get(story.key, story.review)
+            if second and database.get_review_status(narrative_id, users["reviewer2"]) == "waiting":
+                _review(narrative_id, second, users["reviewer2"])
     return password
 
 

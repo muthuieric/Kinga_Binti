@@ -36,12 +36,13 @@ function Counts({ title, data }: { title: string; data: Record<string, number> }
 function Reviewed({ stats }: { stats: StatsResponse }) {
   const { t } = useT();
   const places = Object.values(stats.signals_by_sub_county);
-  const sum = (key: 'harm' | 'advocacy') => places.reduce((total, p) => total + p[key], 0);
+  const sum = (key: 'harm' | 'support' | 'advocacy') => places.reduce((total, p) => total + p[key], 0);
   return (
     <Card>
       <View style={styles.rows}>
         <Row first name={t('waitingCard')} value={stats.by_review.waiting ?? 0} />
         <Row first={false} name={t('sigHarm')} value={sum('harm')} />
+        <Row first={false} name={t('sigSupport')} value={sum('support')} />
         <Row first={false} name={t('sigAdvocacy')} value={sum('advocacy')} />
       </View>
       <Text style={ui.hint}>{t('reviewedOnly')}</Text>

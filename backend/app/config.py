@@ -91,6 +91,9 @@ class Settings(BaseModel):
     # Ethical Consent Requirement
     ENFORCE_STRICT_CONSENT: bool = True
 
+    # What a story is about: "keywords", or "model" after scripts/topic_model.py has trained one.
+    TOPIC_CLASSIFIER: str = _env_str("TOPIC_CLASSIFIER", "keywords")
+
     # English -> Maa Translation (NLLB + LoRA adapter)
     # The adapter is a PEFT LoRA on facebook/nllb-200-distilled-600M.
     # Nothing is downloaded or loaded at startup; see nlp/translator.py.

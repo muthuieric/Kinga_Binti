@@ -25,6 +25,7 @@ function Place({ name, signals: s }: { name: string; signals: SubCountySignals }
         {(
           [
             ["sigHarm", s.harm],
+            ["sigSupport", s.support],
             ["sigAdvocacy", s.advocacy],
             ["sigNeutral", s.neutral],
             ["sigNeedsReview", s.needs_review],
@@ -49,6 +50,61 @@ function Place({ name, signals: s }: { name: string; signals: SubCountySignals }
         </p>
       )}
     </li>
+  );
+}
+
+/** From how many reviewed stories on, and the shade. The text stays readable on the darkest one. */
+const SHADES = [
+  { from: 0, className: "bg-card" },
+  { from: 1, className: "bg-ink/10" },
+  { from: MIN_REVIEWED, className: "bg-ink/20" },
+  { from: 20, className: "bg-ink/30" },
+];
+const shade = (reviewed: number) => SHADES.filter((s) => reviewed >= s.from).at(-1)!.className;
+
+/** Shaded by how much was reviewed, never by what was found: that would look like a risk map. */
+function HeatMap({ signals }: { signals: Record<string, SubCountySignals> }) {
+  const { t } = useT();
+  return (
+    <section className="card-soft space-y-5 p-5 sm:p-6">
+      <div>
+        <h2 className="type-section">{t("heatTitle")}</h2>
+        <p className="mt-1">{t("heatDesc")}</p>
+      </div>
+      <div className="grid gap-5 lg:grid-cols-2">
+        {COUNTIES.map((county) => (
+          <div key={county}>
+            <h3 className="type-meta mb-2 font-semibold">{t("countyName", { name: county })}</h3>
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {SUB_COUNTIES.filter((s) => s.county === county).map(({ name }) => {
+                const reviewed = signals[name]?.reviewed ?? 0;
+                return (
+                  <li key={name} className={`rounded-xl border p-3 ${shade(reviewed)}`}>
+                    <p className="leading-snug font-semibold">{name}</p>
+                    <p className="text-sm tabular-nums">{t("heatReviewed", { n: reviewed })}</p>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <ul className="flex flex-wrap gap-x-5 gap-y-2">
+        {SHADES.map((s, i) => {
+          const next = SHADES[i + 1]?.from;
+          return (
+            <li key={s.from} className="flex items-center gap-2 text-sm tabular-nums">
+              <span aria-hidden className={`h-5 w-5 rounded border ${s.className}`} />
+              {next === undefined
+                ? `${s.from}+`
+                : next - 1 > s.from
+                  ? `${s.from}–${next - 1}`
+                  : s.from}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -102,6 +158,9 @@ export default function SignalsClient() {
             <div className="card-soft">
               <EmptyState icon={MapPin}>{t("noNarratives")}</EmptyState>
             </div>
+          )}
+          {query.data.total_narratives > 0 && (
+            <HeatMap signals={query.data.signals_by_sub_county} />
           )}
           {COUNTIES.map((county) => (
             <section key={county}>

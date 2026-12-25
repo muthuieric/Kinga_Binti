@@ -22,7 +22,7 @@ Replacing the paper's initial vanilla HTML/CSS/JS and Flask prototypes with mode
 | **Frontend** | Next.js (App Router), TypeScript, Tailwind CSS, Lucide Icons | Mobile-responsive, component-driven, trilingual (EN/SW/MAA), accessible on field tablets/smartphones |
 | **Offline Cache** | Planned (not built yet) | Offline-first narrative entry for rural Narok/Kajiado with automatic synchronization when network is restored |
 | **Backend API** | Python FastAPI, Pydantic v2, Uvicorn | Async performance, strict data validation, auto-generated OpenAPI documentation, CORS support |
-| **NLP Pipeline** | English/Swahili/Maa keyword lexicon | Rule-based matching; a fine-tuned transformer (e.g. AfroXLMR) is planned once human-labelled data exists |
+| **NLP Pipeline** | English/Swahili/Maa keyword lexicon | Rule-based matching. The code to train a transformer (AfroXLMR) is there; no model has been trained yet, because it needs human-labelled stories |
 | **Database** | PostgreSQL 16 | Demographic details, narrative text with its analysis, and an add-only consent log, in three linked tables |
 | **Containerization** | Docker Compose | Single-command orchestration for PostgreSQL, FastAPI backend, and Next.js frontend |
 

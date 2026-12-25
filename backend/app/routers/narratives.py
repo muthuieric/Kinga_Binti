@@ -1,4 +1,6 @@
 import uuid
+from collections import Counter
+
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from typing import List, Dict, Any
 
@@ -10,7 +12,9 @@ from ..schemas import (
     BatchImportRequest,
     BatchImportResponse,
 )
+from ..agreement import summarize
 from ..config import settings
+from ..nlp import topic_model
 from ..nlp.classifier import classifier_engine
 from ..database import (
     EVALUATED,
@@ -20,6 +24,7 @@ from ..database import (
     NarrativeIdTaken,
     NarrativeWithdrawn,
     count_reviews,
+    get_answer_pairs,
     get_records,
     log_action,
     save_narrative_record,
@@ -33,7 +38,7 @@ router = APIRouter(prefix="/narratives", tags=["Narratives"])
 
 GUESS_FIELDS = (
     "prediction_label", "prediction_score", "discourse_stance", "detected_markers",
-    "cultural_context_notes",
+    "cultural_context_notes", "engine",
 )
 ANALYSIS_FIELDS = (*GUESS_FIELDS, "review_status", "review_label", "review_stance")
 
@@ -44,7 +49,8 @@ def for_role(record: Dict[str, Any], role: str) -> Dict[str, Any]:
         return {**record, **dict.fromkeys(ANALYSIS_FIELDS)}
     if not guess_is_visible(role, record["review_status"]):
         # Nor what whoever recorded it had chosen, as in the review queue.
-        return {**record, **dict.fromkeys(GUESS_FIELDS), "label": None}
+        # Nor that a colleague has answered already.
+        return {**record, **dict.fromkeys(ANALYSIS_FIELDS), "review_status": "waiting", "label": None}
     return record
 
 
@@ -68,7 +74,7 @@ def submit_narrative(submission: NewNarrative, user: CurrentUser, response: Resp
         )
 
     # 1. Trilingual NLP Analysis
-    analysis_result = classifier_engine.analyze_text(
+    analysis_result = topic_model.analyze(
         text=submission.narrative,
         language=submission.language
     )
@@ -83,7 +89,8 @@ def submit_narrative(submission: NewNarrative, user: CurrentUser, response: Resp
         "confidence_breakdown": analysis_result["confidence_breakdown"],
         "detected_markers": analysis_result["detected_markers"],
         "discourse_stance": analysis_result["discourse_stance"],
-        "cultural_context_notes": analysis_result["cultural_context_notes"]
+        "cultural_context_notes": analysis_result["cultural_context_notes"],
+        "engine": analysis_result["engine"],
     }
 
     # 3. Prepare metadata
@@ -145,7 +152,7 @@ def batch_import_narratives(request_data: BatchImportRequest, user: CurrentUser)
             continue
 
         # Run NLP
-        analysis = classifier_engine.analyze_text(item.narrative, item.language)
+        analysis = topic_model.analyze(item.narrative, item.language)
         if item.label != NOT_SURE:
             ground_truths.append(item.label)
             predictions.append(analysis["prediction_label"])
@@ -159,7 +166,8 @@ def batch_import_narratives(request_data: BatchImportRequest, user: CurrentUser)
             "confidence_breakdown": analysis["confidence_breakdown"],
             "detected_markers": analysis["detected_markers"],
             "discourse_stance": analysis["discourse_stance"],
-            "cultural_context_notes": analysis["cultural_context_notes"]
+            "cultural_context_notes": analysis["cultural_context_notes"],
+            "engine": analysis["engine"],
         }
         meta = {
             "age_band": item.age_band,
@@ -212,6 +220,9 @@ def get_corpus_validation_report(user: CurrentUser, include_synthetic: bool = Fa
         **classifier_engine.compute_validation_metrics(gts, preds),
         "reviewed": sum(r["review_label"] is not None for r in valid_records),
         "reviews": count_reviews(user),
+        # Between two reviewers; everything above is between people and the app.
+        "agreement": summarize(get_answer_pairs(user)),
+        "engines": dict(Counter(r["engine"] for r in valid_records)),
     }
 
 
@@ -232,7 +243,7 @@ def seed_benchmark_corpus(user: CurrentUser, count: int = Query(50, ge=5, le=800
     to_save = []
 
     for item in samples:
-        analysis = classifier_engine.analyze_text(item["narrative"], item["language"])
+        analysis = topic_model.analyze(item["narrative"], item["language"])
         doc = {
             "narrative": item["narrative"],
             "language": item["language"],
@@ -242,7 +253,8 @@ def seed_benchmark_corpus(user: CurrentUser, count: int = Query(50, ge=5, le=800
             "confidence_breakdown": analysis["confidence_breakdown"],
             "detected_markers": analysis["detected_markers"],
             "discourse_stance": analysis["discourse_stance"],
-            "cultural_context_notes": analysis["cultural_context_notes"]
+            "cultural_context_notes": analysis["cultural_context_notes"],
+            "engine": analysis["engine"],
         }
         meta = {
             "age_band": item["age_band"],

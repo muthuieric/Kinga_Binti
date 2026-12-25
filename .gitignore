@@ -18,6 +18,10 @@ __pycache__/
 narratives_docs.json
 .narratives_docs.json.*
 
+# Downloads from the Stories page — never commit what people said
+stories-with*.json
+stories-with*.csv
+
 # Recordings for scripts/compare_stt_sw.py — never commit voices
 /stt-clips/
 

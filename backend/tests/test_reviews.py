@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import database
+from app.agreement import kappa
 from app.main import app
 from app.routers.narratives import GUESS_FIELDS
 from test_storage import SUBMISSION
@@ -110,9 +111,12 @@ def test_nobody_reviews_their_own_recordings(make_user, owner, role):
     # A colleague can, and the answer cannot be changed by whoever recorded it.
     assert (queue(colleague)["total"], queue(colleague)["own"]) == (2, 0)
     assert review(mine, colleague, label="Not sure", stance="needs_review").status_code == 200
-    assert queue(who)["own"] == 0
-    flagged = queue(who, state="flagged")
-    assert (flagged["total"], flagged["own"], flagged["items"]) == (0, 1, [])
+    # For a reviewer it looks unanswered until there are two answers.
+    states = {state: queue(who, state=state) for state in ("waiting", "flagged")}
+    assert {state: (r["total"], r["own"]) for state, r in states.items()} == (
+        {"waiting": (1, 1), "flagged": (0, 0)} if role == "reviewer"
+        else {"waiting": (1, 0), "flagged": (0, 1)}
+    )
     assert review(mine, who, version=1).status_code == 403
 
 
@@ -132,6 +136,7 @@ def test_stories_of_unknown_origin_can_be_reviewed(owner):
     [
         ("FGM", "harm_reported", "verified", True),
         ("FGM", "opposition_or_advocacy", "verified", True),
+        ("FGM", "supports_practice", "verified", True),
         ("Other", "neutral_or_context", "corrected", False),
         ("Not sure", "harm_reported", "flagged", None),
         ("FGM", "needs_review", "flagged", True),
@@ -144,7 +149,7 @@ def test_the_guess_is_shown_with_the_saved_review(label, stance, status, agrees)
     assert guess["label"] == "FGM" and set(guess) == {"label", "score", "stance"}
     assert saved == {
         "narrative_id": story, "label": label, "stance": stance, "notes": None, "status": status,
-        "version": 1, "recorded_label": "None", "agrees": agrees,
+        "version": 1, "recorded_label": "None", "agrees": agrees, "colleague_agrees": None,
     }
     [listed] = client.get("/api/narratives").json()
     assert [listed[k] for k in ("review_status", "review_label", "review_stance")] == [
@@ -213,9 +218,9 @@ def test_recording_a_story_gives_a_reviewer_no_guess(make_user):
     assert [(r["status"], r["analysis"]) for r in replies] == [("created", None), ("existing", None)]
 
 
-def test_two_reviewers_cannot_overwrite_each_other(make_user, owner):
+def test_nobody_overwrites_a_review_they_have_not_seen(make_user, owner):
     story = submit()
-    first, second = as_user(make_user("reviewer")), as_user(make_user("reviewer"))
+    first, second = as_user(make_user("coordinator")), as_user(make_user("coordinator"))
     assert review(story, first).json()["version"] == 1
     assert review(story, first).json()["version"] == 1  # the same again, after a lost answer
     assert review(story, second).status_code == 409  # even with the same content
@@ -230,6 +235,157 @@ def test_two_reviewers_cannot_overwrite_each_other(make_user, owner):
         ("review_created", story, {"status": "verified", "version": 1}),
         ("review_changed", story, {"status": "corrected", "version": 2}),
     ]
+
+
+# --- Two independent answers ---------------------------------------------------------------------
+
+
+@pytest.fixture
+def reviewers(make_user):
+    return [as_user(make_user("reviewer")) for _ in range(3)]
+
+
+def answers(owner):
+    return owner.execute(
+        "SELECT position, label, stance FROM review_answers ORDER BY narrative_id, position"
+    ).fetchall()
+
+
+def agreement():
+    return client.get("/api/narratives/validation-report").json()["agreement"]
+
+
+def test_the_second_reviewer_cannot_tell_that_there_is_an_answer(reviewers):
+    first, second, _ = reviewers
+    story, other = submit(label="Child marriage"), submit(narrative=f"{FGM_TEXT} tena")
+
+    def seen(who):
+        """Everything that a reviewer can ask for about single stories."""
+        return (
+            queue(who), queue(who, state="flagged"), who.get("/api/narratives").json(),
+            who.get("/api/stats").json()["by_review"],
+            [[r["narrative_id"] for r in who.get("/api/narratives", params=p).json()] for p in (
+                {"review_status": "waiting"}, {"review_status": "flagged"}, {"review_status": "corrected"},
+                {"category": "FGM"}, {"label": "Not sure"}, {"label": "Child marriage"})],
+            who.post("/api/jobs/classify", json={"narrative_id": story}).status_code,
+        )
+
+    before = seen(second)
+    review(other, first, label="Other", stance="neutral_or_context")
+    review(other, second, label="Other", stance="neutral_or_context")
+    before = seen(second)
+    assert before[-1] == 409
+    review(story, first, label="Not sure", stance="needs_review", notes="Two dialects")
+    assert seen(second) == before
+    assert queue(first)["total"] == 0 and ids(queue(first, state="flagged")) == [story]
+    # Coordinators see everything, and are not asked for a second answer.
+    assert queue()["total"] == 0 and ids(queue(state="flagged")) == [story]
+
+
+def test_two_equal_answers_settle_a_story(reviewers, owner):
+    first, second, third = reviewers
+    story = submit()
+    assert review(story, first).json()["colleague_agrees"] is None
+    saved = review(story, second).json()
+    assert (saved["colleague_agrees"], saved["status"], saved["version"]) == (True, "verified", 2)
+    assert review(story, second).json() == saved  # again, after a lost answer
+    assert review(story, second, label="Other").status_code == 409
+    assert review(story, third).status_code == 409
+    assert queue(third)["total"] == 0
+    assert answers(owner) == [(1, "FGM", "harm_reported"), (2, "FGM", "harm_reported")]
+    assert agreement() == {
+        "stories": 1, "same_label": 1, "same_stance": 1, "label_kappa": None, "stance_kappa": None,
+    }
+
+
+@pytest.mark.parametrize("change", [{"label": "Other"}, {"stance": "supports_practice"}])
+def test_different_answers_are_for_somebody_else_to_decide(reviewers, owner, change):
+    first, second, third = reviewers
+    story = submit()
+    review(story, first, notes="Mine")
+    saved = review(story, second, notes="Yours", **change).json()
+    assert (saved["colleague_agrees"], saved["status"], saved["version"]) == (False, "flagged", 2)
+    assert {**saved, **change} == saved  # the reviewer's own answer, not what counts now
+    [signals] = client.get("/api/stats").json()["signals_by_sub_county"].values()
+    assert (signals["harm"], signals["needs_review"]) == (("label" in change) * 1, ("stance" in change) * 1)
+
+    for who in (first, second):
+        assert queue(who, state="flagged")["total"] == 0
+        refused = review(story, who, version=2)
+        assert refused.status_code == 403 and "someone else" in refused.json()["detail"]
+    [item] = queue(third, state="flagged")["items"]
+    assert (item["version"], item["notes"]) == (2, "Mine / Yours")
+    decided = review(story, third, version=2).json()
+    assert (decided["status"], decided["version"], decided["colleague_agrees"]) == ("verified", 3, None)
+    # What was answered at first stays, for measuring the agreement.
+    assert len(answers(owner)) == 2
+    counted = agreement()
+    assert counted["same_label"] == ("label" not in change)
+    assert counted["same_stance"] == ("stance" not in change)
+
+
+def test_a_change_after_seeing_the_guess_is_not_an_independent_answer(reviewers, owner):
+    first, second, _ = reviewers
+    story = submit()
+    review(story, first, label="Other")
+    review(story, first, version=1)
+    assert review(story, second).json()["status"] == "verified"
+    assert answers(owner) == [(1, "Other", "harm_reported"), (2, "FGM", "harm_reported")]
+    assert agreement()["same_label"] == 0
+
+
+def test_a_decision_by_a_coordinator_stays(reviewers):
+    first, second, _ = reviewers
+    story = submit()
+    review(story, first, label="Not sure", stance="needs_review")
+    assert review(story, label="Other", version=1).status_code == 200
+    saved = review(story, second).json()
+    assert (saved["label"], saved["status"], saved["version"]) == ("FGM", "corrected", 2)
+    assert client.get("/api/narratives").json()[0]["review_label"] == "Other"
+    assert agreement()["stories"] == 1
+
+
+def test_stories_reviewed_by_a_coordinator_first_get_no_second_answer(reviewers, owner):
+    story = submit()
+    review(story)
+    assert queue(reviewers[0])["total"] == 0 and answers(owner) == []
+    assert review(story, reviewers[0]).status_code == 409
+
+
+def test_a_reviewer_is_not_second_to_their_own_recording(reviewers):
+    first, second, _ = reviewers
+    story = submit(second)
+    review(story, first)
+    assert (queue(second)["total"], queue(second)["own"]) == (0, 1)
+    assert review(story, second).status_code == 403
+
+
+def test_long_notes_of_both_reviewers_still_fit(reviewers, owner):
+    story = submit()
+    for who in reviewers[:2]:
+        assert review(story, who, notes="x" * 500).status_code == 200
+    assert owner.execute("SELECT char_length(notes) FROM narrative_reviews").fetchone() == (500,)
+
+
+def test_independent_answers_cannot_be_changed_but_go_with_the_story(reviewers, owner):
+    story = submit()
+    review(story, reviewers[0])
+    for change in ("UPDATE review_answers SET label = 'Other'", "DELETE FROM review_answers"):
+        with pytest.raises(database.StorageError):
+            with database.transaction() as conn:
+                conn.execute(change)
+    client.post(f"/api/ethics/withdraw-consent/{story}")
+    assert answers(owner) == []
+
+
+def test_agreement_beyond_chance():
+    assert kappa([]) is None
+    assert kappa([("a", "a"), ("a", "a")]) is None
+    assert kappa([("a", "a"), ("b", "b")]) == 1
+    assert kappa([("a", "b"), ("b", "a")]) == -1
+    # A textbook example: 20 and 15 times the same, 5 and 10 times different.
+    pairs = [("y", "y")] * 20 + [("y", "n")] * 5 + [("n", "y")] * 10 + [("n", "n")] * 15
+    assert kappa(pairs) == 0.4
 
 
 def test_flagged_stories_can_get_a_second_look():

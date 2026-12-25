@@ -87,7 +87,7 @@ def _transcribe(job: Dict[str, Any]) -> Dict[str, Any]:
 
 def _classify(job: Dict[str, Any]) -> Dict[str, Any]:
     """Analyses a stored narrative with the current lexicon. The stored analysis stays as it is."""
-    from .nlp.classifier import classifier_engine
+    from .nlp import topic_model
     from .routers.lexicon_router import load_added_terms
 
     narrative_id = job["payload_json"]["narrative_id"]
@@ -101,7 +101,7 @@ def _classify(job: Dict[str, Any]) -> Dict[str, Any]:
     load_added_terms()
     return {
         "narrative_id": narrative_id,
-        "analysis": classifier_engine.analyze_text(stored["narrative"], stored["language"]),
+        "analysis": topic_model.analyze(stored["narrative"], stored["language"]),
     }
 
 

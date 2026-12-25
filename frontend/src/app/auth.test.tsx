@@ -226,7 +226,16 @@ it.each<[Role, boolean]>([
     detected_markers: [{ term: "kisu", category: "FGM", meaning: "knife" }],
     cultural_context_notes: "a note",
   });
-  const signals = { total: 1, harm: 1, advocacy: 0, neutral: 0, needs_review: 0, enough: false };
+  const signals = {
+    total: 1,
+    harm: 1,
+    support: 0,
+    reviewed: 1,
+    advocacy: 0,
+    neutral: 0,
+    needs_review: 0,
+    enough: false,
+  };
   const stats = {
     total_narratives: 1,
     by_category: { FGM: 1 },

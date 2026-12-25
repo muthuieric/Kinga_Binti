@@ -340,6 +340,7 @@ def test_stop_lets_the_current_job_finish(translator, monkeypatch):
 @pytest.mark.parametrize("minutes, unloaded", [(0.001, 1), (0, 0)])
 def test_models_are_unloaded_once_after_a_while_without_jobs(monkeypatch, minutes, unloaded):
     monkeypatch.setattr(settings, "MODEL_IDLE_MINUTES", minutes)
+    monkeypatch.setattr(worker, "_free_memory_gb", lambda: 8)  # else a busy computer unloads them too
     monkeypatch.setattr(worker, "POLL_SECONDS", 0.01)
     calls = []
     monkeypatch.setattr(worker, "unload_models", lambda: calls.append(1))

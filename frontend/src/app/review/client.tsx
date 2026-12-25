@@ -51,6 +51,11 @@ function Outcome({
               : "reviewDiffered",
         )}
       </p>
+      {result.colleague_agrees !== null && (
+        <Notice tone={result.colleague_agrees ? "info" : "warning"} role="note">
+          {t(result.colleague_agrees ? "reviewColleagueSame" : "reviewColleagueDiffers")}
+        </Notice>
+      )}
       <dl className="panel divide-y divide-foreground/15 px-5 py-1">
         {answers.map(([name, label]) => (
           <div key={name} className="flex flex-wrap items-baseline justify-between gap-x-4 py-3">
@@ -63,9 +68,11 @@ function Outcome({
         <button type="button" onClick={onNext} className={primaryButton}>
           {t("reviewNext")}
         </button>
-        <button type="button" onClick={onChange} className={secondaryButton}>
-          {t("reviewChange")}
-        </button>
+        {result.colleague_agrees !== false && (
+          <button type="button" onClick={onChange} className={secondaryButton}>
+            {t("reviewChange")}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -105,13 +112,15 @@ function Story({
     setBusy(true);
     try {
       const review = { label, stance, notes, version: result?.version ?? item.version };
-      setResult(await api.review(item.narrative_id, review));
+      const saved = await api.review(item.narrative_id, review);
+      // A change is no longer the independent answer, so there is nothing to say about the colleague.
+      setResult(result ? { ...saved, colleague_agrees: null } : saved);
       setChanging(false);
       for (const queryKey of [queryKeys.narratives, queryKeys.stats, queryKeys.validationReport])
         void queryClient.invalidateQueries({ queryKey });
     } catch (e) {
       setError(`${t("reviewNotSaved")} ${explain(t, e)}`);
-      setGone(e instanceof HttpError && [404, 409].includes(e.status));
+      setGone(e instanceof HttpError && [403, 404, 409].includes(e.status));
     } finally {
       setBusy(false);
     }

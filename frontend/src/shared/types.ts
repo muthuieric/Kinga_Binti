@@ -134,20 +134,26 @@ export interface ReviewResult extends ReviewSubmission {
   status: ReviewState;
   model_guess_snapshot: { label: string; score: number; stance: string };
   recorded_label: string;
+  /** Whether a colleague had answered the same before; null if this was the first answer. */
+  colleague_agrees: boolean | null;
   /** Null if the reviewer was not sure. */
   agrees: boolean | null;
 }
 
 /**
- * What reviewers found in the stories of one sub-county. Each story is in one of harm, advocacy,
- * neutral and needs_review; the last includes those that nobody has reviewed.
+ * What reviewers found in the stories of one sub-county. Each story is in one of harm, support,
+ * advocacy, neutral and needs_review; the last includes those that nobody has reviewed.
  */
 export interface SubCountySignals {
   total: number;
   harm: number;
+  /** Speaking for the practice, without a report that it happened */
+  support: number;
   advocacy: number;
   neutral: number;
   needs_review: number;
+  /** All but `needs_review` */
+  reviewed: number;
   /** Of `harm` */
   harm_fgm: number;
   harm_child_marriage: number;
@@ -177,6 +183,16 @@ export interface ValidationReport {
   reviewed: number;
   /** All stories, by review. */
   reviews: Record<ReviewState, number>;
+  /** Between two reviewers who answered without knowing of each other. Kappa is null if undefined. */
+  agreement: {
+    stories: number;
+    same_label: number;
+    same_stance: number;
+    label_kappa: number | null;
+    stance_kappa: number | null;
+  };
+  /** How many of the guesses came from keywords, and from a trained model. */
+  engines: Partial<Record<"keywords" | "model", number>>;
   /** Keyed by backend label. */
   per_class: Record<
     string,

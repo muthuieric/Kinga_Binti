@@ -13,6 +13,7 @@ export const BACKEND_LABEL: Record<Category, string> = {
 /** What a reviewer says a story does. Speaking against a practice is never counted as harm. */
 export const STANCES = [
   "harm_reported",
+  "supports_practice",
   "opposition_or_advocacy",
   "neutral_or_context",
   "needs_review",

@@ -25,6 +25,8 @@ const KNOWN: Record<string, Key> = {
   "Your role does not allow this.": "errRole",
   "You are not allowed to do this.": "errRole",
   "Someone else has already reviewed this story.": "errReviewed",
+  "You and a colleague answered differently, so someone else has to decide.":
+    "reviewColleagueDiffers",
   "This story no longer exists.": "errStoryGone",
   "No stored narrative has this ID.": "errStoryGone",
   "Consent for this narrative was withdrawn, so it cannot be stored again.": "errWithdrawn",

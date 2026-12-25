@@ -49,8 +49,9 @@ DUMP, WITHDRAWALS, MANIFEST = "database.dump.gpg", "withdrawals.json.gpg", "mani
 TABLES = {
     "narratives": "id", "narrative_contents": "narrative_id", "consent_events": "id", "users": "id",
     "organizations": "id", "narrative_reviews": "narrative_id",
+    "review_answers": "narrative_id, position",
 }
-# Databases before migration 0006 have no reviews.
+# Older databases do not have all of them.
 EXISTING = "SELECT json_agg(tablename) FROM pg_tables WHERE schemaname = 'public'"
 
 

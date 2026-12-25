@@ -70,8 +70,9 @@ def test_other_databases_are_refused_before_connecting(name, command, monkeypatc
 def test_seed_twice_adds_nothing_twice(owner):
     demo_data.seed(TEST_DATABASE)
     first = demo_counts(owner)
-    assert (first["narratives"], first["narrative_reviews"], first["users"]) == (25, 16, 5)
-    assert first["consent_events"] == 27  # 26 granted, 1 withdrawn
+    assert (first["narratives"], first["narrative_reviews"], first["users"]) == (26, 17, 6)
+    assert first["review_answers"] == 17 + 13
+    assert first["consent_events"] == 28  # 27 granted, 1 withdrawn
     demo_data.seed(TEST_DATABASE)
     assert demo_counts(owner) == first
 
@@ -82,9 +83,16 @@ def test_the_pages_have_something_to_show():
 
     queue = reviewer.get("/api/reviews/queue").json()
     assert (queue["total"], queue["own"]) == (8, 1)
+    # The other reviewer also gets those that wait for a second answer.
+    assert log_in_as("reviewer2", password).get("/api/reviews/queue").json()["total"] == 9 + 4
+    flagged = admin.get("/api/reviews/queue?state=flagged").json()
+    assert flagged["total"] == 3  # twice "Not sure", and one where the reviewers differ
 
     report = admin.get("/api/narratives/validation-report").json()
     assert all(report["reviews"][state] for state in ("waiting", "verified", "corrected", "flagged"))
+
+    agreement = report["agreement"]
+    assert (agreement["stories"], agreement["same_label"], agreement["same_stance"]) == (13, 13, 12)
 
     with database.transaction() as conn:
         rows = conn.execute(
@@ -125,11 +133,11 @@ def test_clear_deletes_only_demo_rows(owner, real_story, capsys):
     field = log_in_as("field", password)
     assert field.post("/api/narratives/submit", json=REAL_STORY).status_code == 201
     expected = demo_counts(owner)
-    assert expected["narratives"] == 26 and expected["refresh_tokens"] == 1
+    assert expected["narratives"] == 27 and expected["refresh_tokens"] == 1
 
     demo_data.main(["clear", "--database", TEST_DATABASE])
 
-    assert f"Deleted {sum(expected.values())} demo rows, 26 of them stories." in capsys.readouterr().out
+    assert f"Deleted {sum(expected.values())} demo rows, 27 of them stories." in capsys.readouterr().out
     assert not any(demo_counts(owner).values())
     assert everything_else(owner) == before
     assert consent_log.check(owner)["status"] == "intact"
@@ -138,7 +146,7 @@ def test_clear_deletes_only_demo_rows(owner, real_story, capsys):
         with pytest.raises(Exception, match="append-only"):
             owner.execute(f"DELETE FROM {table}")
     demo_data.seed(TEST_DATABASE)
-    assert demo_counts(owner)["narratives"] == 25
+    assert demo_counts(owner)["narratives"] == 26
 
 
 @pytest.mark.parametrize("options", [[], ["--dry-run"]])

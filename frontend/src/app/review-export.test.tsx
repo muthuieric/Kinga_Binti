@@ -31,7 +31,12 @@ const answer = () => {
 };
 
 /** A queue on the server that a review shortens. */
-function server(stories: object[], guess = "Child marriage", own = 0) {
+function server(
+  stories: object[],
+  guess = "Child marriage",
+  own = 0,
+  colleague_agrees: boolean | null = null,
+) {
   const left = [...stories];
   return stubFetch((url, init) => {
     if (init?.method === "POST") {
@@ -42,6 +47,7 @@ function server(stories: object[], guess = "Child marriage", own = 0) {
         version: review.version + 1,
         status: "corrected",
         recorded_label: "Other",
+        colleague_agrees,
         model_guess_snapshot: { label: guess, score: 0.7, stance: "" },
         agrees: review.label === "Not sure" ? null : review.label === guess,
       });
@@ -84,6 +90,35 @@ it("the reviewer decides before the app's guess is shown", async () => {
   click("Save my answer");
   expect(await screen.findByText(/guessed the same/)).toBeInTheDocument();
   expect(JSON.parse(posts(fetch)[1]![1]!.body as string).version).toBe(1);
+});
+
+it.each([
+  [true, /colleague had already read this story and answered the same/, true],
+  [false, /You and a colleague answered differently/, false],
+  [null, null, true],
+])("a colleague's answer (%s) is mentioned only afterwards", async (agrees, text, mayChange) => {
+  server([story(1)], undefined, 0, agrees);
+  const { container } = renderWithQuery(<ReviewClient />, { role: "reviewer" });
+  await screen.findByText(/Narok North/);
+  expect(container).not.toHaveTextContent(/colleague/);
+  answer();
+  await screen.findByRole("heading", { name: "Your answer is saved" });
+  if (text) expect(screen.getByRole("note")).toHaveTextContent(text);
+  else expect(container).not.toHaveTextContent(/colleague/);
+  // After different answers, somebody else decides.
+  expect(!!screen.queryByRole("button", { name: "Change my answer" })).toBe(mayChange);
+});
+
+it("speaking in favour of the practice is an answer of its own", async () => {
+  const fetch = server([story(1)]);
+  renderWithQuery(<ReviewClient />, { role: "reviewer" });
+  await screen.findByText(/Narok North/);
+  pick(/^FGM/);
+  pick(/^Speaks in favour of the practice/);
+  expect(screen.queryByText(/does not alert anyone/)).not.toBeInTheDocument();
+  click("Save my answer");
+  await screen.findByRole("heading", { name: "Your answer is saved" });
+  expect(JSON.parse(posts(fetch)[0]![1]!.body as string).stance).toBe("supports_practice");
 });
 
 it("saving a report of harm says that nobody is alerted", async () => {
@@ -314,7 +349,7 @@ it("a reviewer sees the app's guess and the recorded label on Overview and Stori
 
   await within(page("review")).findByRole("button", { name: /^Show story/ });
   pick(/^Other/);
-  pick(/^Neither/);
+  pick(/^None of these/);
   click("Save my answer");
   for (const name of ["overview", "stories"]) {
     expect(await within(page(name)).findByText("FGM")).toBeInTheDocument();

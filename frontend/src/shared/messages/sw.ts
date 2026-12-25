@@ -300,7 +300,11 @@ export const sw: Record<Key, string> = {
   state_flagged: "Imewekwa kando ikaguliwe tena",
   reviewStance: "Simulizi inafanya nini?",
   stance_harm_reported: "Inaripoti madhara au wasiwasi",
-  stance_harm_reported_hint: "Imetokea, au huenda mtu yuko hatarini.",
+  stance_harm_reported_hint:
+    "Imetokea, au huenda mtu yuko hatarini. Hata kama msimulizi anaiunga mkono.",
+  stance_supports_practice: "Inaunga mkono mila hiyo",
+  stance_supports_practice_hint:
+    "Inasema ni sawa au inahitajika, lakini hakuna kilichotokea wala mtu aliyetajwa kuwa hatarini.",
   stance_opposition_or_advocacy: "Inapinga mila hiyo",
   stance_opposition_or_advocacy_hint:
     "Kama kampeni, au mzazi anayekataa. Haihesabiwi kamwe kuwa madhara.",
@@ -323,6 +327,8 @@ export const sw: Record<Key, string> = {
   reviewAgreed: "Programu ilidhani sawa na wewe.",
   reviewDiffered: "Programu ilidhani tofauti. Jibu lako ndilo linalohesabiwa.",
   reviewUnsure: "Hukuwa na uhakika, kwa hivyo hakuna cha kulinganisha.",
+  reviewColleagueSame: "Mwenzako alikuwa ameisoma simulizi hii na kujibu sawa na wewe.",
+  reviewColleagueDiffers: "Wewe na mwenzako mmejibu tofauti, kwa hivyo mtu mwingine lazima aamue.",
   reviewNotSaved: "Jibu lako halikuhifadhiwa.",
   reviewOwn:
     "Simulizi ulizorekodi wewe zinazomsubiri mtu mwingine: {n}. Huwezi kukagua simulizi ulizorekodi mwenyewe.",
@@ -336,6 +342,7 @@ export const sw: Record<Key, string> = {
     "Yale ambayo wakaguzi walipata kwenye simulizi zilizorekodiwa katika kila kaunti ndogo. Simulizi nyingi zinamaanisha kwamba nyingi zilirekodiwa huko, si kwamba mengi zaidi yanatokea huko.",
   countyName: "Kaunti ya {name}",
   sigHarm: "Madhara au wasiwasi ulioripotiwa",
+  sigSupport: "Zinazounga mkono",
   sigAdvocacy: "Zinazopinga",
   sigNeutral: "Hakuna kati ya hayo",
   sigNeedsReview: "Haijakaguliwa, au haieleweki",
@@ -343,6 +350,10 @@ export const sw: Record<Key, string> = {
   sigFewHint: "Lazima angalau {n} ziwe zimekaguliwa.",
   sigNone: "Hakuna simulizi zilizorekodiwa",
   nStories: "Simulizi: {n}",
+  heatTitle: "Simulizi zilizokaguliwa kwa kaunti ndogo",
+  heatDesc:
+    "Rangi nzito inamaanisha simulizi nyingi zaidi zilikaguliwa huko. Haisemi chochote kuhusu yanayotokea huko.",
+  heatReviewed: "Zilizokaguliwa: {n}",
   countedAt: "Zimehesabiwa saa {time}, bila sampuli zilizotengenezwa na majaribio.",
 
   // Filters and downloads
@@ -382,7 +393,7 @@ export const sw: Record<Key, string> = {
   // Accuracy
   accTitle: "Programu ni sahihi kiasi gani?",
   accDesc:
-    "Hapa dhana ya programu inalinganishwa na yale ambayo watu walisema kila simulizi inahusu. Programu hutafuta maneno muhimu tu. Haielewi simulizi.",
+    "Hapa dhana ya programu inalinganishwa na yale ambayo watu walisema kila simulizi inahusu. Programu haielewi simulizi.",
   accMatch: "Dhana ya programu ililingana na jibu la watu katika simulizi {k} kati ya {n}.",
   accSmall:
     "Simulizi ni chache mno kuipima programu. Ni {n} tu zinazoweza kulinganishwa, kwa hivyo chache zaidi zinaweza kubadilisha sana takwimu hizi. Usizitegemee.",
@@ -392,11 +403,18 @@ export const sw: Record<Key, string> = {
   accTopics: "Kile programu ilichotambua, kwa mada",
   accFound: "Ilitambua {k} kati ya {n}",
   accNoTopic: "Hakuna simulizi za kulinganisha",
+  accPeople: "Je, wakaguzi wanakubaliana?",
+  accPeopleDesc:
+    "Wakaguzi wawili husoma kila simulizi bila kujua jibu la mwenzake. Wakitofautiana, mtu mwingine huamua.",
+  accPeopleNone: "Bado hakuna simulizi yenye majibu mawili.",
+  accSameLabel: "Mada sawa",
+  accSameStance: "Jibu sawa kuhusu simulizi inafanya nini",
+  accOf: "{k} kati ya {n}",
   accReviews: "Ukaguzi hadi sasa",
   accNothing:
     "Bado hakuna cha kulinganisha. Simulizi zilizokusanywa uwandani huonekana hapa mtu akishasema zinahusu nini.",
   accTechDesc:
-    "Orodha ya maneno muhimu haibadiliki; hakuna modeli inayofunzwa. Safu mlalo ni majibu ya watu, safu wima ni dhana za programu.",
+    "Dhana zilizotokana na maneno muhimu: {keywords}, na modeli iliyofunzwa: {model}. Safu mlalo ni majibu ya watu, safu wima ni dhana za programu.",
   accSmallKappa: "simulizi ni chache mno kufasiri",
   accTarget: "Lengo: {n} au zaidi",
   accConfusion: "Jedwali la ulinganisho (confusion matrix)",

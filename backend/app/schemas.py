@@ -25,7 +25,11 @@ Label = Literal["FGM", "Child marriage", "Other", "None", "Not sure"]
 NOT_SURE = "Not sure"  # no human label, so never compared with the analysis
 AGE_BANDS = get_args(AgeBand)
 # What a reviewer says a narrative does. Speaking against a practice is never counted as harm.
-Stance = Literal["harm_reported", "opposition_or_advocacy", "neutral_or_context", "needs_review"]
+# "supports_practice" is the opinion that it is right, without a report that it happened. Only people
+# choose it: keywords cannot tell support from testimony.
+Stance = Literal[
+    "harm_reported", "supports_practice", "opposition_or_advocacy", "neutral_or_context", "needs_review"
+]
 # Verified and corrected: the reviewer chose the same label as the keywords, or another one.
 # Flagged: the reviewer could not decide.
 ReviewState = Literal["waiting", "verified", "corrected", "flagged"]
@@ -113,6 +117,7 @@ class NarrativeRecord(BaseModel):
     detected_markers: Optional[List[Dict[str, Any]]]
     cultural_context_notes: Optional[str]
     # Also None for field workers, because "corrected" would give the analysis away.
+    engine: Optional[str]  # who guessed: "keywords" or "model"
     review_status: Optional[ReviewState]
     review_label: Optional[str]
     review_stance: Optional[str]
@@ -122,14 +127,16 @@ class NarrativeRecord(BaseModel):
 class SubCountySignals(BaseModel):
     """
     What reviewers found in the narratives of a sub-county. Every narrative is in exactly one of
-    harm, advocacy, neutral and needs_review; the last includes those that nobody reviewed yet.
+    harm, support, advocacy, neutral and needs_review; the last includes those that nobody reviewed yet.
     """
 
     total: int
     harm: int
+    support: int
     advocacy: int
     neutral: int
     needs_review: int
+    reviewed: int  # all but needs_review
     # Of `harm`, by the reviewer's label
     harm_fgm: int
     harm_child_marriage: int
@@ -170,7 +177,7 @@ class QueueItem(BaseModel):
 
 class ReviewQueue(BaseModel):
     total: int
-    own: int  # recorded by this user, so somebody else has to review them; not in total
+    own: int  # only somebody else can review them, because this user recorded them; not in total
     items: List[QueueItem]
 
 class ReviewSubmission(BaseModel):
@@ -194,4 +201,6 @@ class ReviewResult(BaseModel):
     version: int
     model_guess_snapshot: Dict[str, Any]
     recorded_label: str  # chosen by whoever recorded the narrative
+    # Whether a colleague had answered the same before; None if this was the first answer
+    colleague_agrees: Optional[bool]
     agrees: Optional[bool]  # whether the analysis has the reviewer's label; None for "Not sure"

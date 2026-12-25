@@ -82,7 +82,7 @@ def test_signals_count_only_what_reviewers_found(make_user):
     ids = [submit(narrative="Ukeketaji umefanyika") for _ in range(6)]
     submit(sub_county="Kajiado West")
     # The keywords found FGM six times, but nobody has read the stories yet.
-    nothing = {"harm": 0, "advocacy": 0, "neutral": 0, "harm_fgm": 0, "harm_child_marriage": 0,
+    nothing = {"harm": 0, "support": 0, "reviewed": 0, "advocacy": 0, "neutral": 0, "harm_fgm": 0, "harm_child_marriage": 0,
                "enough": False}
     assert signals() == {
         "Narok North": {**nothing, "total": 6, "needs_review": 6},
@@ -93,15 +93,19 @@ def test_signals_count_only_what_reviewers_found(make_user):
     review(ids[2], "FGM", "opposition_or_advocacy")  # never counted as harm
     review(ids[3], "None", "neutral_or_context")
     review(ids[4], "Not sure", "needs_review")
-    expected = {"total": 6, "harm": 2, "advocacy": 1, "neutral": 1, "needs_review": 2,
+    expected = {"total": 6, "harm": 2, "support": 0, "reviewed": 4, "advocacy": 1, "neutral": 1, "needs_review": 2,
                 "harm_fgm": 1, "harm_child_marriage": 1, "enough": False}
     assert signals()["Narok North"] == expected
     review(ids[5])
-    expected.update(harm=3, harm_fgm=2, needs_review=1, enough=True)
+    expected.update(harm=3, reviewed=5, harm_fgm=2, needs_review=1, enough=True)
     assert signals()["Narok North"] == expected
     points = client.get("/api/narratives/geographic-heatmap").json()["data_points"]
     here = {p["sub_county"]: p for p in points}
     assert expected.items() <= here["Narok North"].items()
+    # Approval alone is no report of harm.
+    review(submit(sub_county="Narok East"), "FGM", "supports_practice")
+    [east] = [s for place, s in signals().items() if place == "Narok East"]
+    assert (east["support"], east["harm"], east["harm_fgm"], east["reviewed"]) == (1, 0, 0, 1)
     assert here["Narok East"]["total"] == 0 and "risk_index" not in here["Narok East"]
 
 

@@ -45,14 +45,24 @@ _LABEL = f"CASE WHEN c.analysis ? '{NOT_SURE_MARK}' THEN '{NOT_SURE}' ELSE c.lab
 # What a person said the narrative is about: the reviewer if there was one, else whoever recorded it.
 # Needs the review joined as `v`.
 HUMAN_LABEL = f"COALESCE(v.label, {_LABEL})"
-_REVIEW = "LEFT JOIN narrative_reviews v ON v.narrative_id = n.id"
-_REVIEW_STATUS = "COALESCE(v.status, 'waiting')"
+# `a` are the independent answers of reviewers, see migration 0007.
+_REVIEW = """
+    LEFT JOIN narrative_reviews v ON v.narrative_id = n.id
+    LEFT JOIN LATERAL (
+        SELECT count(*) AS n, COALESCE(bool_or(reviewer_user_id = %(id)s), false) AS mine
+        FROM review_answers WHERE narrative_id = n.id
+    ) a ON true
+"""
+# For other reviewers, a story with one answer looks like one without any, so that the second answer
+# is given without knowing of the first. Whatever hides something until a review goes by this.
+_NEEDS_SECOND = "(%(role)s = 'reviewer' AND a.n = 1 AND NOT a.mine)"
+_REVIEW_STATUS = f"CASE WHEN {_NEEDS_SECOND} THEN 'waiting' ELSE COALESCE(v.status, 'waiting') END"
 
 # Days start at midnight where the narratives are recorded.
 TIME_ZONE = "Africa/Nairobi"
 
 # Parts of an analysis that are only displayed, never filtered on.
-_ANALYSIS_KEYS = ("confidence_breakdown", "detected_markers", "cultural_context_notes")
+_ANALYSIS_KEYS = ("confidence_breakdown", "detected_markers", "cultural_context_notes", "engine")
 
 
 @dataclass(frozen=True)
@@ -99,7 +109,7 @@ def open_pool() -> None:
         pool.open()
         pool.wait(timeout=STARTUP_TIMEOUT_SECONDS)
         with pool.connection() as conn:
-            conn.execute("SELECT 1 FROM narratives, users, lexicon_terms, jobs, narrative_reviews LIMIT 1")
+            conn.execute("SELECT 1 FROM narratives, users, lexicon_terms, jobs, narrative_reviews, review_answers LIMIT 1")
     except PoolTimeout as exc:
         pool.close()
         raise StorageError(f"PostgreSQL at {where} is not reachable") from exc
@@ -455,6 +465,7 @@ def get_records(
         r["consent_given"] = r["consent_status"] in ("granted", "legacy_import")
         r["detected_markers"] = analysis.get("detected_markers", [])
         r["cultural_context_notes"] = analysis.get("cultural_context_notes", "")
+        r["engine"] = analysis.get("engine", "keywords")  # older ones do not say
     return rows
 
 
@@ -496,6 +507,21 @@ def get_narrative_text(narrative_id: str, user: User) -> Optional[Dict[str, Any]
                 raise NotReviewedYet
             audit(conn, "narrative_analysed", user, "narrative", narrative_id)
     return row
+
+
+def get_answer_pairs(user: User, origins: Sequence[str] = EVALUATED) -> List[Dict[str, Any]]:
+    """Both answers to every narrative of the organization that two reviewers have answered."""
+    with transaction() as conn:
+        return conn.execute(
+            """
+            SELECT f.label AS label_1, f.stance AS stance_1, s.label AS label_2, s.stance AS stance_2
+            FROM narratives n
+            JOIN review_answers f ON f.narrative_id = n.id AND f.position = 1
+            JOIN review_answers s ON s.narrative_id = n.id AND s.position = 2
+            WHERE n.org_id = %s AND n.origin = ANY(%s)
+            """,
+            (user.org_id, list(origins)),
+        ).fetchall()
 
 
 def get_review_status(narrative_id: str, user: User) -> Optional[str]:

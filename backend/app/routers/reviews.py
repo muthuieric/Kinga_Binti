@@ -23,6 +23,9 @@ def review_queue(
     """
     Narratives of the user's organization that need a review, oldest first. Those that the user
     recorded are only counted, in `own`: somebody else has to review them.
+
+    Two users with the role reviewer answer every narrative. The second one is not told that there
+    is an answer already. Where they differ, the narrative is flagged for somebody else to decide.
     """
     total, own, items = reviews.get_queue(user, state, include_synthetic, limit, offset)
     return ReviewQueue(total=total, own=own, items=[QueueItem(**item) for item in items])
@@ -41,6 +44,11 @@ def submit_review(narrative_id: UUID, review: ReviewSubmission, user: CurrentUse
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
             "You recorded this story yourself, so someone else has to review it.",
+        )
+    except reviews.OwnDispute:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "You and a colleague answered differently, so someone else has to decide.",
         )
     except reviews.ReviewChanged:
         raise HTTPException(status.HTTP_409_CONFLICT, "Someone else has already reviewed this story.")

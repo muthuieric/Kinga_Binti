@@ -464,8 +464,8 @@ def test_field_workers_never_get_the_analysis(make_user):
 
     assert seen(worker) == [None] * len(ANALYSIS_FIELDS) + [{}] * 3
     shown = seen(coordinator)
-    assert shown[0] == "FGM" and None not in shown[:6] and {} not in shown
-    assert shown[6:8] == [None, None]  # not reviewed yet
+    assert shown[0] == "FGM" and None not in shown[:7] and {} not in shown
+    assert shown[7:9] == [None, None]  # not reviewed yet
     assert coordinator.post("/api/narratives/submit", json=SUBMISSION).json()["analysis"]
     # What a category filter finds would give it away.
     assert worker.get("/api/narratives", params={"category": "FGM"}).status_code == 403
