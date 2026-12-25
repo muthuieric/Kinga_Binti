@@ -1,14 +1,16 @@
 """
-Speech-to-text endpoint using faster-whisper (CTranslate2 INT8) on CPU.
+Speech-to-text with faster-whisper (CTranslate2, INT8) on CPU.
 
-Accepts an audio file (webm/ogg/wav/mp4) in multipart form data, runs
-faster-whisper small quantized to INT8 in a worker thread, and returns the
-transcribed text. The apps use /api/jobs/transcribe instead, which cannot time out.
+Accepts an audio file (webm/ogg/wav/mp4) in multipart form data and returns the transcribed text.
+The apps use /api/jobs/transcribe instead, which cannot time out.
 
-The model (~80 MB INT8) is downloaded on first request and cached locally.
+STT_MODEL in .env chooses the model:
+  whisper-small       the default (~480 MB), downloaded on first use
+  paza-whisper-turbo  Microsoft's Paza, trained on Kenyan speech; slower. Prepare it once with
+                      backend/scripts/get_paza.py. Compare both with scripts/compare_stt_sw.py.
 
-Languages: english, swahili, or auto. Maa is refused: the model does not write it down well enough, and
-what it makes up instead would look like a narrator's words.
+Languages: english, swahili, or auto. Maa is refused: neither model writes it down well enough, and
+what they make up instead would look like a narrator's words.
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 
 from ..ai_worker import AIWorker
+from ..config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -75,43 +78,58 @@ def check_language(language: Optional[str]) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Lazy singleton loader
+# The model
 # ---------------------------------------------------------------------------
+# Name in STT_MODEL -> what faster-whisper loads: a size that it downloads, or a folder.
+SPEECH_MODELS = {
+    "whisper-small": "small",
+    "paza-whisper-turbo": os.path.join(settings.TRANSLATION_CACHE_DIR, "paza-whisper-turbo-int8"),
+}
+
+
+class SpeechUnavailable(RuntimeError):
+    """This server cannot transcribe until someone changes its setup."""
+
+
+def _check_setup() -> str:
+    """What to load, or SpeechUnavailable. Loads nothing."""
+    source = SPEECH_MODELS.get(settings.STT_MODEL)
+    if source is None:
+        raise SpeechUnavailable(f"STT_MODEL must be one of: {', '.join(SPEECH_MODELS)}.")
+    # find_spec does not import the package, which would take seconds.
+    if not importlib.util.find_spec("faster_whisper"):
+        raise SpeechUnavailable("faster-whisper is not installed.")
+    if os.path.isabs(source) and not os.path.isfile(os.path.join(source, "model.bin")):
+        raise SpeechUnavailable(f"{settings.STT_MODEL} is not prepared. In backend/, run: python -m scripts.get_paza")
+    return source
+
+
 @lru_cache(maxsize=1)
 def _load_model():
-    """Load faster-whisper small (INT8, CTranslate2) on first call (cached forever)."""
-    try:
-        from faster_whisper import WhisperModel
+    """Loads the chosen model (INT8) on the first call and keeps it."""
+    source = _check_setup()
+    from faster_whisper import WhisperModel
 
-        model_size = "small"
-        device = "cuda" if os.environ.get("CUDA_VISIBLE_DEVICES") else "cpu"
-        compute_type = "int8" if device == "cpu" else "float16"
-
-        logger.info(
-            "Loading faster-whisper model '%s' (device=%s, compute_type=%s) …",
-            model_size, device, compute_type,
-        )
-        model = WhisperModel(
-            model_size,
-            device=device,
-            compute_type=compute_type,
-            cpu_threads=max(1, min(2, os.cpu_count() or 1)),
-            num_workers=1,
-        )
-        logger.info("faster-whisper model ready on %s.", device)
-        return model, device
-    except ImportError as exc:
-        raise RuntimeError(
-            "faster-whisper not installed — cannot transcribe. "
-            "Install with: pip install faster-whisper"
-        ) from exc
+    device = "cuda" if os.environ.get("CUDA_VISIBLE_DEVICES") else "cpu"
+    compute_type = "int8" if device == "cpu" else "float16"
+    logger.info("Loading %s (device=%s, compute_type=%s) …", settings.STT_MODEL, device, compute_type)
+    model = WhisperModel(
+        source,
+        device=device,
+        compute_type=compute_type,
+        cpu_threads=max(1, min(2, os.cpu_count() or 1)),
+        num_workers=1,
+    )
+    logger.info("%s is ready.", settings.STT_MODEL)
+    return model, device
 
 
 def _check_availability() -> Dict[str, Any]:
-    # find_spec does not import the package, which would take seconds.
-    if importlib.util.find_spec("faster_whisper"):
-        return {"available": True, "model": "faster-whisper-small-int8"}
-    return {"available": False, "reason": "faster-whisper not installed"}
+    try:
+        _check_setup()
+    except SpeechUnavailable as exc:
+        return {"available": False, "model": settings.STT_MODEL, "reason": str(exc)}
+    return {"available": True, "model": settings.STT_MODEL}
 
 
 # ---------------------------------------------------------------------------
@@ -178,7 +196,7 @@ def transcribe_recording(audio_bytes: bytes, language: Optional[str]) -> Dict[st
     return {
         "transcript": _transcribe_sync(audio_bytes, _LANG_MAP[lang_key]),
         "language": lang_key,
-        "model": "faster-whisper-small-int8",
+        "model": settings.STT_MODEL,
     }
 
 
@@ -202,7 +220,7 @@ def read_upload(audio: UploadFile) -> bytes:
 # ---------------------------------------------------------------------------
 @router.get("/status")
 def transcribe_status() -> Dict[str, Any]:
-    """Reports whether faster-whisper is available in this deployment."""
+    """Which speech model this server uses, and whether it is ready."""
     return _check_availability()
 
 
@@ -216,7 +234,7 @@ async def transcribe_audio(
     ),
 ) -> Dict[str, Any]:
     """
-    Transcribes uploaded audio using faster-whisper small (INT8). Answers 400 for Maa.
+    Transcribes uploaded audio with the model in STT_MODEL. Answers 400 for Maa.
 
     Returns:
         { "transcript": str, "language": str, "model": str }

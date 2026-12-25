@@ -119,5 +119,8 @@ class Settings(BaseModel):
         _REPO_ROOT / _env_str("TRANSLATION_CACHE_DIR", "backend/models")
     )
 
+    # Speech to text: "whisper-small" or "paza-whisper-turbo" (see routers/transcribe.py).
+    STT_MODEL: str = _env_str("STT_MODEL", "whisper-small")
+
 settings = Settings()
 

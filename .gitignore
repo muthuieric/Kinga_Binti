@@ -18,6 +18,9 @@ __pycache__/
 narratives_docs.json
 .narratives_docs.json.*
 
+# Recordings for scripts/compare_stt_sw.py — never commit voices
+/stt-clips/
+
 # Downloaded translation model weights (~3.5 GB) — never commit
 backend/models/
 

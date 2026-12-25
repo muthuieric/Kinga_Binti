@@ -67,6 +67,7 @@ services:
       TRANSLATION_CPU_THREADS: ${TRANSLATION_CPU_THREADS:-}
       TRANSLATION_MAX_NEW_TOKENS: ${TRANSLATION_MAX_NEW_TOKENS:-}
       TRANSLATION_MAA_START: ${TRANSLATION_MAA_START:-}
+      STT_MODEL: ${STT_MODEL:-}
       TRANSLATION_CACHE_DIR: /models
       HF_HOME: /models/huggingface  # speech-to-text model
     depends_on:
@@ -82,7 +83,7 @@ services:
       start_period: 60s
     restart: unless-stopped
     volumes:
-      # Downloaded models (~4 GB) are kept on the host and shared with local development.
+      # Downloaded models (4-5 GB) are kept on the host and shared with local development.
       - ./backend/models:/models
 
   # Runs translations and transcriptions from the queue, and is the only container that needs memory
@@ -105,6 +106,7 @@ services:
       TRANSLATION_CPU_THREADS: ${TRANSLATION_CPU_THREADS:-}
       TRANSLATION_MAX_NEW_TOKENS: ${TRANSLATION_MAX_NEW_TOKENS:-}
       TRANSLATION_MAA_START: ${TRANSLATION_MAA_START:-}
+      STT_MODEL: ${STT_MODEL:-}
       TRANSLATION_CACHE_DIR: /models
       HF_HOME: /models/huggingface
     depends_on:

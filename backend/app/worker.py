@@ -54,12 +54,15 @@ def _translate_batch(job: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _transcribe(job: Dict[str, Any]) -> Dict[str, Any]:
-    from .routers.transcribe import InvalidAudio, transcribe_recording
+    from .routers.transcribe import InvalidAudio, SpeechUnavailable, transcribe_recording
 
     try:
         return transcribe_recording(job["payload_file"], job["payload_json"]["language"])
     except InvalidAudio as exc:
         raise JobRefused(str(exc)) from exc
+    except SpeechUnavailable as exc:  # trying again would not help
+        logger.error("Transcription is not set up: %s", exc)
+        raise JobRefused("This is not available on this server.") from exc
 
 
 def _classify(job: Dict[str, Any]) -> Dict[str, Any]:

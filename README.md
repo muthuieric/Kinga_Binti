@@ -407,6 +407,38 @@ In development the web app calls the API at port 8000 of the same host. To use a
 `NEXT_PUBLIC_API_URL` when building the frontend and add the web address to `CORS_ORIGINS`. On a server
 both share one address, and `/docs` is switched off.
 
+### Speech to text
+
+`STT_MODEL` in `.env` chooses the model for English and Kiswahili recordings:
+
+| | `whisper-small` (default) | `paza-whisper-turbo` |
+|---|---|---|
+| Made for | about 100 languages | Kenyan languages; Kiswahili included, English not measured |
+| On disk | 0.5 GB, downloaded on first use | 0.8 GB, prepared once (below) |
+| Licence | MIT | MIT; Microsoft advises more testing before real use |
+
+Maa is refused with status 400, whatever the model: Paza still gets about 73 % of Maa words wrong in
+Microsoft's own test.
+
+Prepare Paza once. This downloads 3.2 GB, needs 5 GB of free disk space and 2.5 GB of free memory, and
+deletes everything but the small copy at the end. If it stops halfway, run it again:
+
+```bash
+(cd backend && venv/bin/python -m scripts.get_paza)
+```
+
+Then compare both on about 20 Kiswahili recordings. Use only made-up ones, or ones whose speakers agreed
+to this test. Put them (`.wav`, `.mp3` or `.m4a`) into `stt-clips/`, which git ignores, each with a text
+file of the same name that says what was really said:
+
+```bash
+backend/venv/bin/python scripts/compare_stt_sw.py stt-clips
+```
+
+It reports the share of wrong words (WER), the time and the memory of each model. The models run one after
+the other, never together. To switch, set `STT_MODEL=paza-whisper-turbo` in `.env` and restart the API and
+the worker. Delete the recordings afterwards.
+
 ---
 
 ## 7. English → Maasai Translation (optional)

@@ -1,13 +1,21 @@
-"""Speech to text: which languages are allowed. No test loads a model."""
+"""Speech to text: which languages and models are allowed. No test loads a model."""
+
+import importlib.util
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app import worker
+from app.config import settings
 from app.main import app
 from app.routers import transcribe
 
 client = TestClient(app)
+SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "compare_stt_sw.py"
 
 
 @pytest.fixture
@@ -32,3 +40,89 @@ def test_maa_that_was_already_queued_is_refused_once(no_model):
     """E.g. sent just before an update."""
     with pytest.raises(worker.JobRefused, match="Please type the story"):
         worker._transcribe({"payload_file": b"voice", "payload_json": {"language": "maa"}})
+
+
+@pytest.fixture
+def setup(monkeypatch, tmp_path):
+    """setup(model) chooses a model, with nothing prepared."""
+    monkeypatch.setitem(transcribe.SPEECH_MODELS, "paza-whisper-turbo", str(tmp_path))
+    transcribe._load_model.cache_clear()
+
+    def choose(name):
+        monkeypatch.setattr(settings, "STT_MODEL", name)
+
+    yield choose
+    transcribe._load_model.cache_clear()
+
+
+def test_whisper_small_is_the_default():
+    code = "from app.config import settings; print(settings.STT_MODEL)"
+    chosen = subprocess.run(
+        [sys.executable, "-c", code], cwd=SCRIPT.parents[1] / "backend", capture_output=True, text=True,
+        env={**os.environ, "STT_MODEL": ""},  # as in docker-compose.yml when .env does not name one
+    )
+    assert chosen.stdout.strip() == "whisper-small"
+    assert transcribe.SPEECH_MODELS["whisper-small"] == "small"
+
+
+@pytest.mark.parametrize(
+    "model, reason", [("paza-whisper-turbo", "scripts.get_paza"), ("whisper-tiny", "must be one of")]
+)
+def test_a_model_that_is_not_set_up_is_reported_and_not_retried(setup, monkeypatch, model, reason):
+    setup(model)
+    status = client.get("/api/transcribe/status").json()
+    assert status["available"] is False and reason in status["reason"]
+    with pytest.raises(transcribe.SpeechUnavailable, match=reason):
+        transcribe._load_model()
+    monkeypatch.setattr(transcribe, "_read_audio", lambda audio: [0.0])
+    with pytest.raises(worker.JobRefused, match="not available on this server"):
+        worker._transcribe({"payload_file": b"voice", "payload_json": {"language": "swahili"}})
+
+
+def test_paza_is_loaded_from_its_folder(setup, monkeypatch, tmp_path):
+    faster_whisper = pytest.importorskip("faster_whisper")
+    setup("paza-whisper-turbo")
+    (tmp_path / "model.bin").write_text("x")
+    loaded = []
+    monkeypatch.setattr(faster_whisper, "WhisperModel", lambda source, **_: loaded.append(source))
+    transcribe._load_model()
+    assert loaded == [str(tmp_path)]
+    assert client.get("/api/transcribe/status").json() == {"available": True, "model": "paza-whisper-turbo"}
+
+
+# --- scripts/compare_stt_sw.py -------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def compare():
+    spec = importlib.util.spec_from_file_location("compare_stt_sw", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize(
+    "said, heard, errors",
+    [
+        ("Habari ya asubuhi.", "habari, ya ASUBUHI", 0),
+        ("Ng'ombe wetu", "ng\u2019ombe wetu", 0),
+        ("moja mbili tatu", "moja tatu", 1),
+        ("moja mbili", "moja mbili tatu nne", 2),
+        ("moja mbili tatu", "moja mbele tatu", 1),
+        ("moja mbili", "", 2),
+        ("moja", "mbili tatu nne", 3),
+    ],
+)
+def test_word_errors(compare, said, heard, errors):
+    assert compare.word_errors(compare.words(said), compare.words(heard)) == errors
+
+
+def test_comparison_skips_a_model_that_cannot_run(compare, monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("TRANSLATION_CACHE_DIR", str(tmp_path))
+    monkeypatch.setattr(compare, "free_memory_gb", lambda: 8)
+    assert compare.compare("paza-whisper-turbo", [tmp_path / "a.wav"], show=False) is None
+    assert "scripts.get_paza" in capsys.readouterr().out
+    monkeypatch.setattr(compare, "free_memory_gb", lambda: 0.5)
+    monkeypatch.setattr(compare.subprocess, "Popen", None)  # not even started
+    assert compare.compare("whisper-small", [tmp_path / "a.wav"], show=False) is None
+    assert "Skipped" in capsys.readouterr().out
