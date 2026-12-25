@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { createApi } from '@shared/api';
+import { TIMEOUT, UNREACHABLE } from '@shared/errors';
 import { HttpError, createRequest, insecureAddress, type RequestFn } from '@shared/http';
 import { fileForm } from '@shared/multipart';
 import type { SessionResponse, UserProfile } from '@shared/types';
@@ -61,8 +62,8 @@ const connection = {
   // The phone would otherwise store the login cookies outside the secure store.
   credentials: 'omit' as const,
   defaultTimeoutMs: 15000,
-  timeoutMessage: `Request timed out. Check backend at ${API_BASE} and that the device is on the same network.`,
-  networkErrorMessage: `Cannot reach backend at ${API_BASE}. Check your connection and EXPO_PUBLIC_API_BASE_URL.`,
+  timeoutMessage: TIMEOUT,
+  networkErrorMessage: UNREACHABLE,
 };
 
 /** Refuses to send anything to an address that is not secure. */

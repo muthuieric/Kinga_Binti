@@ -1,3 +1,4 @@
+import type { Key } from "@/shared/i18n";
 import type { Category, SubCountyName } from "@/shared/domain";
 
 export type Lang = "sw" | "maa";
@@ -36,5 +37,5 @@ export type Analysis = {
   confidence: number;
   scores: Record<Category, number>;
   markers: Marker[];
-  stance: "needs review" | "descriptive" | "opposition";
+  stance: Key;
 };

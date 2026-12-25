@@ -4,11 +4,12 @@
     "slug": "kinga-binti-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
       "resizeMode": "contain",
-      "backgroundColor": "#F7F1E3"
+      "backgroundColor": "#FCF4E8"
     },
     "assetBundlePatterns": [
       "**/*"
@@ -18,7 +19,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#F7F1E3"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#AF2C1F"
       }
     },
     "plugins": [

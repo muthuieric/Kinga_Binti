@@ -1,5 +1,4 @@
 import { useT } from "@/lib/i18n";
-import { STANCE } from "@/lib/analysis";
 import type { Analysis } from "@/lib/kingabinti";
 import { toPercent, type Category } from "@/shared/domain";
 
@@ -40,7 +39,7 @@ export function ResultPanel({ result }: { result: CaptureResult }) {
           <p>
             {t("prediction")}: <b>{t(`cat_${a.category}`)}</b>
             <br />
-            {t("stance")}: <b>{t(STANCE[a.stance])}</b>
+            {t("stance")}: <b>{t(a.stance)}</b>
           </p>
           <Highlight text={text} a={a} />
           {a.markers.length === 0 && <p>{t("noMarkers")}</p>}

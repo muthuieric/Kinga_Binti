@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { UNREACHABLE } from '@shared/errors';
 import { HttpError, errorMessage, isUnreachable } from '@shared/http';
 import type { UserProfile } from '@shared/types';
 import {
@@ -59,7 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (known) {
         setUser(known);
         setOffline(true);
-      } else setError(errorMessage(e, 'Cannot reach the server'));
+      } else setError(errorMessage(e, UNREACHABLE));
     }
   }, [enter]);
 

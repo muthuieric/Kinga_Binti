@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/auth';
 import { PrivateScreens } from './src/components/LockScreen';
-import { SafetyBar } from './src/components/SafetyBar';
+import { TopBar } from './src/components/TopBar';
 import { I18nProvider } from './src/i18n';
 import AppNavigator from './src/navigation/AppNavigator';
 import { ChangePasswordScreen, LoginScreen, StartScreen } from './src/screens/LoginScreen';
@@ -20,7 +20,7 @@ function Root() {
   if (user && !user.must_change_password) return <PrivateScreens><AppNavigator key={user.id} /></PrivateScreens>;
   const start = (
     <View style={{ flex: 1, paddingTop: top, backgroundColor: colors.background }}>
-      <SafetyBar />
+      <TopBar />
       {user === undefined ? <StartScreen /> : user ? <ChangePasswordScreen /> : <LoginScreen />}
     </View>
   );

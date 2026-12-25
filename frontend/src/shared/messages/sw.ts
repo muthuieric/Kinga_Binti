@@ -11,9 +11,7 @@ export const sw: Record<Key, string> = {
   validation: "Usahihi",
   ethics: "Kumbukumbu za ridhaa",
   users: "Watumiaji",
-  online: "Mtandaoni",
   offline: "Nje ya mtandao",
-  tagline: "Simulizi za jamii",
   footer:
     "Kaunti za Narok na Kajiado · Ridhaa kwanza · Programu huweka alama kwenye maneno tu, watu ndio huamua",
   maaNotice:
@@ -142,9 +140,9 @@ export const sw: Record<Key, string> = {
   queued: "zinasubiri kutumwa",
   sending: "Inatuma…",
   sendNow: "Tuma sasa",
-  outboxTitle: "Zinazosubiri kwenye kivinjari hiki",
+  outboxTitle: "Zinazosubiri kwenye kifaa hiki",
   outboxHint:
-    "Zimesimbwa hapa, zitatumwa zenyewe seva ikipatikana, kisha zitafutwa kwenye kivinjari hiki.",
+    "Zimehifadhiwa hapa kwa usimbaji fiche, hutumwa zenyewe seva ikipatikana, kisha hufutwa kwenye kifaa hiki.",
   outboxLocked: "Ukurasa umefunguliwa upya. Weka nenosiri lako ili zisomwe na kutumwa.",
   unlockAndSend: "Fungua na utume",
   recordedAt: "Ilirekodiwa",
@@ -547,4 +545,29 @@ export const sw: Record<Key, string> = {
 
   // Languages
   trMaa: "Kimaa",
+
+  // Mobile app
+  tabRecord: "Rekodi",
+  refresh: "Onyesha upya",
+  passwordChanged: "Nenosiri lako limebadilishwa.",
+  passwordShort: "Tumia angalau herufi {n}.",
+  logoutSure: "Utoke?",
+  logoutWaiting:
+    "Simulizi {n} zinasubiri kwenye simu hii. Zitabaki hapa kwa usimbaji fiche hadi utakapoingia tena.",
+  loginKept: "Bado umeingia. Tutakagua tena seva itakapopatikana.",
+  offlineHint: "Huna mtandao. Bado unaweza kurekodi simulizi. Zitatumwa mtandao ukirudi.",
+  webOnly:
+    "Kukagua simulizi, ishara, usahihi na akaunti za watumiaji viko kwenye programu ya wavuti.",
+  bySubCounty: "Simulizi kwa kaunti ndogo",
+  byLanguage: "Simulizi kwa lugha",
+  techServer: "Seva",
+  techAddress: "Anwani",
+  techTranslation: "Tafsiri",
+  techChecking: "Inakagua…",
+  techReachable: "Inapatikana",
+  techUnreachable: "Haipatikani",
+  techAvailable: "Inapatikana",
+  techUnavailable: "Haipatikani",
+  errInsecure:
+    "Anwani ya seva ya programu hii si salama, kwa hivyo hakuna kinachotumwa. Tafadhali mwambie msimamizi wako.",
 };

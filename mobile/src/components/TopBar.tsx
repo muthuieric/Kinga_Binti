@@ -5,6 +5,7 @@ import { useAuth } from '../auth';
 import { useT } from '../i18n';
 import { hide, useLock } from '../lock';
 import { colors } from '../theme';
+import { useOutbox } from '../outbox';
 import { PrimaryButton, SecondaryButton, ui } from './ui';
 
 /** All contacts and steps come from frontend/src/shared/safeguarding.json. */
@@ -35,23 +36,41 @@ function Help({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** At the top of every screen. */
-export function SafetyBar() {
+/** Takes up space only while something is unusual: no connection, or stories that wait. */
+function StatusStrip() {
+  const { t } = useT();
+  const { offline } = useAuth();
+  const waiting = useOutbox().entries.length;
+  if (!offline && !waiting) return null;
+  return (
+    <Text style={[styles.status, offline && styles.offline]} accessibilityLiveRegion="polite">
+      {[offline && t('offline'), waiting > 0 && `${waiting} ${t('queued')}`].filter(Boolean).join(' · ')}
+    </Text>
+  );
+}
+
+/** At the top of every screen: the same mark as in the web app, Help and Hide. */
+export function TopBar() {
   const { t } = useT();
   const { user } = useAuth();
   const { locked } = useLock();
   const [helping, setHelping] = useState(false);
   const close = () => setHelping(false);
   return (
-    <View style={styles.bar}>
-      <Pressable style={[styles.button, styles.helpButton]} onPress={() => setHelping(true)} accessibilityRole="button">
-        <Text style={ui.buttonText}>{t('helpButton')}</Text>
-      </Pressable>
-      {user ? (
-        <Pressable style={[styles.button, styles.hideButton]} onPress={hide} accessibilityRole="button">
-          <Text style={[ui.buttonText, { color: colors.inkForeground }]}>{t('hide')}</Text>
+    <View style={styles.wrap}>
+      <View style={styles.bar}>
+        <View style={styles.mark} accessible accessibilityLabel="Kinga Binti"><Text allowFontScaling={false} style={styles.markText}>K</Text></View>
+        <View style={{ flex: 1 }} />
+        <Pressable style={[styles.button, styles.helpButton]} onPress={() => setHelping(true)} accessibilityRole="button" accessibilityLabel={t('helpButton')}>
+          <Text style={ui.buttonText}>{t('helpShort')}</Text>
         </Pressable>
-      ) : null}
+        {user ? (
+          <Pressable style={[styles.button, styles.hideButton]} onPress={hide} accessibilityRole="button">
+            <Text style={[ui.buttonText, { color: colors.inkForeground }]}>{t('hide')}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <StatusStrip />
       {/* A modal lies above everything, so it has to go when the app is covered. */}
       <Modal visible={helping && !(user && locked)} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
         <Help onClose={close} />
@@ -61,7 +80,13 @@ export function SafetyBar() {
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border },
+  wrap: { backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 6 },
+  mark: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  markText: { color: colors.primaryForeground, fontWeight: '700', fontSize: 20 },
+  status: { paddingHorizontal: 16, paddingVertical: 6, fontSize: 14, fontWeight: '600', color: colors.foreground, backgroundColor: colors.muted },
+  // Light on dark, to be readable in the sun.
+  offline: { color: colors.inkForeground, backgroundColor: colors.ink },
   button: { minHeight: 48, justifyContent: 'center', borderRadius: 999, paddingHorizontal: 18 },
   helpButton: { flexShrink: 1, backgroundColor: colors.primary },
   hideButton: { backgroundColor: colors.ink },

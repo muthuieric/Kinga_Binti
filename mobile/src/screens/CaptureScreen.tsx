@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, View, Text, StyleSheet, ScrollView, type ScrollViewInstance } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
@@ -9,10 +9,10 @@ import {
 } from '@shared/capture';
 import {
   AGE_BANDS, GENDERS, LABELS, NARRATIVE_LANGUAGES, NARRATIVE_MAX_CHARS, NARRATIVE_MIN_CHARS, SOURCE_ORG_MAX_CHARS,
-  SUB_COUNTY_NAMES, pseudonym, toCategory, toPercent,
+  SUB_COUNTY_NAMES, pseudonym, stanceKey, toCategory, toPercent,
 } from '@shared/domain';
 import type { Draft } from '@shared/draft';
-import { errorMessage } from '@shared/http';
+import { explain } from '@shared/errors';
 import { optionLabel, translate } from '@shared/i18n';
 import type { BackendAnalysis } from '@shared/types';
 import { useAuth } from '../auth';
@@ -22,48 +22,36 @@ import { useT } from '../i18n';
 import { useOnHide, useReveal } from '../lock';
 import { drafts, outbox, useDraftStatus } from '../outbox';
 import { useStopOnHide, useVoice } from '../useVoice';
-import { Card, ChipGroup, ErrorText, Field, PrimaryButton, SecondaryButton, ui } from '../components/ui';
+import { Card, ChipGroup, Collapsible, ErrorText, Field, PrimaryButton, SecondaryButton, ui } from '../components/ui';
 import { colors } from '../theme';
 
-/** Memoised so typing in the form does not re-render the analysis. */
-const ResultCard = memo(function ResultCard({ analysis }: { analysis: BackendAnalysis }) {
+/** Closed at first: whoever told the story may still be looking at the screen. */
+function ResultCard({ analysis: a }: { analysis: BackendAnalysis }) {
   const { t } = useT();
-  const breakdown = useMemo(
-    () => Object.entries(analysis.confidence_breakdown || {}).sort((a, b) => b[1] - a[1]),
-    [analysis],
-  );
+  const markers = a.detected_markers ?? [];
   return (
     <Card>
-      <Text style={styles.cardEyebrow}>{t('predictedPattern')}</Text>
-      <Text style={styles.resultTitle}>{t(`cat_${toCategory(analysis.prediction_label)}`)}</Text>
-      <Text style={styles.score}>{toPercent(analysis.prediction_score)}% {t('confidence')}</Text>
-      <Text style={styles.meta}>{t('stance')}: {analysis.discourse_stance || '—'}</Text>
-      {breakdown.length ? (
-        <View style={{ marginTop: 6, gap: 6 }}>
-          <Text style={styles.label}>{t('scoreBreakdown')}</Text>
-          {breakdown.map(([k, v]) => (
-            <View key={k} style={styles.barRow}>
-              <Text style={styles.barLabel}>{k}</Text>
-              <View style={styles.barTrack}><View style={[styles.barFill, { width: `${toPercent(v)}%` }]} /></View>
-              <Text style={styles.barVal}>{toPercent(v)}%</Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
-      {analysis.cultural_context_notes ? <Text style={styles.note}>{analysis.cultural_context_notes}</Text> : null}
-      {analysis.detected_markers?.length ? (
-        <View style={{ marginTop: 10 }}>
-          <Text style={styles.label}>{t('detectedMarkers')}</Text>
+      <Collapsible title={t('noticed')}>
+        <Text style={ui.text}>{t('prediction')}: {t(`cat_${toCategory(a.prediction_label)}`)}</Text>
+        <Text style={ui.text}>{t('stance')}: {t(stanceKey(a.discourse_stance))}</Text>
+        <Text style={ui.label}>{t('detectedMarkers')}</Text>
+        {markers.length ? (
           <View style={ui.rowWrap}>
-            {analysis.detected_markers.slice(0, 12).map((m, i) => (
-              <View key={i} style={styles.marker}><Text style={styles.markerText}>{m.term}{m.meaning ? ` · ${m.meaning}` : ''}</Text></View>
-            ))}
+            {markers.map((m, i) => <Text key={i} style={styles.marker}>{m.term}{m.meaning ? ` · ${m.meaning}` : ''}</Text>)}
           </View>
-        </View>
-      ) : null}
+        ) : <Text style={ui.text}>{t('noMarkers')}</Text>}
+        <Collapsible title={t('technical')}>
+          <Text style={ui.label}>{t('scoreBreakdown')}</Text>
+          {Object.entries(a.confidence_breakdown ?? {}).sort((x, y) => y[1] - x[1]).map(([name, score]) => (
+            <Text key={name} style={ui.text}>{t(`cat_${toCategory(name)}`)}: {toPercent(score)}%</Text>
+          ))}
+          {a.cultural_context_notes ? <Text style={ui.text}>{a.cultural_context_notes}</Text> : null}
+        </Collapsible>
+      </Collapsible>
+      <Text style={ui.hint}>{t('noticedHint')}</Text>
     </Card>
   );
-});
+}
 
 /** One screen of the recording: how far it is, its name, and its content. */
 function StepCard({ step, title, children }: { step: CaptureStep; title?: string; children: React.ReactNode }) {
@@ -95,7 +83,7 @@ function DraftPrompt({ userId, savedAt, onResume, onDelete }: {
     try {
       await work();
     } catch (e) {
-      setError(t('draftUnreadable', { reason: errorMessage(e, '') }));
+      setError(t('draftUnreadable', { reason: explain(t, e) }));
       setBusy(false);
     }
   };
@@ -313,7 +301,7 @@ export default function CaptureScreen() {
       clearForm(answers);
       await drafts.clear(userId).catch(() => {});
     } catch (e) {
-      setError(errorMessage(e, t('submissionFailed')));
+      setError(explain(t, e, t('submissionFailed')));
     } finally {
       sending.current = false;
       setBusy(false);
@@ -442,7 +430,7 @@ export default function CaptureScreen() {
 
 const styles = StyleSheet.create({
   progress: { flexDirection: 'row', gap: 6 },
-  bar: { flex: 1, height: 8, borderRadius: 999, backgroundColor: 'rgba(53, 37, 28, 0.2)' },
+  bar: { flex: 1, height: 8, borderRadius: 999, backgroundColor: colors.border },
   barDone: { backgroundColor: colors.primary },
   half: { flex: 1 },
   langChip: { flex: 1, alignItems: 'center' },
@@ -452,22 +440,11 @@ const styles = StyleSheet.create({
   notice: { borderWidth: 2, borderColor: colors.warning, borderRadius: 14, padding: 12, gap: 4 },
   alert: { borderColor: colors.destructive },
   code: { gap: 4, borderRadius: 14, padding: 14, backgroundColor: colors.muted },
-  covered: { minHeight: 160, borderRadius: 14, borderWidth: 1, borderColor: colors.input, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.muted },
+  covered: { minHeight: 160, borderRadius: 14, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.muted },
   step: { fontSize: 24, fontWeight: '700', color: colors.foreground },
   text: { fontSize: 16, lineHeight: 24, color: colors.foreground },
   reference: { fontSize: 22, fontWeight: '700', color: colors.foreground },
   labelMissing: { color: colors.destructive },
   label: { fontSize: 16, fontWeight: '700', color: colors.foreground, marginTop: 2 },
-  cardEyebrow: { color: colors.mutedForeground, fontSize: 11, letterSpacing: 1.5, textTransform: 'uppercase', fontWeight: '700' },
-  resultTitle: { fontSize: 26, fontWeight: '700', color: colors.foreground },
-  score: { fontSize: 22, fontWeight: '700', color: colors.primary },
-  meta: { color: colors.mutedForeground, fontSize: 13 },
-  note: { color: colors.foreground, fontSize: 14, lineHeight: 20, backgroundColor: colors.muted, padding: 10, borderRadius: 12, marginTop: 4 },
-  marker: { borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10, backgroundColor: colors.secondary },
-  markerText: { fontSize: 12, color: colors.foreground },
-  barRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  barLabel: { width: 90, fontSize: 12, color: colors.foreground },
-  barTrack: { flex: 1, height: 8, borderRadius: 999, backgroundColor: colors.muted, overflow: 'hidden' },
-  barFill: { height: 8, borderRadius: 999, backgroundColor: colors.primary },
-  barVal: { width: 36, fontSize: 12, color: colors.mutedForeground, textAlign: 'right' },
+  marker: { fontSize: 15, color: colors.foreground, backgroundColor: colors.highlight, borderRadius: 10, overflow: 'hidden', paddingVertical: 6, paddingHorizontal: 12 },
 });

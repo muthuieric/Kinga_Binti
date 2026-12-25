@@ -1,12 +1,14 @@
 import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { errorMessage } from '@shared/http';
+import { explain } from '@shared/errors';
+import { useT } from '../i18n';
 
 /**
  * Loads data each time the screen gains focus, with pull-to-refresh and error state.
  * `load` must be stable. If loads overlap, only the latest one updates the screen.
  */
-export function useFocusLoader<T>(load: () => Promise<T>, fallbackError: string) {
+export function useFocusLoader<T>(load: () => Promise<T>) {
+  const { t } = useT();
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'refreshing'>('idle');
@@ -21,12 +23,12 @@ export function useFocusLoader<T>(load: () => Promise<T>, fallbackError: string)
         const result = await load();
         if (id === latest.current) setData(result);
       } catch (e) {
-        if (id === latest.current) setError(errorMessage(e, fallbackError));
+        if (id === latest.current) setError(explain(t, e));
       } finally {
         if (id === latest.current) setStatus('idle');
       }
     },
-    [load, fallbackError],
+    [load, t],
   );
 
   const reload = useCallback(() => { run('loading'); }, [run]);

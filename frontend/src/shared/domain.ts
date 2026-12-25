@@ -1,3 +1,5 @@
+import type { Key } from "./messages/en";
+
 export type Category = "fgm" | "child_marriage" | "other" | "none";
 
 /** Category names as the backend spells them in `label` and `prediction_label`. */
@@ -43,10 +45,11 @@ export function toCategory(label: string | null | undefined): Category {
   return "none";
 }
 
-/** True when the backend's stance text describes challenging or resisting a practice. */
-export function isOpposingStance(stance: string | undefined): boolean {
+/** How to name the stance that the backend describes in English. */
+export function stanceKey(stance: string | undefined): Key {
   const s = (stance ?? "").toLowerCase();
-  return s.includes("challeng") || s.includes("resist");
+  if (s.includes("challeng") || s.includes("resist")) return "stance_opposition";
+  return s.includes("review") ? "stance_review" : "stance_descriptive";
 }
 
 // The API rejects anything outside these lists and limits; keep them equal to

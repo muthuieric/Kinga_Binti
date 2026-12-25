@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, type RecordingOptions } from 'expo-audio';
 import { Directory, File, Paths } from 'expo-file-system';
 import type { NarrativeLanguage } from '@shared/domain';
-import { errorMessage } from '@shared/http';
+import { explain } from '@shared/errors';
 import { api } from './api/client';
 import { useT } from './i18n';
 import { duringSystemDialog, isCovered, useOnHide } from './lock';
@@ -48,7 +48,7 @@ export function useVoice(onSpoken: (text: string) => void) {
     } catch (e) {
       setTranscript('none');
       setRecording({ bytes, language });
-      setError(t('notTranscribed', { reason: errorMessage(e, '') }));
+      setError(t('notTranscribed', { reason: explain(t, e) }));
     }
   };
 
@@ -70,7 +70,7 @@ export function useVoice(onSpoken: (text: string) => void) {
       // Never fill in text here: anything in the box can be saved as a real story.
       setState('idle');
       deleteRecordings();
-      setError(`${t('recFailed')} ${errorMessage(e, '')}`);
+      setError(`${t('recFailed')} ${explain(t, e)}`);
     }
   };
 
@@ -84,7 +84,7 @@ export function useVoice(onSpoken: (text: string) => void) {
       bytes = new Uint8Array(await new File(recorder.uri ?? '').arrayBuffer());
     } catch (e) {
       setTranscript('none');
-      return setError(`${t('recFailed')} ${errorMessage(e, '')}`);
+      return setError(`${t('recFailed')} ${explain(t, e)}`);
     } finally {
       deleteRecordings();
       void setAudioModeAsync({ allowsRecording: false }).catch(() => {});

@@ -1,7 +1,9 @@
 export type TabParamList = {
   Home: undefined;
   Capture: undefined;
-  Translate: undefined;
   Narratives: undefined;
   Stats: undefined;
+  More: undefined;
+  /** Opened from More; has no tab of its own. */
+  Translate: undefined;
 };

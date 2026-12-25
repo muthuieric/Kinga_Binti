@@ -3,9 +3,10 @@ import { NavigationContainer, DefaultTheme, RouteProp } from '@react-navigation/
 import { BottomTabNavigationOptions, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
+import type { Key, Translate } from '@shared/i18n';
 import HomeScreen from '../screens/HomeScreen';
-import BrandHeader from '../components/BrandHeader';
-import { SafetyBar } from '../components/SafetyBar';
+import { TopBar } from '../components/TopBar';
+import { useT } from '../i18n';
 import { colors } from '../theme';
 import type { TabParamList } from './types';
 
@@ -23,50 +24,56 @@ const theme = {
   },
 };
 
-const ICONS: Record<keyof TabParamList, string> = {
-  Home: '⌂', Capture: '✎', Translate: '⇄', Narratives: '☰', Stats: '◔',
+const TABS: Record<keyof TabParamList, { icon: string; label: Key }> = {
+  Home: { icon: '⌂', label: 'home' },
+  Capture: { icon: '✎', label: 'tabRecord' },
+  Narratives: { icon: '☰', label: 'explorer' },
+  Stats: { icon: '◔', label: 'dashboard' },
+  More: { icon: '⋯', label: 'more' },
+  Translate: { icon: '⇄', label: 'translate' },
 };
 
 // Only Home loads at startup; the other screens are evaluated when first opened.
 const getCapture = () => require('../screens/CaptureScreen').default;
-const getTranslate = () => require('../screens/TranslateScreen').default;
 const getNarratives = () => require('../screens/NarrativesScreen').default;
 const getStats = () => require('../screens/StatsScreen').default;
+const getMore = () => require('../screens/MoreScreen').default;
+const getTranslate = () => require('../screens/TranslateScreen').default;
 
 function TabIcon({ glyph, focused }: { glyph: string; focused: boolean }) {
   return (
     <View style={[styles.icon, focused && styles.iconFocused]}>
-      <Text style={[styles.glyph, focused && styles.glyphFocused]}>{glyph}</Text>
+      <Text allowFontScaling={false} style={[styles.glyph, focused && styles.glyphFocused]}>{glyph}</Text>
     </View>
   );
 }
 
 // Android draws the app behind the status and navigation bars, so both ends keep clear of them.
-const screenOptions = ({ top, bottom }: EdgeInsets) =>
+const screenOptions = ({ top, bottom }: EdgeInsets, t: Translate) =>
   ({ route }: { route: RouteProp<TabParamList> }): BottomTabNavigationOptions => ({
-    header: () => (
-      <View style={{ paddingTop: top, backgroundColor: colors.card }}>
-        <SafetyBar />
-        <BrandHeader subtitle={route.name === 'Home' ? 'Narok & Kajiado, Kenya' : undefined} />
-      </View>
-    ),
+    header: () => <View style={{ paddingTop: top, backgroundColor: colors.card }}><TopBar /></View>,
     tabBarActiveTintColor: colors.primary,
     tabBarInactiveTintColor: colors.mutedForeground,
-    tabBarStyle: [styles.tabBar, { height: 62 + bottom, paddingBottom: 8 + bottom }],
+    tabBarStyle: [styles.tabBar, { height: 68 + bottom, paddingBottom: 8 + bottom }],
     tabBarLabelStyle: styles.tabLabel,
-    tabBarIcon: ({ focused }) => <TabIcon glyph={ICONS[route.name]} focused={focused} />,
+    // Larger letters would not fit under the icons. All other texts follow the phone's setting.
+    tabBarAllowFontScaling: false,
+    tabBarLabel: t(TABS[route.name].label),
+    tabBarIcon: ({ focused }) => <TabIcon glyph={TABS[route.name].icon} focused={focused} />,
   });
 
 export default function AppNavigator() {
   const insets = useSafeAreaInsets();
+  const { t } = useT();
   return (
     <NavigationContainer theme={theme}>
-      <Tab.Navigator screenOptions={screenOptions(insets)}>
+      <Tab.Navigator screenOptions={screenOptions(insets, t)} backBehavior="history">
         <Tab.Screen name="Home" component={HomeScreen} />
         <Tab.Screen name="Capture" getComponent={getCapture} />
-        <Tab.Screen name="Translate" getComponent={getTranslate} />
-        <Tab.Screen name="Narratives" getComponent={getNarratives} options={{ title: 'Archive' }} />
+        <Tab.Screen name="Narratives" getComponent={getNarratives} />
         <Tab.Screen name="Stats" getComponent={getStats} />
+        <Tab.Screen name="More" getComponent={getMore} />
+        <Tab.Screen name="Translate" getComponent={getTranslate} options={{ tabBarItemStyle: { display: 'none' } }} />
       </Tab.Navigator>
     </NavigationContainer>
   );
@@ -74,9 +81,9 @@ export default function AppNavigator() {
 
 const styles = StyleSheet.create({
   tabBar: { backgroundColor: colors.card, borderTopColor: colors.border, paddingTop: 6 },
-  tabLabel: { fontSize: 11, fontWeight: '600' },
-  icon: { minWidth: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  tabLabel: { fontSize: 12, fontWeight: '600' },
+  icon: { minWidth: 32, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   iconFocused: { backgroundColor: colors.primary },
-  glyph: { color: colors.mutedForeground, fontSize: 14, fontWeight: '700' },
+  glyph: { color: colors.mutedForeground, fontSize: 16, fontWeight: '700' },
   glyphFocused: { color: colors.primaryForeground },
 });

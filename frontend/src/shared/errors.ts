@@ -39,6 +39,8 @@ const KNOWN: Record<string, Key> = {
     "errOldPassword",
   "Log in once while you are online to make this possible.": "errLoginOnce",
   "There is no draft in this browser.": "errNoDraft",
+  "This app only works with a secure (https://) server address.": "errInsecure",
+  "http:// is only allowed for servers on the local network.": "errInsecure",
   "This is taking too long. Please try again later.": "errBusy",
   "The server has not started on this yet. It may be busy, or its worker is not running.":
     "errBusy",

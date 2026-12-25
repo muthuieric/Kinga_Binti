@@ -27,7 +27,7 @@ it("converts a backend analysis for the result panel", () => {
     ["Ukeketaji", "fgm", 0, 0.5],
     ["mahari", "child_marriage", 13, 0.55],
   ]);
-  expect(a.stance).toBe("opposition");
+  expect(a.stance).toBe("stance_opposition");
 });
 
 it("finds words of the word list, longest phrases first, and never joins them to a text", () => {

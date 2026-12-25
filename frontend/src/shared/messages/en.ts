@@ -10,9 +10,7 @@ export const en = {
   validation: "Accuracy",
   ethics: "Consent records",
   users: "Users",
-  online: "Online",
   offline: "Offline",
-  tagline: "Stories from the community",
   footer:
     "Narok & Kajiado Counties · Consent comes first · The app only marks words, people decide",
   maaNotice:
@@ -147,9 +145,9 @@ export const en = {
   queued: "waiting to be sent",
   sending: "Sending…",
   sendNow: "Send now",
-  outboxTitle: "Waiting in this browser",
+  outboxTitle: "Waiting on this device",
   outboxHint:
-    "Encrypted here, sent automatically when the server can be reached, and then deleted from this browser.",
+    "Encrypted here, sent automatically when the server can be reached, and then deleted from this device.",
   outboxLocked: "To read and send them after the page was reloaded, enter your password.",
   unlockAndSend: "Unlock and send",
   recordedAt: "Recorded",
@@ -552,6 +550,31 @@ export const en = {
 
   // Languages
   trMaa: "Maa",
+
+  // Mobile app
+  tabRecord: "Record",
+  refresh: "Refresh",
+  passwordChanged: "Your password was changed.",
+  passwordShort: "Use at least {n} characters.",
+  logoutSure: "Log out?",
+  logoutWaiting:
+    "{n} stories are waiting on this phone. They stay here, encrypted, until you log in again.",
+  loginKept: "Your login is kept until the server can be reached.",
+  offlineHint:
+    "You are offline. You can still record stories. They are sent when there is a connection.",
+  webOnly: "Reviewing stories, signals, accuracy and user accounts are in the web app.",
+  bySubCounty: "Stories by sub-county",
+  byLanguage: "Stories by language",
+  techServer: "Server",
+  techAddress: "Address",
+  techTranslation: "Translation",
+  techChecking: "Checking…",
+  techReachable: "Can be reached",
+  techUnreachable: "Cannot be reached",
+  techAvailable: "Available",
+  techUnavailable: "Not available",
+  errInsecure:
+    "The server address of this app is not secure, so nothing is sent. Please tell your admin.",
 } as const;
 
 export type Key = keyof typeof en;

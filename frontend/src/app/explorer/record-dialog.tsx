@@ -2,7 +2,6 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { FormError } from "@/components/form-fields";
-import { STANCE, toStance } from "@/lib/analysis";
 import { HideButton } from "@/components/HideButton";
 import { RevealButton } from "@/components/StoryText";
 import { api } from "@/lib/api";
@@ -10,7 +9,7 @@ import { useCan } from "@/lib/auth";
 import { optionLabel, useT } from "@/lib/i18n";
 import { useOnHide, useReveal } from "@/lib/privacy";
 import { explain } from "@/shared/errors";
-import { kenyanDay, pseudonym, toPercent } from "@/shared/domain";
+import { kenyanDay, pseudonym, toPercent, stanceKey } from "@/shared/domain";
 import type { NarrativeRecord } from "@/shared/types";
 
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
@@ -172,7 +171,7 @@ export function RecordDialog({
                         <p>{toPercent(r.prediction_score)}%</p>
                       </Section>
                       <Section label={t("stance")}>
-                        <p>{r.discourse_stance ? t(STANCE[toStance(r.discourse_stance)]) : "—"}</p>
+                        <p>{r.discourse_stance ? t(stanceKey(r.discourse_stance)) : "—"}</p>
                       </Section>
                     </>
                   )}
