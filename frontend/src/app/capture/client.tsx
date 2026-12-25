@@ -1,400 +1,273 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mic, Square } from "lucide-react";
 import { OutboxPanel } from "@/components/OutboxPanel";
-import { Field, FormError, SelectField, fieldClass, submitClass } from "@/components/form-fields";
-import { microphoneErrorMessage, useMediaRecorder } from "@/hooks/use-media-recorder";
 import { toAnalysis } from "@/lib/analysis";
-import { api } from "@/lib/api";
 import { useAuth, useCan } from "@/lib/auth";
-import { optionLabel, useT, type Key } from "@/lib/i18n";
-import { outbox } from "@/lib/outbox";
+import { useT } from "@/lib/i18n";
+import { drafts, newId, outbox, useDraftStatus } from "@/lib/outbox";
+import { useOnHide } from "@/lib/privacy";
 import {
+  FIELD_LABEL,
   newAnswers,
   parseRemembered,
   rememberedKey,
   toRemembered,
   unanswered,
   type CaptureAnswers,
+  type CaptureStep,
 } from "@/shared/capture";
-import {
-  AGE_BANDS,
-  GENDERS,
-  LABELS,
-  NARRATIVE_MAX_CHARS,
-  SOURCE_ORG_MAX_CHARS,
-  SUB_COUNTY_NAMES,
-  pseudonym,
-  type NarrativeLanguage,
-} from "@/shared/domain";
+import { pseudonym } from "@/shared/domain";
+import type { Draft } from "@/shared/draft";
 import { errorMessage } from "@/shared/http";
+import { ConsentStep } from "./consent-step";
+import { DetailsStep } from "./details-step";
+import { DraftPrompt } from "./draft-prompt";
 import { ResultPanel, type CaptureResult } from "./result-panel";
 import { SavedPanel } from "./saved-panel";
+import { StoryStep } from "./story-step";
+import { useVoice } from "./use-voice";
 
-const LANGUAGES: { label: string; value: NarrativeLanguage }[] = [
-  { label: "English", value: "English" },
-  { label: "Kiswahili", value: "Swahili" },
-  { label: "Maa", value: "Maa" },
-];
-
-const FIELD_LABEL: Record<keyof CaptureAnswers, Key> = {
-  language: "narrativeLanguage",
-  age_band: "ageBand",
-  gender: "gender",
-  sub_county: "subCounty",
-  source_org: "sourceOrg",
-  label: "groundTruthAnnotation",
-};
-
-function loadRemembered(userId: string | undefined) {
+function loadRemembered(userId: string) {
   try {
-    return parseRemembered(userId ? localStorage.getItem(rememberedKey(userId)) : null);
+    return parseRemembered(localStorage.getItem(rememberedKey(userId)));
   } catch {
     return parseRemembered(null); // storage is blocked
   }
 }
 
 interface Saved {
-  id: string;
+  code: string;
   /** Waits on this device. */
   queued: boolean;
   /** Only for users who may see it. */
   result?: { analysis: CaptureResult; label: string } | undefined;
 }
 
+function DraftNote() {
+  const { t } = useT();
+  const status = useDraftStatus();
+  if (status === "none") return null;
+  return (
+    <p
+      role="status"
+      className={`text-sm ${status === "failed" ? "text-destructive" : "text-muted-foreground"}`}
+    >
+      {t(status === "failed" ? "draftFailed" : "draftSaved")}
+    </p>
+  );
+}
+
 export default function CaptureClient() {
   const { user } = useAuth();
+  const userId = user?.id ?? "";
   const maySeeAnalysis = useCan("seeAnalysis");
-  const [consent, setConsent] = useState(false);
+  const { t } = useT();
+  /** Undefined until it is known whether there is a draft. */
+  const [draftFrom, setDraftFrom] = useState<string | null>();
+  const [step, setStep] = useState<CaptureStep>("consent");
+  /** The ID of the story and when the narrator said yes. Nothing can be entered without it. */
+  const [consent, setConsent] = useState<{ id: string; at: string }>();
   const [text, setText] = useState("");
-  const [answers, setAnswers] = useState(() => newAnswers(loadRemembered(user?.id)));
+  const [answers, setAnswers] = useState(() => newAnswers(loadRemembered(userId)));
   const [missing, setMissing] = useState<(keyof CaptureAnswers)[]>([]);
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState<Saved>();
-  const [rec, setRec] = useState<"idle" | "starting" | "rec" | "done">("idle");
-  const [recError, setRecError] = useState("");
-  const [recording, setRecording] = useState<Blob>();
-  const [transcript, setTranscript] = useState<"none" | "busy" | "done" | "empty">("none");
-  const [audioUrl, setAudioUrl] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const consentBox = useRef<HTMLInputElement>(null);
-  const { t } = useT();
-  const recorder = useMediaRecorder();
+  const [saved, setSaved] = useState<Saved>();
+  const sending = useRef(false);
+  const voice = useVoice((spoken) => setText((prev) => (prev ? `${prev} ${spoken}` : spoken)));
 
-  const answer =
-    <K extends keyof CaptureAnswers>(name: K) =>
-    (value: CaptureAnswers[K]) => {
-      setAnswers((current) => ({ ...current, [name]: value }));
-      setMissing((current) => current.filter((x) => x !== name));
+  useEffect(() => {
+    let current = true;
+    void drafts
+      .find(userId)
+      .catch(() => null) // no encrypted storage in this browser, so no draft either
+      .then((savedAt) => current && setDraftFrom(savedAt));
+    return () => {
+      current = false;
     };
-  const choice = (name: "age_band" | "gender" | "sub_county" | "label") => ({
-    label: t(FIELD_LABEL[name]),
-    value: answers[name],
-    placeholder: t("choose"),
-    invalid: missing.includes(name),
-    onChange: answer(name),
-  });
+  }, [userId]);
 
-  useEffect(
-    () => () => {
-      if (audioUrl) URL.revokeObjectURL(audioUrl);
-    },
-    [audioUrl],
-  );
+  useEffect(() => {
+    if (!consent || step === "saved") return;
+    const { id, at } = consent;
+    drafts.save(userId, {
+      id,
+      consent_at: at,
+      step: step === "details" ? "details" : "story",
+      text,
+      answers,
+    });
+  }, [userId, consent, step, text, answers]);
+
+  useEffect(() => {
+    const leaving = () => void drafts.flush();
+    document.addEventListener("visibilitychange", leaving);
+    window.addEventListener("pagehide", leaving);
+    return () => {
+      document.removeEventListener("visibilitychange", leaving);
+      window.removeEventListener("pagehide", leaving);
+      leaving();
+    };
+  }, []);
+  useOnHide(() => void drafts.flush());
+
+  const answer = (name: keyof CaptureAnswers, value: string) => {
+    setAnswers((current) => ({ ...current, [name]: value }));
+    setMissing((current) => current.filter((x) => x !== name));
+  };
 
   /** Nothing about this narrator may be left for the next one. */
   function clearForm() {
-    setConsent(false);
+    setConsent(undefined);
     setText("");
-    setAnswers(newAnswers(loadRemembered(user?.id)));
+    setAnswers(newAnswers(loadRemembered(userId)));
     setMissing([]);
     setError("");
-    setAudioUrl(undefined);
-    setRecording(undefined);
-    setRec("idle");
-    setRecError("");
-    setTranscript("none");
   }
 
-  function recordAnother() {
-    setSaved(undefined);
-    // The form is back after this render.
-    requestAnimationFrame(() => consentBox.current?.focus());
+  function resume(draft: Draft) {
+    setConsent({ id: draft.id, at: draft.consent_at });
+    setText(draft.text);
+    setAnswers(draft.answers);
+    setStep(draft.step);
+    setDraftFrom(null);
   }
 
-  /**
-   * Only our own server gets the recording. The browser's built-in speech recognition must not be
-   * used here: it sends the narrator's voice to the browser's maker.
-   */
-  async function transcribe(audio: Blob) {
-    setRecError("");
-    setTranscript("busy");
-    try {
-      const { transcript: spoken } = await api.transcribeAudio(
-        audio,
-        answers.language.toLowerCase(),
-      );
-      if (spoken) setText((prev) => (prev ? `${prev} ${spoken}` : spoken));
-      setTranscript(spoken ? "done" : "empty");
-    } catch (err) {
-      setTranscript("none");
-      setRecError(t("notTranscribed", { reason: errorMessage(err, "") }));
-    }
-  }
-
-  async function toggleRec() {
-    if (rec === "rec") {
-      recorder.stop();
-      return;
-    }
-    // The voice leaves this device to be transcribed, so consent comes first here too.
-    if (!consent) return;
-    if (!answers.language) {
-      setMissing(["language"]);
-      setRecError(t("languageFirst"));
-      return;
-    }
-    setRecError("");
-    setTranscript("none");
-    setRecording(undefined);
-    setRec("starting");
-    try {
-      const started = await recorder.start({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        // Short slices so chunks are never empty on short recordings
-        timesliceMs: 250,
-        onStop: (audio) => {
-          setAudioUrl(URL.createObjectURL(audio));
-          setRecording(audio);
-          setRec("done");
-          void transcribe(audio);
-        },
-      });
-      setRec(started ? "rec" : "idle");
-    } catch (err) {
-      // Never fill in text here: anything in the box can be submitted as a real narrative.
-      setRec("idle");
-      setRecError(microphoneErrorMessage(err));
-    }
-  }
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function save() {
+    // State changes too late to stop a second tap.
+    if (sending.current || !consent) return;
     setError("");
-    if (!consent) {
-      setError(t("consentRequired"));
-      return;
-    }
-    // The API trims too; marker positions in its reply refer to the trimmed text.
-    const narrative = text.trim();
-    if (narrative.length < 10) {
-      setError(t("narrativeRequired"));
-      return;
-    }
     const open = unanswered(answers);
     setMissing(open);
     if (open.length) {
       setError(t("pleaseAnswer", { fields: open.map((x) => t(FIELD_LABEL[x])).join(", ") }));
       return;
     }
+    // The API trims too; marker positions in its reply refer to the trimmed text.
+    const narrative = text.trim();
+    sending.current = true;
     setBusy(true);
     try {
-      const outcome = await outbox.submit({ ...answers, narrative, consent_given: consent });
+      const outcome = await outbox.submit({
+        ...answers,
+        narrative,
+        consent_given: true,
+        narrative_id: consent.id,
+        recorded_at: consent.at,
+      });
       try {
-        if (user) localStorage.setItem(rememberedKey(user.id), toRemembered(answers));
+        localStorage.setItem(rememberedKey(userId), toRemembered(answers));
       } catch {
         // Only means choosing them again next time.
       }
-      if (outcome.status === "queued") {
-        setSaved({ id: pseudonym(outcome.id), queued: true });
-      } else {
-        const { narrative_id, analysis } = outcome.response;
-        const id = pseudonym(narrative_id);
-        setSaved({
-          id,
-          queued: false,
-          result:
-            maySeeAnalysis && analysis
-              ? {
-                  label: answers.label,
-                  analysis: {
-                    a: toAnalysis(analysis, narrative, answers.language === "Maa" ? "maa" : "sw"),
-                    id,
-                    text: narrative,
-                    notes: analysis.cultural_context_notes || "",
-                  },
-                }
-              : undefined,
-        });
-      }
-      // An empty form also keeps the narrative from being saved twice.
+      const code = pseudonym(consent.id);
+      const analysis = outcome.status === "sent" ? outcome.response.analysis : null;
+      setSaved({
+        code,
+        queued: outcome.status === "queued",
+        result:
+          maySeeAnalysis && analysis
+            ? {
+                label: answers.label,
+                analysis: {
+                  a: toAnalysis(analysis, narrative, answers.language === "Maa" ? "maa" : "sw"),
+                  id: code,
+                  text: narrative,
+                  notes: analysis.cultural_context_notes || "",
+                },
+              }
+            : undefined,
+      });
+      setStep("saved");
       clearForm();
+      await drafts.clear(userId).catch(() => {});
     } catch (err) {
       setError(errorMessage(err, t("submissionFailed")));
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
 
-  if (saved) {
-    return (
-      <>
-        <OutboxPanel />
-        <div className="grid gap-6 md:grid-cols-2">
-          <SavedPanel id={saved.id} queued={saved.queued} onRecordAnother={recordAnother} />
+  const screen = () => {
+    if (draftFrom)
+      return (
+        <DraftPrompt
+          userId={userId}
+          savedAt={draftFrom}
+          onResume={resume}
+          onDelete={async () => {
+            await drafts.clear(userId);
+            setDraftFrom(null);
+          }}
+        />
+      );
+    if (step === "saved" && saved)
+      return (
+        <div className="space-y-6">
+          <SavedPanel
+            code={saved.code}
+            queued={saved.queued}
+            onRecordAnother={() => {
+              setSaved(undefined);
+              setStep("consent");
+            }}
+          />
           {saved.result && (
-            <div className="card-soft min-w-0 p-6">
+            <div className="card-soft mx-auto max-w-2xl p-4 sm:p-6">
               <ResultPanel result={saved.result.analysis} groundTruth={saved.result.label} />
             </div>
           )}
         </div>
-      </>
+      );
+    if (step === "story" && consent)
+      return (
+        <StoryStep
+          language={answers.language}
+          onLanguage={(language) => answer("language", language)}
+          text={text}
+          onText={setText}
+          voice={voice}
+          onBack={() => setStep("consent")}
+          onNext={() => setStep("details")}
+        >
+          <DraftNote />
+        </StoryStep>
+      );
+    if (step === "details" && consent)
+      return (
+        <DetailsStep
+          answers={answers}
+          missing={missing}
+          onAnswer={answer}
+          error={error}
+          busy={busy}
+          onBack={() => setStep("story")}
+          onSave={() => void save()}
+        >
+          <DraftNote />
+        </DetailsStep>
+      );
+    return (
+      <ConsentStep
+        hasStory={!!text.trim()}
+        onYes={() => {
+          setConsent((given) => given ?? { id: newId(), at: new Date().toISOString() });
+          setStep("story");
+        }}
+        onNo={() => {
+          clearForm();
+          void drafts.clear(userId).catch(() => {});
+        }}
+      />
     );
-  }
+  };
 
-  const recorderActive = rec === "starting" || rec === "rec" || transcript === "busy";
   return (
     <>
       <OutboxPanel />
-      <form onSubmit={submit} noValidate className="card-soft max-w-3xl space-y-6 p-5 sm:p-6">
-        <section aria-labelledby="step-consent" className="space-y-3">
-          <h2 id="step-consent" className="text-xl">
-            {t("stepConsent")}
-          </h2>
-          <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border-2 border-dashed border-primary/40 p-4">
-            <input
-              ref={consentBox}
-              type="checkbox"
-              checked={consent}
-              // What is being said or sent now was agreed to; it has to end first.
-              disabled={busy || recorderActive}
-              onChange={(e) => setConsent(e.target.checked)}
-              className="h-6 w-6 shrink-0 accent-primary"
-            />
-            <span>
-              <b>{t("consentGiven")}</b> {t("consentText")}
-            </span>
-          </label>
-          {!consent && (
-            <p role="note" className="text-sm text-muted-foreground">
-              {t("lockedUntilConsent")}
-            </p>
-          )}
-        </section>
-        <fieldset
-          disabled={!consent || busy}
-          aria-labelledby="step-narrative"
-          className="min-w-0 space-y-5 disabled:opacity-60"
-        >
-          <h2 id="step-narrative" className="text-xl">
-            {t("stepNarrative")}
-          </h2>
-          <Field label={t("narrativeLanguage")} large>
-            <div role="group" aria-label={t("narrativeLanguage")} className="flex flex-wrap gap-2">
-              {LANGUAGES.map((l) => (
-                <button
-                  key={l.value}
-                  type="button"
-                  aria-pressed={answers.language === l.value}
-                  // The recording is transcribed in the language it was started with.
-                  disabled={recorderActive}
-                  onClick={() => {
-                    answer("language")(l.value);
-                    if (!recording) setRecError(""); // it asked for the language
-                  }}
-                  className={`min-h-11 rounded-full border px-4 text-sm transition ${answers.language === l.value ? "border-primary bg-primary text-primary-foreground" : `bg-card hover:bg-muted ${missing.includes("language") ? "border-destructive" : ""}`}`}
-                >
-                  {l.label}
-                </button>
-              ))}
-            </div>
-          </Field>
-          <Field label={t("narrative")} large>
-            <textarea
-              aria-label={t("narrative")}
-              rows={6}
-              maxLength={NARRATIVE_MAX_CHARS}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder={t("narrativePlaceholder")}
-              className={fieldClass}
-            />
-          </Field>
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={toggleRec}
-              disabled={rec === "starting" || transcript === "busy"}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm disabled:opacity-50"
-            >
-              {rec === "rec" ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-              {rec === "rec" ? t("stopRecording") : t("oralCapture")}
-            </button>
-            {audioUrl && <audio controls src={audioUrl} className="h-9 max-w-full" />}
-            {rec === "done" && (
-              <span role="status" className="text-xs text-muted-foreground">
-                {transcript === "busy" && t("transcribing")}
-                {transcript === "done" && t("transcribed")}
-                {transcript === "empty" && t("noSpeech")}
-              </span>
-            )}
-          </div>
-          {recError && (
-            <div className="flex flex-wrap items-center gap-3 text-sm text-destructive">
-              <p role="alert">{recError}</p>
-              {recording && (
-                <button
-                  type="button"
-                  onClick={() => transcribe(recording)}
-                  className="min-h-11 rounded-full border border-destructive/40 px-4"
-                >
-                  {t("transcribeAgain")}
-                </button>
-              )}
-            </div>
-          )}
-          <p className="text-xs text-muted-foreground">{t("recordingPrivacy")}</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <SelectField
-              {...choice("age_band")}
-              options={AGE_BANDS}
-              format={(o) => optionLabel(t, o)}
-            />
-            <SelectField
-              {...choice("gender")}
-              options={GENDERS}
-              format={(o) => optionLabel(t, o)}
-            />
-            <SelectField {...choice("sub_county")} options={SUB_COUNTY_NAMES} />
-            <Field label={t("sourceOrg")}>
-              <input
-                className={fieldClass}
-                maxLength={SOURCE_ORG_MAX_CHARS}
-                value={answers.source_org}
-                onChange={(e) => answer("source_org")(e.target.value)}
-                aria-label={t("sourceOrg")}
-                aria-invalid={missing.includes("source_org")}
-              />
-            </Field>
-          </div>
-          <SelectField
-            {...choice("label")}
-            large
-            options={LABELS}
-            format={(o) => optionLabel(t, o)}
-          />
-          <FormError>{error}</FormError>
-          <button
-            type="submit"
-            // A transcript still on its way belongs to this narrative.
-            disabled={busy || recorderActive}
-            className={submitClass}
-          >
-            {busy ? t("saving") : t("saveNarrative")}
-          </button>
-        </fieldset>
-      </form>
+      {draftFrom !== undefined && screen()}
     </>
   );
 }

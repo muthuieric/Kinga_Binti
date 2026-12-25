@@ -25,6 +25,7 @@ def submit(**changes):
     "changes",
     [
         {"narrative": "          "},
+        {"narrative": " too short "},
         {"narrative": "x" * (schemas.NARRATIVE_MAX_CHARS + 1)},
         {"language": "Klingon"},
         {"age_band": "26-40"},
@@ -44,9 +45,9 @@ def test_invalid_submissions_are_rejected_and_not_stored(changes):
 
 
 def test_accepted_values_are_normalised():
-    assert submit(age_band="18-25", narrative="  Simulizi  ", source_org=" CBO ").status_code == 201
+    assert submit(age_band="18-25", narrative="  Simulizi fupi  ", source_org=" CBO ").status_code == 201
     [record] = client.get("/api/narratives").json()
-    assert (record["age_band"], record["narrative"], record["source_org"]) == ("18–25", "Simulizi", "CBO")
+    assert (record["age_band"], record["narrative"], record["source_org"]) == ("18–25", "Simulizi fupi", "CBO")
     assert submit(narrative="x" * schemas.NARRATIVE_MAX_CHARS).status_code == 201
 
 
@@ -67,6 +68,7 @@ def test_forms_and_api_accept_the_same_values():
     labels = re.search(r"BACKEND_LABEL.*?\{(.*?)\}", source, re.S)[1]
     not_sure = re.search(r'LABEL_NOT_SURE = "(.*?)"', source)[1]
     assert [*re.findall(r'"([^"]+)"', labels), not_sure] == list(get_args(schemas.Label))
+    assert ts_number("NARRATIVE_MIN_CHARS") == schemas.NARRATIVE_MIN_CHARS
     assert ts_number("NARRATIVE_MAX_CHARS") == schemas.NARRATIVE_MAX_CHARS
     assert ts_number("SOURCE_ORG_MAX_CHARS") == schemas.SOURCE_ORG_MAX_CHARS
     assert ts_number("TRANSLATE_MAX_CHARS") == translate.TRANSLATE_MAX_CHARS

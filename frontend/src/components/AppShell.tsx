@@ -3,13 +3,15 @@ import { T } from "@/lib/i18n";
 import { AccountMenu } from "./AccountMenu";
 import { AuthGate } from "./AuthGate";
 import { PendingBadge } from "./OutboxPanel";
+import { SafetyBar } from "./SafetyBar";
 import { LangSwitch, MaaNotice, NavLinks, OnlineBadge } from "./site-header";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen">
-      <header className="top-0 z-40 sm:sticky border-b bg-background/90 backdrop-blur">
-        <div className="shuka h-1.5" />
+      <div className="shuka h-1.5" />
+      <SafetyBar />
+      <header className="border-b">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3 2xl:max-w-[96rem]">
           <Link href="/" className="flex shrink-0 items-center gap-2.5">
             <span className="grid h-9 w-9 place-items-center rounded-full bg-primary font-display text-lg text-primary-foreground shadow-xs">

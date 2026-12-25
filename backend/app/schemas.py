@@ -25,6 +25,7 @@ Label = Literal["FGM", "Child marriage", "Other", "None", "Not sure"]
 NOT_SURE = "Not sure"  # no human label, so never compared with the analysis
 AGE_BANDS = get_args(AgeBand)
 
+NARRATIVE_MIN_CHARS = 10
 NARRATIVE_MAX_CHARS = 10_000
 SOURCE_ORG_MAX_CHARS = 100  # column width in PostgreSQL
 BATCH_MAX_ITEMS = 500
@@ -50,7 +51,7 @@ def _use_en_dash(value: Any) -> Any:
 class NarrativeSubmission(BaseModel):
     narrative: Annotated[
         str,
-        StringConstraints(strip_whitespace=True, min_length=5, max_length=NARRATIVE_MAX_CHARS),
+        StringConstraints(strip_whitespace=True, min_length=NARRATIVE_MIN_CHARS, max_length=NARRATIVE_MAX_CHARS),
         AfterValidator(no_null_characters),
     ] = Field(..., description="Community narrative text in English, Swahili or Maa")
     language: Language

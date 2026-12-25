@@ -2,9 +2,9 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { LangSwitch, MaaNotice } from "@/components/site-header";
 import { I18nProvider, T, optionLabel, translate, type Key } from "@/lib/i18n";
-import { en } from "@/lib/messages/en";
-import { maa } from "@/lib/messages/maa";
-import { sw } from "@/lib/messages/sw";
+import { en } from "@/shared/messages/en";
+import { maa } from "@/shared/messages/maa";
+import { sw } from "@/shared/messages/sw";
 import { BACKEND_LABEL, GENDERS } from "@/shared/domain";
 
 const KEYS = Object.keys(en) as Key[];
@@ -33,7 +33,9 @@ it("has every text in Kiswahili, with the same placeholders", () => {
 
 it("never shows an unchecked Maa text about consent, withdrawal or deleting", () => {
   const sensitive = KEYS.filter((key) => /consent|withdr|delet/i.test(`${key} ${en[key]}`));
-  expect(sensitive).toEqual(expect.arrayContaining(["consentText", "withdrawConfirm", "delete"]));
+  expect(sensitive).toEqual(
+    expect.arrayContaining(["scriptWithdrawText", "consentYes", "withdrawConfirm", "delete"]),
+  );
   for (const key of sensitive) {
     expect(maa[key], key).toBeUndefined();
     expect(translate("maa", key)).toBe(sw[key]);

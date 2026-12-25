@@ -1,7 +1,8 @@
 import { memo } from "react";
 import { CatBadge } from "@/components/CatBadge";
+import { StoryText } from "@/components/StoryText";
 import { optionLabel, useT, type Key } from "@/lib/i18n";
-import { languageCode, toCategory, toPercent } from "@/shared/domain";
+import { languageCode, pseudonym, toCategory, toPercent } from "@/shared/domain";
 import type { NarrativeRecord } from "@/shared/types";
 
 const COLUMNS: Key[] = [
@@ -71,7 +72,9 @@ export const NarrativesTable = memo(function NarrativesTable({
                 {r.narrative_id}
                 <p className="text-muted-foreground">{(r.date_collected || "").slice(0, 10)}</p>
               </td>
-              <td className="max-w-md px-4 py-3">{r.narrative}</td>
+              <td className="max-w-md px-4 py-3">
+                <StoryText text={r.narrative} code={pseudonym(r.narrative_id)} />
+              </td>
               <td className="px-4 py-3 uppercase text-xs font-bold">{languageCode(r.language)}</td>
               <td className="px-4 py-3">{r.sub_county}</td>
               <td className="px-4 py-3">{optionLabel(t, r.label)}</td>

@@ -1,8 +1,9 @@
+import type { Draft, DraftStore } from "@/shared/draft";
 import { OutboxLocked, type OutboxEntry, type OutboxStore } from "@/shared/outbox";
 import type { NarrativeSubmission, UserProfile } from "@/shared/types";
 
 /**
- * Waiting narratives in IndexedDB, encrypted with WebCrypto.
+ * Waiting narratives and unfinished drafts in IndexedDB, encrypted with WebCrypto.
  *
  * Every user has an RSA key pair in this browser. The public key encrypts new narratives at any
  * time. The private key, needed to read them again, is itself encrypted with a key made from the
@@ -21,18 +22,24 @@ interface KeyRecord {
   iv: Uint8Array<ArrayBuffer>;
   privateKey: ArrayBuffer;
 }
-interface ItemRecord extends OutboxEntry {
+interface Sealed {
   itemKey: ArrayBuffer;
   iv: Uint8Array<ArrayBuffer>;
   sealed: ArrayBuffer;
 }
+interface ItemRecord extends OutboxEntry, Sealed {}
+interface DraftRecord extends Sealed {
+  user_id: string;
+  saved_at: string;
+}
 
 let privateKey: CryptoKey | undefined;
 const sinceOpened = new Map<string, NarrativeSubmission>();
+const openDrafts = new Map<string, Draft>();
 
 // --- IndexedDB -----------------------------------------------------------------------------------
 
-type StoreName = "keys" | "items" | "session";
+type StoreName = "keys" | "items" | "session" | "drafts";
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -40,11 +47,14 @@ function open(): Promise<IDBDatabase> {
       reject(new Error("This browser cannot keep encrypted narratives (it needs https://)."));
       return;
     }
-    const request = indexedDB.open(DB_NAME, 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore("keys", { keyPath: "user_id" });
-      request.result.createObjectStore("items", { keyPath: "id" });
-      request.result.createObjectStore("session");
+    const request = indexedDB.open(DB_NAME, 2);
+    request.onupgradeneeded = ({ oldVersion }) => {
+      if (oldVersion < 1) {
+        request.result.createObjectStore("keys", { keyPath: "user_id" });
+        request.result.createObjectStore("items", { keyPath: "id" });
+        request.result.createObjectStore("session");
+      }
+      request.result.createObjectStore("drafts", { keyPath: "user_id" });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -72,6 +82,8 @@ async function run<T>(
 
 const getKeys = (userId: string) =>
   run<KeyRecord | undefined>("keys", "readonly", (s) => s.get(userId));
+const getDraft = (userId: string) =>
+  run<DraftRecord | undefined>("drafts", "readonly", (s) => s.get(userId));
 const allItems = () => run<ItemRecord[]>("items", "readonly", (s) => s.getAll());
 
 async function getItem(id: string): Promise<ItemRecord> {
@@ -127,8 +139,9 @@ export async function prepareKeys(userId: string, password: string): Promise<voi
       privateKey = await importPrivateKey(await openPrivateKey(record, password));
       return;
     } catch {
-      // An admin has set a new password. Waiting narratives still need the old one: keep its key.
-      if ((await allItems()).some((i) => i.user_id === userId)) return;
+      // An admin has set a new password. What is stored here still needs the old one: keep its key.
+      const waiting = (await allItems()).some((i) => i.user_id === userId);
+      if (waiting || (await getDraft(userId))) return;
     }
   }
   const pair = await crypto.subtle.generateKey(
@@ -169,6 +182,7 @@ export async function changeKeyPassword(userId: string, current: string, next: s
 export function lock() {
   privateKey = undefined;
   sinceOpened.clear();
+  openDrafts.clear();
 }
 
 // --- Who is logged in ----------------------------------------------------------------------------
@@ -180,10 +194,43 @@ export const rememberedUser = () =>
   run<UserProfile | undefined>("session", "readonly", (s) => s.get("user"));
 export const forgetUser = () => run("session", "readwrite", (s) => s.delete("user"));
 
+// --- Encryption ----------------------------------------------------------------------------------
+
+/** Works at any time after the first login. `boundTo` has to be the same when it is opened. */
+async function seal(userId: string, content: unknown, boundTo: string): Promise<Sealed> {
+  const keys = await getKeys(userId);
+  if (!keys) throw new Error("Log in once while you are online to make this possible.");
+  const publicKey = await crypto.subtle.importKey("spki", keys.publicKey, RSA, false, ["encrypt"]);
+  const rawKey = random(32);
+  const key = await crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, ["encrypt"]);
+  const iv = random(12);
+  return {
+    iv,
+    itemKey: await crypto.subtle.encrypt(RSA, publicKey, rawKey),
+    sealed: await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv, additionalData: utf8(boundTo) },
+      key,
+      utf8(JSON.stringify(content)),
+    ),
+  };
+}
+
+async function unseal<T>({ itemKey, iv, sealed }: Sealed, boundTo: string): Promise<T> {
+  if (!privateKey) throw new OutboxLocked();
+  const rawKey = await crypto.subtle.decrypt(RSA, privateKey, itemKey);
+  const key = await crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, ["decrypt"]);
+  const bytes = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv, additionalData: utf8(boundTo) },
+    key,
+    sealed,
+  );
+  return JSON.parse(new TextDecoder().decode(bytes)) as T;
+}
+
 // --- Narratives ----------------------------------------------------------------------------------
 
 /** Ties the text to its entry: it cannot be decrypted as another user's or with another time. */
-const boundTo = (e: OutboxEntry) => utf8(`${e.id}|${e.user_id}|${e.queued_at}`);
+const boundTo = (e: OutboxEntry) => `${e.id}|${e.user_id}|${e.queued_at}`;
 
 const toEntry = ({ id, user_id, queued_at, problem }: ItemRecord): OutboxEntry => ({
   id,
@@ -201,24 +248,8 @@ export const outboxStore: OutboxStore = {
   },
 
   async add(entry, submission) {
-    const keys = await getKeys(entry.user_id);
-    if (!keys) throw new Error("Log in once while you are online to make this possible.");
-    const publicKey = await crypto.subtle.importKey("spki", keys.publicKey, RSA, false, [
-      "encrypt",
-    ]);
-    const rawKey = random(32);
-    const key = await crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, ["encrypt"]);
-    const iv = random(12);
-    const record: ItemRecord = {
-      ...entry,
-      iv,
-      itemKey: await crypto.subtle.encrypt(RSA, publicKey, rawKey),
-      sealed: await crypto.subtle.encrypt(
-        { name: "AES-GCM", iv, additionalData: boundTo(entry) },
-        key,
-        utf8(JSON.stringify(submission)),
-      ),
-    };
+    const sealed = await seal(entry.user_id, submission, boundTo(entry));
+    const record: ItemRecord = { ...entry, ...sealed };
     await run("items", "readwrite", (s) => s.add(record));
     sinceOpened.set(entry.id, submission);
   },
@@ -226,16 +257,8 @@ export const outboxStore: OutboxStore = {
   async read(id) {
     const known = sinceOpened.get(id);
     if (known) return known;
-    if (!privateKey) throw new OutboxLocked();
     const item = await getItem(id);
-    const rawKey = await crypto.subtle.decrypt(RSA, privateKey, item.itemKey);
-    const key = await crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, ["decrypt"]);
-    const bytes = await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: item.iv, additionalData: boundTo(item) },
-      key,
-      item.sealed,
-    );
-    return JSON.parse(new TextDecoder().decode(bytes)) as NarrativeSubmission;
+    return unseal<NarrativeSubmission>(item, boundTo(item));
   },
 
   async setProblem(id, problem) {
@@ -246,5 +269,36 @@ export const outboxStore: OutboxStore = {
   async remove(id) {
     await run("items", "readwrite", (s) => s.delete(id));
     sinceOpened.delete(id);
+  },
+};
+
+// --- Drafts --------------------------------------------------------------------------------------
+
+const draftBoundTo = (userId: string, savedAt: string) => `draft|${userId}|${savedAt}`;
+
+export const draftStore: DraftStore = {
+  async find(userId) {
+    return (await getDraft(userId))?.saved_at ?? null;
+  },
+
+  async write(userId, draft) {
+    const saved_at = new Date().toISOString();
+    const sealed = await seal(userId, draft, draftBoundTo(userId, saved_at));
+    const record: DraftRecord = { user_id: userId, saved_at, ...sealed };
+    await run("drafts", "readwrite", (s) => s.put(record));
+    openDrafts.set(userId, draft);
+  },
+
+  async read(userId) {
+    const known = openDrafts.get(userId);
+    if (known) return known;
+    const record = await getDraft(userId);
+    if (!record) throw new Error("There is no draft in this browser.");
+    return unseal<Draft>(record, draftBoundTo(userId, record.saved_at));
+  },
+
+  async remove(userId) {
+    openDrafts.delete(userId);
+    await run("drafts", "readwrite", (s) => s.delete(userId));
   },
 };

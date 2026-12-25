@@ -2,9 +2,12 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { FormError } from "@/components/form-fields";
+import { HideButton } from "@/components/SafetyBar";
+import { RevealButton } from "@/components/StoryText";
 import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { optionLabel, useT } from "@/lib/i18n";
+import { useOnHide, useReveal } from "@/lib/privacy";
 import { errorMessage } from "@/shared/http";
 import { pseudonym, toPercent } from "@/shared/domain";
 import type { NarrativeRecord } from "@/shared/types";
@@ -68,6 +71,8 @@ export function RecordDialog({
   const { t } = useT();
   const mayWithdraw = useCan("withdrawConsent");
   const maySeeAnalysis = useCan("seeAnalysis");
+  const [shown, setShown] = useReveal();
+  useOnHide(onClose);
   // The button that opened the dialog gets the focus back.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const details: [string, string][] = [
@@ -104,9 +109,13 @@ export function RecordDialog({
           >
             <div className="mb-4 flex items-center justify-between">
               <Dialog.Title className="font-display text-xl">{t("recordDetails")}</Dialog.Title>
-              <Dialog.Close className="rounded-full border px-3 py-1 text-sm">
-                {t("close")}
-              </Dialog.Close>
+              <div className="flex gap-2">
+                {/* The page's own button cannot be reached while the dialog is open. */}
+                <HideButton />
+                <Dialog.Close className="min-h-12 rounded-full border px-4 text-sm">
+                  {t("close")}
+                </Dialog.Close>
+              </div>
             </div>
             <div className="space-y-3 text-sm">
               <div className="grid grid-cols-2 gap-3">
@@ -123,9 +132,17 @@ export function RecordDialog({
                 ))}
               </div>
               <Section label={t("narrative")}>
-                <p className="mt-1 rounded-xl bg-muted p-3">{r.narrative}</p>
+                <div className="mt-1 space-y-2">
+                  {shown && (
+                    <p className="rounded-xl bg-muted p-3 break-words whitespace-pre-wrap">
+                      {r.narrative}
+                    </p>
+                  )}
+                  <RevealButton shown={shown} onChange={setShown} />
+                </div>
               </Section>
-              {maySeeAnalysis && !!r.detected_markers?.length && (
+              {/* These repeat the narrator's words. */}
+              {shown && maySeeAnalysis && !!r.detected_markers?.length && (
                 <Section label={t("detectedMarkers")}>
                   <div className="mt-1 flex flex-wrap gap-2">
                     {r.detected_markers.map((m, i) => (
@@ -136,7 +153,7 @@ export function RecordDialog({
                   </div>
                 </Section>
               )}
-              {maySeeAnalysis && r.cultural_context_notes && (
+              {shown && maySeeAnalysis && r.cultural_context_notes && (
                 <Section label={t("contextNotes")}>
                   <p className="mt-1 rounded-xl bg-muted p-3 text-sm">{r.cultural_context_notes}</p>
                 </Section>

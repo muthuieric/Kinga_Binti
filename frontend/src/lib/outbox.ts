@@ -3,14 +3,15 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { outboxStore } from "@/lib/outbox-store";
+import { draftStore, outboxStore } from "@/lib/outbox-store";
+import { createDrafts } from "@/shared/draft";
 import { canSend, createOutbox } from "@/shared/outbox";
 
 // The network can be fine while the server is not, and then nothing tells the page when it is back.
 const RETRY_MS = 60_000;
 
 /** crypto.randomUUID() exists only on https:// and localhost. */
-function newId(): string {
+export function newId(): string {
   if (crypto.randomUUID) return crypto.randomUUID();
   const b = crypto.getRandomValues(new Uint8Array(16));
   b[6] = (b[6]! & 0x0f) | 0x40;
@@ -24,6 +25,10 @@ export const outbox = createOutbox({
   submit: (body) => api.submit(body),
   newId,
 });
+
+export const drafts = createDrafts(draftStore);
+export const useDraftStatus = () =>
+  useSyncExternalStore(drafts.subscribe, drafts.getStatus, () => "none" as const);
 
 const serverState = outbox.getState();
 export const useOutbox = () =>

@@ -1,8 +1,8 @@
 export const fieldClass =
-  "w-full rounded-xl border bg-card px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring aria-invalid:border-destructive";
+  "min-h-12 w-full rounded-xl border bg-card px-3.5 py-2.5 text-base outline-none focus:ring-2 focus:ring-ring aria-invalid:border-destructive";
 
 const smallLabel = "mb-1 text-xs font-medium text-muted-foreground";
-const largeLabel = "mb-2 text-sm font-medium";
+const largeLabel = "mb-2 font-medium";
 
 interface FieldProps {
   label: string;
@@ -68,7 +68,7 @@ export function SelectField({
 }
 
 export const submitClass =
-  "w-full rounded-full bg-primary py-3 font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-50";
+  "min-h-12 w-full rounded-full bg-primary py-3 font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-50";
 
 interface PasswordFieldProps {
   label: string;

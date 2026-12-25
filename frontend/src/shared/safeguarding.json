@@ -1,0 +1,22 @@
+{
+  "contacts": [
+    {
+      "name": {
+        "en": "Partner safeguarding contact — to be configured",
+        "sw": "Mawasiliano ya ulinzi ya shirika mshirika — bado hayajawekwa"
+      },
+      "phone": "",
+      "note": {
+        "en": "When to call and what they do — to be configured",
+        "sw": "Wakati wa kupiga simu na wanachofanya — bado haijawekwa"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "en": "What to do first — to be configured by the partner organisation",
+      "sw": "Hatua ya kwanza — itawekwa na shirika mshirika"
+    }
+  ],
+  "confirmed": false
+}

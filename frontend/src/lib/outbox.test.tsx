@@ -8,7 +8,10 @@ import { PendingBadge } from "@/components/OutboxPanel";
 import {
   TEXT,
   authAs,
+  choose,
+  click,
   fillIn,
+  giveConsent,
   jsonResponse,
   profile,
   renderWithQuery,
@@ -16,9 +19,10 @@ import {
   stubFetch,
 } from "@/test/helpers";
 import type { NarrativeSubmission } from "@/shared/types";
-import { OutboxSync, outbox } from "./outbox";
+import { OutboxSync, drafts, outbox } from "./outbox";
 import {
   changeKeyPassword,
+  draftStore,
   forgetUser,
   lock,
   outboxStore as store,
@@ -72,6 +76,7 @@ const subtle = new Proxy(webcrypto.subtle, {
 });
 
 beforeEach(async () => {
+  await drafts.flush(); // what the previous test left goes to its own database
   vi.stubGlobal("crypto", {
     subtle,
     randomUUID: () => webcrypto.randomUUID(),
@@ -91,7 +96,7 @@ async function disk() {
     request.onsuccess = () => resolve(request.result);
   });
   const rows = await Promise.all(
-    ["keys", "items", "session"].map(
+    ["keys", "items", "session", "drafts"].map(
       (name) =>
         new Promise<unknown[]>((resolve) => {
           const request = db.transaction(name).objectStore(name).getAll();
@@ -248,25 +253,114 @@ it("capture saves offline, shows what is waiting, and sends it on reconnect", as
     </>,
     { auth: authAs(profile()) },
   );
-  fillIn();
+  await fillIn();
   save();
-  expect(await screen.findByText("Saved in this browser")).toBeInTheDocument();
+  expect(await screen.findByText("Saved offline — waiting to send")).toBeInTheDocument();
   expect(screen.getByText("1 waiting to be sent")).toBeInTheDocument();
-  expect(screen.getByText(/^KB-NAR-/)).toBeInTheDocument();
+  const [{ id } = { id: "" }] = outbox.getState().entries;
+  // The same code as in the consent records later.
+  expect(screen.getByText(/^KB-NAR-/)).toHaveTextContent(`KB-NAR-${id.slice(0, 8).toUpperCase()}`);
   expect(screen.queryByText(TEXT)).not.toBeInTheDocument();
 
   const fetch = stubFetch(accept);
   act(() => void window.dispatchEvent(new Event("online")));
   await waitFor(() => expect(screen.queryByText(/waiting to be sent/)).not.toBeInTheDocument());
-  expect(bodies(fetch)[0].narrative).toBe(TEXT);
+  expect(bodies(fetch)[0]).toMatchObject({ narrative: TEXT, narrative_id: id });
 });
 
 it("a waiting narrative is deleted only after a second click", async () => {
   const id = await queueOne();
   renderWithQuery(<CaptureClient />, { auth: authAs(profile()) });
-  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  click("Delete");
   expect(outbox.getState().entries).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "Delete for good" }));
   await waitFor(() => expect(screen.queryByText(/Waiting in this/)).not.toBeInTheDocument());
   expect(await disk()).not.toContain(id);
+});
+
+// --- Drafts ---
+
+const openForm = () => renderWithQuery(<CaptureClient />, { auth: authAs(profile()) });
+
+async function writeDraft() {
+  const view = openForm();
+  await giveConsent();
+  click("Kiswahili");
+  choose("Story", TEXT);
+  click("Next");
+  choose("Gender", "Female");
+  await drafts.flush();
+  view.unmount();
+}
+
+it("an unfinished story is kept encrypted, and resumed with the password after a reload", async () => {
+  await writeDraft();
+  const stored = await disk();
+  for (const secret of [TEXT, "Female", "Swahili"]) expect(stored).not.toContain(secret);
+
+  lock(); // a reload
+  openForm();
+  expect(await screen.findByText("You have an unfinished story")).toBeInTheDocument();
+  expect(screen.queryByText(TEXT)).not.toBeInTheDocument();
+  click("Resume draft");
+  fireEvent.change(await screen.findByLabelText("Password"), { target: { value: "wrong" } });
+  click("Resume draft");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/Wrong password/);
+  choose("Password", PASSWORD);
+  click("Resume draft");
+  expect(await screen.findByLabelText("Gender")).toHaveValue("Female");
+  click("Back");
+  expect(screen.getByLabelText("Story")).toHaveValue(TEXT);
+});
+
+it("a draft disappears when it is deleted, and when the story is saved", async () => {
+  await writeDraft();
+  const first = openForm();
+  fireEvent.click(await screen.findByRole("button", { name: "Delete draft" }));
+  expect(await draftStore.find("u1")).not.toBeNull();
+  click("Yes, delete it");
+  await screen.findByRole("heading", { name: "Consent" });
+  expect(await draftStore.find("u1")).toBeNull();
+  first.unmount();
+
+  const fetch = stubFetch(accept);
+  openForm();
+  await fillIn();
+  await drafts.flush();
+  const { id } = await draftStore.read("u1");
+  save();
+  await screen.findByRole("heading", { name: "Saved" });
+  await waitFor(async () => expect(await draftStore.find("u1")).toBeNull());
+  // The same ID, so that a story sent just before a crash is not stored twice.
+  expect(bodies(fetch)[0].narrative_id).toBe(id);
+});
+
+it("says when a draft cannot be kept, and never shows one user's draft to another", async () => {
+  await writeDraft();
+  await prepareKeys("u2", "another password");
+  expect(await draftStore.find("u2")).toBeNull();
+  await expect(draftStore.read("u2")).rejects.toThrow();
+
+  renderWithQuery(<CaptureClient />, { auth: authAs(profile({ id: "no-keys" })) });
+  await giveConsent();
+  choose("Story", TEXT);
+  await drafts.flush();
+  expect(await screen.findByText(/cannot be saved on this device/)).toBeInTheDocument();
+});
+
+it("adds drafts to a browser that already holds waiting stories", async () => {
+  globalThis.indexedDB = new IDBFactory();
+  await new Promise<void>((resolve) => {
+    const request = indexedDB.open("kinga-binti-outbox", 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore("keys", { keyPath: "user_id" });
+      request.result
+        .createObjectStore("items", { keyPath: "id" })
+        .put({ id: "old", user_id: "u1", queued_at: "x" });
+      request.result.createObjectStore("session");
+    };
+    request.onsuccess = () => (request.result.close(), resolve());
+  });
+  expect(await store.list("u1")).toMatchObject([{ id: "old" }]);
+  expect(await draftStore.find("u1")).toBeNull();
 });

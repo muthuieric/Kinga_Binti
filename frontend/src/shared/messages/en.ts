@@ -53,9 +53,9 @@ export const en = {
     "The worker who recorded it, and the reviewers, coordinators and admins of that organisation.",
   homeWithdraw: "You can change your mind",
   homeWithdrawText:
-    "You can withdraw your consent at any time, without giving a reason. Ask the worker or the organisation that recorded your story. If you have the reference, such as KB-NAR-1A2B3C4D, it helps them find it.",
+    "You can withdraw your consent at any time, without giving a reason. Ask the worker or the organisation that recorded your story. If you have the withdrawal code, such as KB-NAR-1A2B3C4D, it helps them find it.",
   homeWithdrawEffect:
-    "Your story is then deleted from the app. Only the reference and the times of consent and withdrawal are kept. Encrypted backup copies are deleted later, and the organisation has to delete any files it had already downloaded.",
+    "Your story is then deleted from the app. Only the code and the times of consent and withdrawal are kept. Encrypted backup copies are deleted later, and the organisation has to delete any files it had already downloaded.",
   homeContact: "Contact",
   homeContactText:
     "Contact details will be added here once our partner organisation has confirmed them. Until then, speak to the worker who recorded your story.",
@@ -106,17 +106,15 @@ export const en = {
   cat_none: "No signal",
 
   // Capture
-  captureEyebrow: "Capture",
-  captureTitle: "Record a community narrative",
-  captureDesc:
-    "Ask for consent first. Then type or record the narrative in English, Swahili or Maa.",
-  narrativeLanguage: "Narrative language",
-  narrative: "Narrative",
-  narrativePlaceholder: "Type or record the narrative here…",
-  oralCapture: "Oral capture",
+  captureEyebrow: "Record a story",
+  captureTitle: "Record a story",
+  narrativeLanguage: "Language of the story",
+  narrative: "Story",
+  narrativePlaceholder: "Write what they tell you. Leave out names.",
+  oralCapture: "Record voice",
   stopRecording: "Stop recording",
   transcribing: "Transcribing on your server…",
-  transcribed: "Transcribed ✓ Check the text before you submit it.",
+  transcribed: "Written down ✓ Check the text before you go on.",
   noSpeech: "Recorded, but no speech was recognised",
   notTranscribed: "Not transcribed. {reason} You can also type the narrative.",
   transcribeAgain: "Transcribe again",
@@ -126,29 +124,16 @@ export const en = {
   gender: "Gender",
   subCounty: "Sub-county",
   sourceOrg: "Source organisation",
-  groundTruthAnnotation: "Ground-truth annotation",
-  consentGiven: "Informed consent given.",
-  consentText: "The narrator understands how this is used and can withdraw at any time.",
-  stepConsent: "1. Consent",
-  stepNarrative: "2. The narrative",
-  consentRequired: "Consent required — nothing is stored or analysed without informed consent.",
-  lockedUntilConsent: "Typing and recording are locked until consent is ticked.",
+  groundTruthAnnotation: "What is this story about?",
+  stepConsent: "Consent",
   choose: "Choose…",
-  languageFirst: "Choose the narrative language before you record.",
+  languageFirst: "Choose the language before you record.",
   pleaseAnswer: "Still missing: {fields}.",
-  narrativeRequired: "Please enter or transcribe the narrative first.",
+  narrativeRequired: "Write or record the story first. It needs at least {n} characters.",
   submissionFailed: "Submission failed",
-  saveNarrative: "Save narrative",
+  saveNarrative: "Save story",
   saved: "Saved",
-  savedOnServer: "The narrative is stored, and the form is empty again.",
-  reference: "Reference",
-  nextSteps: "Next steps",
-  nextReference:
-    "If the narrator wants it, write the reference down for them. Ask first whether it is safe for them to keep it.",
-  nextWithdraw:
-    "Remind them that they can withdraw consent at any time, through you or your organisation. The reference helps to find the narrative.",
-  nextReview: "Reviewers in your organisation can read it now.",
-  nextReviewLater: "Reviewers in your organisation can read it once it has been sent.",
+  savedOnServer: "The story is stored. The form is empty again.",
   recordAnother: "Record another",
   viewOverview: "Classification overview",
   viewExplain: "Explainable AI",
@@ -179,9 +164,9 @@ export const en = {
   deleteForGood: "Delete for good",
   deleteWarning:
     "It is deleted from this browser and cannot be recovered. If it may have reached the server already, withdraw consent in the Explorer too.",
-  savedTitle: "Saved in this browser",
+  savedTitle: "Saved offline — waiting to send",
   savedHint:
-    "The server cannot be reached. The narrative is encrypted here and will be sent when you are online again.",
+    "The story is encrypted on this device. It is sent when the server can be reached again.",
 
   // Explorer
   archive: "Archive",
@@ -262,6 +247,63 @@ export const en = {
   hotspots: "Hotspots",
   highestSignal: "Highest signal",
   noSignals: "No signals recorded yet.",
+
+  // Recording in steps, drafts, privacy and help
+  stepOf: "Step {n} of {total}",
+  stepStory: "Story",
+  stepDetails: "Details",
+  stepSaved: "Saved",
+  back: "Back",
+  next: "Next",
+  readAloud: "Read this aloud to the narrator",
+  scriptLanguage: "Language to read in",
+  scriptUnchecked:
+    "Unchecked draft: a Kiswahili speaker must approve this wording before field use.",
+  scriptIntro: "I would like to write down your story. You decide. It is fine to say no.",
+  scriptKept: "What we keep",
+  scriptKeptText:
+    "Your words, your age group, gender and sub-county, and the name of our organisation. We do not ask for your name. Please leave out names. If I record your voice, it is turned into text and the recording is not kept.",
+  scriptWho: "Who can see it",
+  scriptWhoText:
+    "I can, and so can the reviewers, coordinators and admins of our organisation. Coordinators and admins can download copies.",
+  scriptWithdraw: "How to change your mind",
+  scriptWithdrawText:
+    "Tell me or our organisation at any time. You do not need a reason. Your story is then deleted from the app, and from the backups later. A code can help us find it. You do not have to take the code.",
+  scriptAsk: "Do you agree that I write down your story?",
+  consentYes: "Yes, they agree",
+  consentNo: "No",
+  consentRefused: "Nothing is recorded",
+  consentRefusedText: "The answer was no. Writing and recording stay locked, and nothing was kept.",
+  askAgain: "Start again",
+  consentStop: "This deletes what was written so far. Continue?",
+  under18Title: "Under 18: consent rules not confirmed",
+  under18Text:
+    "Placeholder: the partner organisation must confirm its policy for under-18s before this is used in the field. Until then, do not save real stories of anyone under 18.",
+  draftTitle: "You have an unfinished story",
+  draftFrom: "Last changed {time}. It is encrypted on this device.",
+  draftResume: "Resume draft",
+  draftDelete: "Delete draft",
+  draftDeleteSure: "The draft cannot be recovered. Delete it?",
+  draftPassword: "To open it after the page was reloaded, enter your password.",
+  draftUnreadable: "The draft could not be opened. {reason}",
+  draftSaved: "Draft saved on this device, encrypted",
+  draftFailed: "The draft cannot be saved on this device. Finish before you leave this page.",
+  withdrawalCode: "Withdrawal code",
+  codeOptional: "Giving the code to the narrator is optional.",
+  codeWarning:
+    "A slip of paper could expose them if someone finds it. Ask first whether it is safe. They can also withdraw without the code, through you or your organisation.",
+  hide: "Hide",
+  open: "Open",
+  storyShow: "Show story",
+  storyMask: "Hide story",
+  storyHidden: "Text hidden",
+  helpButton: "Someone needs help now",
+  helpNotReady:
+    "Not ready for field use: these are placeholders. This page cannot reach anyone until the partner organisation has confirmed its contacts.",
+  helpContacts: "Who to call",
+  helpSteps: "What to do",
+  helpNoNumber: "Phone number — to be configured",
+  helpCall: "Call {phone}",
 } as const;
 
 export type Key = keyof typeof en;

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { CatBadge } from "@/components/CatBadge";
+import { StoryText } from "@/components/StoryText";
 import { PageHead } from "@/components/PageHead";
 import { QueryNotice } from "@/components/QueryNotice";
 import { useLatestNarratives, useStats, useValidationReport } from "@/hooks/use-queries";
@@ -120,11 +121,11 @@ function Activity() {
                       {languageCode(n.language)}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate">{n.narrative || t("textUnavailable")}</p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="mb-2 text-sm text-muted-foreground">
                         {n.sub_county} · {pseudonym(n.narrative_id)} ·{" "}
                         {n.date_collected.slice(0, 10)}
                       </p>
+                      <StoryText text={n.narrative} code={pseudonym(n.narrative_id)} />
                     </div>
                     {maySeeAnalysis && <CatBadge c={toCategory(n.prediction_label)} />}
                   </li>

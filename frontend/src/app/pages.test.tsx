@@ -1,10 +1,15 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { SafetyBar } from "@/components/SafetyBar";
+import { drafts } from "@/lib/outbox";
+import { PrivacyProvider } from "@/lib/privacy";
 import { rememberedKey } from "@/shared/capture";
 import type { Role } from "@/shared/types";
 import {
   TEXT,
+  authAs,
   choose,
+  click,
   fillIn,
   giveConsent,
   jsonResponse,
@@ -21,7 +26,8 @@ import MapClient from "./map/client";
 import { Report } from "./validation/report";
 
 let stored: Map<string, string>;
-beforeEach(() => {
+beforeEach(async () => {
+  await drafts.clear("u1").catch(() => {});
   stored = new Map();
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => stored.get(key) ?? null,
@@ -33,7 +39,7 @@ it("explorer debounces search and opens record details", async () => {
   const fetch = stubFetch(() => jsonResponse([narrative()]));
   renderWithQuery(<ExplorerClient />);
   fireEvent.click(await screen.findByRole("button", { name: "Inspect" }));
-  expect(screen.getByText("KB-NAR-ABCDEF12")).toBeInTheDocument();
+  expect(screen.getByRole("dialog")).toHaveTextContent("KB-NAR-ABCDEF12");
 
   const box = screen.getByPlaceholderText(/Search text/);
   for (const value of ["m", "ma", "mah"]) fireEvent.change(box, { target: { value } });
@@ -145,15 +151,15 @@ it.each(["", "Maneno halisi ya msimulizi"])(
     const getUserMedia = () => Promise.reject(new DOMException("denied", "NotAllowedError"));
     vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia } });
     renderWithQuery(<CaptureClient />);
-    giveConsent();
-    choose("Narrative", typed);
-    fireEvent.click(screen.getByRole("button", { name: "Kiswahili" }));
-    fireEvent.click(screen.getByRole("button", { name: "Oral capture" }));
+    await giveConsent();
+    choose("Story", typed);
+    click("Kiswahili");
+    click("Record voice");
     expect(await screen.findByRole("alert")).toHaveTextContent(/Microphone access denied/);
     // The old fallback filled the box 1.2 s after the failure.
     await new Promise((r) => setTimeout(r, 1300));
-    expect(screen.getByLabelText("Narrative")).toHaveValue(typed);
-    expect(screen.queryByText(/Transcribed/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Story")).toHaveValue(typed);
+    expect(screen.queryByText(/Written down/)).not.toBeInTheDocument();
   },
 );
 
@@ -188,23 +194,24 @@ it("recordings go to our own server only, and a failed transcription can be repe
   );
 
   renderWithQuery(<CaptureClient />);
-  giveConsent();
-  choose("Narrative", "Mwanzo");
-  fireEvent.click(screen.getByRole("button", { name: "Oral capture" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(/Choose the narrative language/);
-  fireEvent.click(screen.getByRole("button", { name: "Kiswahili" }));
-  fireEvent.click(screen.getByRole("button", { name: "Oral capture" }));
+  await giveConsent();
+  choose("Story", "Mwanzo");
+  click("Record voice");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/Choose the language/);
+  click("Kiswahili");
+  click("Record voice");
   const stop = await screen.findByRole("button", { name: "Stop recording" });
-  expect(screen.getByRole("checkbox")).toBeDisabled(); // consent cannot end while recording
+  // The form stays as it is while someone is speaking.
+  for (const name of ["Back", "Next"]) expect(screen.getByRole("button", { name })).toBeDisabled();
   fireEvent.click(stop);
   expect(await screen.findByRole("alert")).toHaveTextContent(/could not be read/);
-  expect(screen.getByLabelText("Narrative")).toHaveValue("Mwanzo");
+  expect(screen.getByLabelText("Story")).toHaveValue("Mwanzo");
 
   job = { status: "completed", result: { transcript: "habari", language: "swahili" } };
   fireEvent.click(screen.getByRole("button", { name: "Transcribe again" }));
-  expect(screen.getByRole("button", { name: "Save narrative" })).toBeDisabled();
-  expect(await screen.findByText(/Transcribed ✓/)).toBeInTheDocument();
-  expect(screen.getByLabelText("Narrative")).toHaveValue("Mwanzo habari");
+  expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  expect(await screen.findByText(/Written down ✓/)).toBeInTheDocument();
+  expect(screen.getByLabelText("Story")).toHaveValue("Mwanzo habari");
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
   const uploads = fetch.mock.calls.filter(([, init]) => init?.method === "POST");
@@ -230,44 +237,82 @@ const ANALYSIS = {
   discourse_stance: "Descriptive",
   cultural_context_notes: "note from backend",
 };
-it("capture is locked until consent is ticked", async () => {
+const heading = (name: string) => screen.findByRole("heading", { level: 2, name });
+
+it("reads out the consent in both languages, and nothing can be entered before a yes", async () => {
   const getUserMedia = vi.fn();
   vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia } });
   const fetch = stubFetch(() => jsonResponse({}));
   renderWithQuery(<CaptureClient />);
-  const locked = () => [
-    screen.getByLabelText("Narrative"),
-    screen.getByRole("button", { name: "Oral capture" }),
-    screen.getByRole("button", { name: "Kiswahili" }),
-    screen.getByLabelText("Age band"),
-    screen.getByRole("button", { name: "Save narrative" }),
-  ];
-  for (const field of locked()) expect(field).toBeDisabled();
-  fireEvent.click(screen.getByRole("button", { name: "Oral capture" }));
+  expect(await heading("Consent")).toHaveFocus();
+  expect(screen.getByText("Step 1 of 4")).toBeInTheDocument();
+  for (const part of ["What we keep", "Who can see it", "How to change your mind"])
+    expect(screen.getByRole("heading", { name: part })).toBeInTheDocument();
+  expect(screen.queryByText(/Unchecked draft/)).not.toBeInTheDocument();
+  click("Kiswahili");
+  expect(screen.getByText("Je, unakubali niandike simulizi yako?")).toBeInTheDocument();
+  expect(screen.getByRole("note")).toHaveTextContent(/Kiswahili speaker must approve/);
+
+  click("Hapana");
+  expect(await heading("Nothing is recorded")).toBeInTheDocument();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Record voice" })).not.toBeInTheDocument();
   expect(getUserMedia).not.toHaveBeenCalled();
-  giveConsent();
-  for (const field of locked()) expect(field).toBeEnabled();
-  giveConsent();
-  for (const field of locked()) expect(field).toBeDisabled();
   expect(fetch).not.toHaveBeenCalled();
+  click("Start again");
+  click("Ndiyo, amekubali");
+  expect(await heading("Story")).toHaveFocus();
 });
 
-it("capture suggests no answers and names the missing ones", () => {
+it("a later no deletes what was written, after a question", async () => {
+  renderWithQuery(<CaptureClient />);
+  await giveConsent();
+  choose("Story", TEXT);
+  click("Back");
+  click("No");
+  expect(screen.getByRole("alertdialog")).toHaveTextContent(/deletes what was written/);
+  click("Cancel");
+  await giveConsent();
+  expect(screen.getByLabelText("Story")).toHaveValue(TEXT);
+  click("Back");
+  click("No");
+  click("Yes, delete it");
+  click("Start again");
+  await giveConsent();
+  expect(screen.getByLabelText("Story")).toHaveValue("");
+});
+
+it("capture suggests no answers and names the missing ones", async () => {
   const fetch = stubFetch(() => jsonResponse({}));
   renderWithQuery(<CaptureClient />);
-  giveConsent();
-  for (const box of screen.getAllByRole("combobox")) expect(box).toHaveValue("");
-  expect(screen.getByLabelText("Source organisation")).toHaveValue("");
+  await giveConsent();
   for (const button of ["English", "Kiswahili", "Maa"])
     expect(screen.getByRole("button", { name: button })).toHaveAttribute("aria-pressed", "false");
-  choose("Narrative", TEXT);
+  click("Next");
+  expect(screen.getByRole("alert")).toHaveTextContent("Still missing: Language of the story.");
+  click("English");
+  choose("Story", "too short");
+  click("Next");
+  expect(screen.getByRole("alert")).toHaveTextContent("at least 10 characters");
+  choose("Story", TEXT);
+  click("Next");
+  for (const box of screen.getAllByRole("combobox")) expect(box).toHaveValue("");
+  expect(screen.getByLabelText("Source organisation")).toHaveValue("");
   choose("Gender", "Female");
   save();
   expect(screen.getByRole("alert")).toHaveTextContent(
-    "Still missing: Narrative language, Age band, Sub-county, Source organisation, Ground-truth annotation.",
+    "Still missing: Age band, Sub-county, Source organisation, What is this story about?.",
   );
   expect(screen.getByLabelText("Age band")).toHaveAttribute("aria-invalid", "true");
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it("says that the rules for under-18s are not confirmed", async () => {
+  renderWithQuery(<CaptureClient />);
+  await fillIn();
+  expect(screen.queryByText(/consent rules not confirmed/)).not.toBeInTheDocument();
+  choose("Age band", "Under 18");
+  expect(screen.getByRole("alert")).toHaveTextContent(/partner organisation must confirm/);
 });
 
 it.each<[Role, boolean]>([
@@ -277,14 +322,15 @@ it.each<[Role, boolean]>([
   // Even if the server did send it.
   const fetch = stubFetch(() => jsonResponse(submitReply(ANALYSIS)));
   const { container } = renderWithQuery(<CaptureClient />, { role });
-  fillIn();
+  await fillIn();
   save();
-  expect(await screen.findByRole("heading", { name: "Saved" })).toHaveFocus();
-  expect(screen.getByText("KB-NAR-ABCDEF12", { selector: ".select-all" })).toBeInTheDocument();
+  expect(await heading("Saved")).toHaveFocus();
   expect(!!screen.queryByText("note from backend")).toBe(seesAnalysis);
   if (!seesAnalysis) expect(container).not.toHaveTextContent(/FGM|%|confidence|ukeketaji/i);
-  expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string)).toEqual({
+  const sent = JSON.parse(fetch.mock.calls[0]![1]!.body as string);
+  expect(sent).toEqual({
     narrative_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    recorded_at: expect.stringMatching(/Z$/),
     narrative: TEXT,
     language: "Swahili",
     age_band: "26–35",
@@ -294,40 +340,101 @@ it.each<[Role, boolean]>([
     label: "Not sure",
     consent_given: true,
   });
+  const code = `KB-NAR-${sent.narrative_id.slice(0, 8).toUpperCase()}`;
+  expect(screen.getByText(code, { selector: ".select-all" })).toBeInTheDocument();
+  expect(screen.getByText(/slip of paper could expose them/)).toBeInTheDocument();
 });
 
-it("a saved narrative cannot be saved twice, and leaves only sub-county and language", async () => {
+it("a saved story cannot be saved twice, and leaves only sub-county and language", async () => {
   const fetch = stubFetch(() => jsonResponse(submitReply(null)));
   renderWithQuery(<CaptureClient />, { role: "field_worker" });
-  fillIn();
-  const button = screen.getByRole("button", { name: "Save narrative" });
+  await fillIn();
+  const button = screen.getByRole("button", { name: "Save story" });
   fireEvent.click(button);
   fireEvent.click(button);
   const another = await screen.findByRole("button", { name: "Record another" });
-  expect(screen.queryByRole("button", { name: "Save narrative" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Save story" })).not.toBeInTheDocument();
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(Object.fromEntries(stored)).toEqual({
     [rememberedKey("u1")]: JSON.stringify({ language: "Swahili", sub_county: "Narok North" }),
   });
 
   fireEvent.click(another);
-  await waitFor(() => expect(screen.getByRole("checkbox")).toHaveFocus());
-  expect(screen.getByRole("checkbox")).not.toBeChecked();
-  expect(screen.getByLabelText("Sub-county")).toHaveValue("Narok North");
+  expect(await heading("Consent")).toHaveFocus();
+  await giveConsent();
+  expect(screen.getByLabelText("Story")).toHaveValue("");
   expect(screen.getByRole("button", { name: "Kiswahili" })).toHaveAttribute("aria-pressed", "true");
-  for (const label of ["Narrative", "Age band", "Gender", "Source organisation"])
+  choose("Story", TEXT);
+  click("Next");
+  expect(screen.getByLabelText("Sub-county")).toHaveValue("Narok North");
+  for (const label of ["Age band", "Gender", "Source organisation", "What is this story about?"])
     expect(screen.getByLabelText(label)).toHaveValue("");
-  expect(screen.getByLabelText("Ground-truth annotation")).toHaveValue("");
 });
 
-it("a refused narrative stays in the form", async () => {
+it("a refused story stays in the form", async () => {
   stubFetch(() => jsonResponse({ detail: "Too long" }, 422));
   renderWithQuery(<CaptureClient />, { role: "field_worker" });
-  fillIn();
+  await fillIn();
   save();
   expect(await screen.findByRole("alert")).toHaveTextContent("Too long");
-  expect(screen.getByLabelText("Narrative")).toHaveValue(`  ${TEXT}\n`);
-  expect(screen.getByRole("checkbox")).toBeChecked();
+  expect(screen.getByLabelText("Gender")).toHaveValue("Female");
+  click("Back");
+  expect(screen.getByLabelText("Story")).toHaveValue(`  ${TEXT}\n`);
+});
+
+it("Hide covers the page at once and keeps the story covered afterwards", async () => {
+  renderWithQuery(
+    <PrivacyProvider>
+      <SafetyBar />
+      <CaptureClient />
+    </PrivacyProvider>,
+  );
+  await giveConsent();
+  choose("Story", TEXT);
+  const { title } = document;
+  click("Hide");
+  const neutral = screen.getByRole("dialog");
+  expect(neutral).not.toHaveTextContent(/Kinga|story/i);
+  expect(document.title).not.toMatch(/Kinga/);
+  // Escape does not bring the page back.
+  expect(fireEvent.keyDown(neutral, { key: "Escape" })).toBe(false);
+  fireEvent.click(within(neutral).getByRole("button", { name: "Open" }));
+  expect(screen.queryByDisplayValue(TEXT)).not.toBeInTheDocument();
+  expect(document.title).toBe(title);
+  click("Show story");
+  expect(screen.getByLabelText("Story")).toHaveValue(TEXT);
+});
+
+it("lists cover the stories until one is asked for, and Hide covers it again", async () => {
+  stubFetch(() => jsonResponse([narrative()]));
+  renderWithQuery(
+    <PrivacyProvider>
+      <SafetyBar />
+      <ExplorerClient />
+    </PrivacyProvider>,
+  );
+  const show = await screen.findByRole("button", { name: "Show story KB-NAR-ABCDEF12" });
+  expect(screen.queryByText("Mfano wa simulizi")).not.toBeInTheDocument();
+  fireEvent.click(show);
+  expect(screen.getByText("Mfano wa simulizi")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Inspect" }));
+  const record = screen.getByRole("dialog", { name: "Record details" });
+  expect(record).not.toHaveTextContent("Mfano wa simulizi");
+  fireEvent.click(within(record).getByRole("button", { name: "Hide" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+  expect(screen.queryByText("Mfano wa simulizi")).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog", { name: "Record details" })).not.toBeInTheDocument();
+});
+
+it("the help button shows placeholders and no telephone number", () => {
+  renderWithQuery(<SafetyBar />, { auth: authAs(null) });
+  expect(screen.queryByRole("button", { name: "Hide" })).not.toBeInTheDocument();
+  click("Someone needs help now");
+  const help = screen.getByRole("dialog", { name: "Someone needs help now" });
+  expect(help).toHaveTextContent(/Not ready for field use/);
+  expect(help).toHaveTextContent("Partner safeguarding contact — to be configured");
+  expect(help).not.toHaveTextContent(/\d/);
+  expect(help.querySelector("a")).toBeNull();
 });
 
 it("ledger withdraws consent only after a confirmation that names the record", async () => {
@@ -435,7 +542,8 @@ it("dashboard shows the backend's figures", async () => {
   renderWithQuery(<Overview />);
   expect(await screen.findByText("75% of narratives")).toBeInTheDocument();
   expect(await screen.findByText("0.70")).toBeInTheDocument();
-  expect(await screen.findByText("Mfano wa simulizi")).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("button", { name: /^Show story/ }));
+  expect(screen.getByText("Mfano wa simulizi")).toBeInTheDocument();
   expect(screen.getByText("0% of narratives")).toBeInTheDocument();
 });
 

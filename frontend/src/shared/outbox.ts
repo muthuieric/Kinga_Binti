@@ -86,7 +86,11 @@ export function createOutbox({
     // Someone else may have logged in while the text was being decrypted.
     if (user !== userId) return false;
     try {
-      await submit({ ...submission, narrative_id: entry.id, recorded_at: entry.queued_at });
+      await submit({
+        ...submission,
+        narrative_id: entry.id,
+        recorded_at: submission.recorded_at ?? entry.queued_at,
+      });
     } catch (e) {
       if (e instanceof HttpError && e.status === 410) {
         // Withdrawn consent also covers the copy on this device.
@@ -144,7 +148,7 @@ export function createOutbox({
     submit: async (submission: NarrativeSubmission): Promise<SubmitOutcome> => {
       const user = userId;
       // The same ID is used for every later attempt, because this one may arrive without an answer.
-      const id = newId();
+      const id = submission.narrative_id ?? newId();
       try {
         return { status: "sent", response: await submit({ ...submission, narrative_id: id }) };
       } catch (e) {

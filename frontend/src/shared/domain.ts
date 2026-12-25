@@ -36,6 +36,7 @@ export function isOpposingStance(stance: string | undefined): boolean {
 
 // The API rejects anything outside these lists and limits; keep them equal to
 // backend/app/schemas.py (backend/tests/test_validation.py compares the two).
+export const NARRATIVE_MIN_CHARS = 10;
 export const NARRATIVE_MAX_CHARS = 10_000;
 export const SOURCE_ORG_MAX_CHARS = 100;
 export const TRANSLATE_MAX_CHARS = 2_000;
@@ -67,6 +68,10 @@ const LANGUAGE_CODE: Record<string, string> = { english: "en", swahili: "sw", ma
 export const languageCode = (language: string | undefined) =>
   LANGUAGE_CODE[(language ?? "").toLowerCase()] ?? (language || "—");
 
+/**
+ * The withdrawal code: what a narrator can give to find the narrative again. It is made from the ID
+ * that the device chose, so it is known offline and is the same in the consent records.
+ */
 export const pseudonym = (narrativeId: string) => `KB-NAR-${narrativeId.slice(0, 8).toUpperCase()}`;
 
 /** 0.873 → 87 */

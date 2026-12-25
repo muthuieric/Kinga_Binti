@@ -208,14 +208,17 @@ it.each<[Role, boolean]>([
     jsonResponse(url.endsWith("/stats") ? stats : url.includes("validation") ? report : [row]),
   );
   const { container } = renderWithQuery(<Overview />, { role });
-  expect(await screen.findByText("Mfano wa simulizi")).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("button", { name: /^Show story/ }));
+  expect(screen.getByText("Mfano wa simulizi")).toBeInTheDocument();
   expect(await screen.findByText("Narratives stored")).toBeInTheDocument();
   expect(/FGM|signal/i.test(container.textContent!)).toBe(shown);
 
   cleanup();
   renderWithQuery(<ExplorerClient />, { role });
   fireEvent.click(await screen.findByRole("button", { name: "Inspect" }));
-  expect(screen.getByRole("dialog")).toHaveTextContent("Mfano wa simulizi");
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.click(dialog.getByRole("button", { name: "Show story" }));
+  expect(dialog.getByText("Mfano wa simulizi")).toBeInTheDocument();
   expect(/FGM|84%|NLP|kisu|a note|Descriptive/.test(document.body.textContent!)).toBe(shown);
 });
 

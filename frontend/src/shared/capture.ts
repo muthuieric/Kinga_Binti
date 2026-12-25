@@ -1,4 +1,10 @@
-import { NARRATIVE_LANGUAGES, SUB_COUNTY_NAMES, type NarrativeLanguage } from "./domain";
+import {
+  NARRATIVE_LANGUAGES,
+  SUB_COUNTY_NAMES,
+  type AGE_BANDS,
+  type NarrativeLanguage,
+} from "./domain";
+import type { Key } from "./i18n";
 
 /**
  * What the field worker answers about a narrative. "" is not answered yet: a filled-in suggestion
@@ -53,3 +59,32 @@ export const unanswered = (answers: CaptureAnswers) =>
   (Object.keys(newAnswers({ language: "", sub_county: "" })) as (keyof CaptureAnswers)[]).filter(
     (name) => !answers[name].trim(),
   );
+
+/** The screens of a recording, in this order. */
+export const CAPTURE_STEPS = ["consent", "story", "details", "saved"] as const;
+export type CaptureStep = (typeof CAPTURE_STEPS)[number];
+
+export const STEP_NAME = {
+  consent: "stepConsent",
+  story: "stepStory",
+  details: "stepDetails",
+  saved: "stepSaved",
+} as const satisfies Record<CaptureStep, Key>;
+
+export const FIELD_LABEL = {
+  language: "narrativeLanguage",
+  age_band: "ageBand",
+  gender: "gender",
+  sub_county: "subCounty",
+  source_org: "sourceOrg",
+  label: "groundTruthAnnotation",
+} as const satisfies Record<keyof CaptureAnswers, Key>;
+
+/** What the worker reads aloud before asking for consent: heading and text. */
+export const CONSENT_SCRIPT = [
+  ["scriptKept", "scriptKeptText"],
+  ["scriptWho", "scriptWhoText"],
+  ["scriptWithdraw", "scriptWithdrawText"],
+] as const satisfies [Key, Key][];
+
+export const UNDER_18: (typeof AGE_BANDS)[number] = "Under 18";

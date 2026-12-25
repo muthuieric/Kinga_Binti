@@ -73,22 +73,27 @@ export function renderWithQuery(
   );
 }
 
-// --- The capture form ---
+// --- The steps of a recording ---
 
 export const TEXT = "Wazee wanasema ukeketaji";
+export const click = (name: string | RegExp) =>
+  fireEvent.click(screen.getByRole("button", { name }));
 export const choose = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
-export const giveConsent = () => fireEvent.click(screen.getByRole("checkbox"));
-export const save = () => fireEvent.click(screen.getByRole("button", { name: "Save narrative" }));
+/** Waits first: the page has to find out whether there is a draft. */
+export const giveConsent = async () =>
+  fireEvent.click(await screen.findByRole("button", { name: "Yes, they agree" }));
+export const save = () => click("Save story");
 
 /** Answers everything. The text has spaces around it, which must not be sent. */
-export function fillIn() {
-  giveConsent();
-  fireEvent.click(screen.getByRole("button", { name: "Kiswahili" }));
-  choose("Narrative", `  ${TEXT}\n`);
+export async function fillIn() {
+  await giveConsent();
+  click("Kiswahili");
+  choose("Story", `  ${TEXT}\n`);
+  click("Next");
   choose("Age band", "26–35");
   choose("Gender", "Female");
   choose("Sub-county", "Narok North");
   choose("Source organisation", "Tareto Africa Trust");
-  choose("Ground-truth annotation", "Not sure");
+  choose("What is this story about?", "Not sure");
 }
