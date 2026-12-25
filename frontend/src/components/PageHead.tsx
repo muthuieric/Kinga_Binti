@@ -1,5 +1,5 @@
 interface PageHeadProps {
-  eyebrow: React.ReactNode;
+  eyebrow?: React.ReactNode;
   title: React.ReactNode;
   desc?: React.ReactNode;
   right?: React.ReactNode;
@@ -10,9 +10,9 @@ interface PageHeadProps {
 export function PageHead({ eyebrow, title, desc, right, level = 1 }: PageHeadProps) {
   const Heading = `h${level}` as const;
   return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">{eyebrow}</p>
+        {eyebrow && <p className="text-sm font-semibold text-primary">{eyebrow}</p>}
         <Heading className={level === 1 ? "mt-1 text-3xl sm:text-4xl" : "mt-1 text-2xl"}>
           {title}
         </Heading>

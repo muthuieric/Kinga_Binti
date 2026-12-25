@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { SafetyBar } from "@/components/SafetyBar";
+import { SiteHeader } from "@/components/site-header";
 import { drafts } from "@/lib/outbox";
 import { PrivacyProvider } from "@/lib/privacy";
 import { rememberedKey } from "@/shared/capture";
@@ -24,6 +24,8 @@ import { Ledger } from "./ethics/ledger";
 import ExplorerClient from "./explorer/client";
 import SignalsClient from "./map/client";
 import { Report } from "./validation/report";
+
+vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 
 let stored: Map<string, string>;
 beforeEach(async () => {
@@ -114,23 +116,23 @@ it("ledger shows a record as purged only after the server confirms", async () =>
   fireEvent.click(await screen.findByRole("button", { name: "Withdraw consent" }));
   fireEvent.click(screen.getByRole("button", { name: "Yes, delete it" }));
   expect(await screen.findByRole("button", { name: "Withdrawing…" })).toBeDisabled();
-  expect(screen.queryByText(/record purged/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/story deleted/)).not.toBeInTheDocument();
 
   stored = withdrawnRow;
   confirm(jsonResponse({ status: "revoked" }));
-  expect(await screen.findByText(/record purged/)).toBeInTheDocument();
+  expect(await screen.findByText(/story deleted/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /withdraw/i })).not.toBeInTheDocument();
 });
 
 it.each([
   ["a server error", () => jsonResponse({ detail: "db down" }, 500), /db down/],
-  ["an unconfirmed reply", () => jsonResponse({}), /did not confirm/],
+  ["an unconfirmed reply", () => jsonResponse({}), /Consent was not withdrawn/],
   [
     "a network failure",
     () => {
       throw new TypeError("Failed to fetch");
     },
-    /Failed to fetch/,
+    /cannot be reached/,
   ],
 ])("ledger keeps the record and allows a retry after %s", async (_, fail, message) => {
   let reply: () => Response = fail;
@@ -141,12 +143,12 @@ it.each([
   fireEvent.click(screen.getByRole("button", { name: "Yes, delete it" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(message);
   expect(screen.getByText("KB-NAR-N1")).toBeInTheDocument();
-  expect(screen.queryByText(/record purged/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/story deleted/)).not.toBeInTheDocument();
 
   reply = () => jsonResponse({ status: "revoked" });
   stored = withdrawnRow;
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  expect(await screen.findByText(/record purged/)).toBeInTheDocument();
+  expect(await screen.findByText(/story deleted/)).toBeInTheDocument();
 });
 
 it.each(["", "Maneno halisi ya msimulizi"])(
@@ -159,7 +161,7 @@ it.each(["", "Maneno halisi ya msimulizi"])(
     choose("Story", typed);
     click("Kiswahili");
     click("Record voice");
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Microphone access denied/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/microphone is not allowed/);
     // The old fallback filled the box 1.2 s after the failure.
     await new Promise((r) => setTimeout(r, 1300));
     expect(screen.getByLabelText("Story")).toHaveValue(typed);
@@ -212,7 +214,7 @@ it("recordings go to our own server only, and a failed transcription can be repe
   expect(screen.getByLabelText("Story")).toHaveValue("Mwanzo");
 
   job = { status: "completed", result: { transcript: "habari", language: "swahili" } };
-  fireEvent.click(screen.getByRole("button", { name: "Transcribe again" }));
+  fireEvent.click(screen.getByRole("button", { name: "Try the recording again" }));
   expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
   expect(await screen.findByText(/Written down ✓/)).toBeInTheDocument();
   expect(screen.getByLabelText("Story")).toHaveValue("Mwanzo habari");
@@ -328,8 +330,11 @@ it.each<[Role, boolean]>([
   const { container } = renderWithQuery(<CaptureClient />, { role });
   await fillIn();
   save();
-  expect(await heading("Saved")).toHaveFocus();
+  const saved = await heading("Saved");
+  await waitFor(() => expect(saved).toHaveFocus());
   expect(!!screen.queryByText("note from backend")).toBe(seesAnalysis);
+  // Closed until someone opens it: the narrator may be looking.
+  for (const details of container.querySelectorAll("details")) expect(details.open).toBe(false);
   if (!seesAnalysis) expect(container).not.toHaveTextContent(/FGM|%|confidence|ukeketaji/i);
   const sent = JSON.parse(fetch.mock.calls[0]![1]!.body as string);
   expect(sent).toEqual({
@@ -389,7 +394,7 @@ it("a refused story stays in the form", async () => {
 it("Hide covers the page at once and keeps the story covered afterwards", async () => {
   renderWithQuery(
     <PrivacyProvider>
-      <SafetyBar />
+      <SiteHeader />
       <CaptureClient />
     </PrivacyProvider>,
   );
@@ -413,7 +418,7 @@ it("lists cover the stories until one is asked for, and Hide covers it again", a
   stubFetch(() => jsonResponse([narrative()]));
   renderWithQuery(
     <PrivacyProvider>
-      <SafetyBar />
+      <SiteHeader />
       <ExplorerClient />
     </PrivacyProvider>,
   );
@@ -431,7 +436,7 @@ it("lists cover the stories until one is asked for, and Hide covers it again", a
 });
 
 it("the help button shows placeholders and no telephone number", () => {
-  renderWithQuery(<SafetyBar />, { auth: authAs(null) });
+  renderWithQuery(<SiteHeader />, { auth: authAs(null) });
   expect(screen.queryByRole("button", { name: "Hide" })).not.toBeInTheDocument();
   click("Someone needs help now");
   const help = screen.getByRole("dialog", { name: "Someone needs help now" });
@@ -474,7 +479,7 @@ it("ledger clears a record that the server no longer has", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Withdraw consent" }));
   fireEvent.click(screen.getByRole("button", { name: "Yes, delete it" }));
   fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
-  expect(await screen.findByText(/record purged/)).toBeInTheDocument();
+  expect(await screen.findByText(/story deleted/)).toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
@@ -486,7 +491,7 @@ it("ledger shows what is on record and the result of a check", async () => {
   expect(await screen.findByText(/Stated in the old files, not verified/)).toBeInTheDocument();
   expect(screen.getByText(/not signed/)).toBeInTheDocument();
   expect(screen.queryByText("✓")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Check the log" }));
+  fireEvent.click(screen.getByRole("button", { name: "Check the records" }));
   expect(await screen.findByText(/changed outside the app/)).toBeInTheDocument();
 });
 

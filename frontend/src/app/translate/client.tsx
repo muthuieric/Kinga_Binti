@@ -1,357 +1,234 @@
 "use client";
 
+import { Mic, Square } from "lucide-react";
 import { useState } from "react";
-import {
-  Languages,
-  Loader2,
-  Copy,
-  Check,
-  ArrowRight,
-  Mic,
-  MicOff,
-  Square,
-  AudioLines,
-} from "lucide-react";
+import { useVoice } from "@/app/capture/use-voice";
+import { FormError, fieldClass, submitClass } from "@/components/form-fields";
 import { PageHead } from "@/components/PageHead";
-import { microphoneErrorMessage, useMediaRecorder } from "@/hooks/use-media-recorder";
 import { api } from "@/lib/api";
-import { ruleBasedGlossary } from "@/lib/glossary";
+import { glossaryWords } from "@/lib/glossary";
+import { useT } from "@/lib/i18n";
 import { TRANSLATE_MAX_CHARS } from "@/shared/domain";
-import { errorMessage } from "@/shared/http";
+import { explain } from "@/shared/errors";
 import {
-  EXAMPLES_EN,
+  EXAMPLES,
+  LANGUAGE_NAME,
   TRANSLATION_MODES,
   TRANSLATION_MODE_KEYS,
   type TranslationMode,
 } from "@/shared/translation";
 
-const EXAMPLES_SWH = [
-  "Komesha ukeketaji wa wasichana na ndoa za utotoni katika jamii yetu.",
-  "Wasichana wanastahili kupata elimu na kulindwa dhidi ya mila zenye madhara.",
-  "Wazee na wazazi wanakataa tohara ya wasichana kwa mustakabali mwema.",
-];
+const button = "rounded-full border bg-card px-5 text-sm font-medium disabled:opacity-50";
 
-const MODE_STYLE: Record<
-  TranslationMode,
-  { name: string; hint: string; tag: string; engine: string }
-> = {
-  en_to_maa: {
-    name: "EN → Maa",
-    hint: "English to Maa",
-    tag: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
-    engine: "bg-amber-500/10 text-amber-700 border-amber-500/20 dark:text-amber-300",
-  },
-  en_to_swh: {
-    name: "EN → Swahili",
-    hint: "English to Kiswahili",
-    tag: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-    engine: "bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:text-emerald-300",
-  },
-  swh_to_en: {
-    name: "Swahili → EN",
-    hint: "Swahili to English",
-    tag: "bg-blue-500/10 text-blue-700 dark:text-blue-400",
-    engine: "bg-blue-500/10 text-blue-700 border-blue-500/20 dark:text-blue-300",
-  },
-};
+interface Draft {
+  text: string;
+  mode: TranslationMode;
+  /** Single words for a Maa speaker who checks the draft. */
+  words: [string, string][];
+}
+
+function DraftCard({ draft }: { draft: Draft }) {
+  const { t } = useT();
+  const [copied, setCopied] = useState<"yes" | "failed">();
+  const { target, engine } = TRANSLATION_MODES[draft.mode];
+  const warning = t(target === "maa" ? "trMaaDraft" : "trDraft");
+
+  const copy = async () => {
+    try {
+      // The warning goes along, because the draft is easily passed on without this page.
+      await navigator.clipboard.writeText(`[${warning}]\n${draft.text}`);
+      setCopied("yes");
+    } catch {
+      setCopied("failed");
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <p role="note" className="rounded-xl border-2 border-warning px-4 py-3 font-semibold">
+        {warning}
+      </p>
+      <p lang={target === "maa" ? "mas" : undefined} className="rounded-xl bg-muted p-4 text-xl">
+        {draft.text}
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" onClick={copy} className={button}>
+          {t("trCopy")}
+        </button>
+        <span role="status">
+          {copied === "yes" && t("trCopied")}
+          {copied === "failed" && t("trNotCopied")}
+        </span>
+      </div>
+      {draft.words.length > 0 && (
+        <section className="space-y-2 border-t pt-4">
+          <p className="text-sm">{t("trWords")}</p>
+          <ul className="grid gap-x-6 sm:grid-cols-2">
+            {draft.words.map(([en, maa]) => (
+              <li key={en}>
+                {en} → {maa}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <details>
+        <summary className="flex cursor-pointer items-center text-sm font-semibold">
+          {t("technical")}
+        </summary>
+        <p className="text-sm">{t("trEngine", { engine })}</p>
+      </details>
+    </div>
+  );
+}
 
 export default function TranslateClient() {
+  const { t } = useT();
   const [text, setText] = useState("");
   const [mode, setMode] = useState<TranslationMode>("en_to_maa");
-  const [res, setRes] = useState<{ out: string; used: [string, string][] } | null>(null);
+  const [draft, setDraft] = useState<Draft>();
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState("");
+  const voice = useVoice((spoken) =>
+    setText((prev) => (prev ? `${prev} ${spoken}` : spoken).slice(0, TRANSLATE_MAX_CHARS)),
+  );
+  const { source, target } = TRANSLATION_MODES[mode];
+  const name = (language: keyof typeof LANGUAGE_NAME) => t(LANGUAGE_NAME[language]);
 
-  const { recording, start, stop: stopRecording } = useMediaRecorder();
-  const [transcribing, setTranscribing] = useState(false);
-  const [recError, setRecError] = useState<string | null>(null);
-
-  const { source, target, sourceLabel, targetLabel, title, engine, placeholder } =
-    TRANSLATION_MODES[mode];
-  const activeExamples = source === "swahili" ? EXAMPLES_SWH : EXAMPLES_EN;
-
-  const transcribe = async (recording: Blob) => {
-    if (recording.size === 0) return;
-    setTranscribing(true);
-    try {
-      const { transcript } = await api.transcribeAudio(recording, source);
-      if (transcript) setText((prev) => (prev ? prev + " " + transcript : transcript));
-    } catch (e) {
-      setRecError(errorMessage(e, "Transcription failed — is the backend running?"));
-    } finally {
-      setTranscribing(false);
-    }
-  };
-
-  const startRecording = async () => {
-    setRecError(null);
-    try {
-      await start({ timesliceMs: 1000, onStop: transcribe });
-    } catch (e) {
-      setRecError(microphoneErrorMessage(e));
-    }
-  };
-
-  const go = async () => {
-    if (!text.trim() || busy) return;
+  const translate = async () => {
     setBusy(true);
-    setCopied(false);
+    setError("");
+    setDraft(undefined);
     try {
-      const r = await api.translate(text, target, source);
-      const glossaryMatches = mode === "en_to_maa" ? ruleBasedGlossary(text).used : [];
-      setRes({
-        out: r.translated_text || r.translation || "",
-        used: glossaryMatches,
-      });
+      const reply = await api.translate(text, target, source);
+      const translated = (reply.translated_text || reply.translation || "").trim();
+      if (translated)
+        setDraft({
+          text: translated,
+          mode,
+          words: mode === "en_to_maa" ? glossaryWords(text) : [],
+        });
+      else setError(`${t("trFailed")} ${t("trEmpty")}`);
     } catch (e) {
-      if (mode === "en_to_maa") {
-        const fallback = ruleBasedGlossary(text);
-        if (fallback.used.length > 0) {
-          setRes({
-            out: fallback.out,
-            used: fallback.used,
-          });
-          return;
-        }
-      }
-      const message = errorMessage(e, "connection error");
-      setRes({
-        out: `Translation service unavailable: ${message}. Please ensure the backend is running.`,
-        used: [],
-      });
+      setError(`${t("trFailed")} ${explain(t, e)}`);
     } finally {
       setBusy(false);
     }
   };
 
-  const copyToClipboard = async () => {
-    if (!res?.out) return;
-    try {
-      await navigator.clipboard.writeText(res.out);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
-    } catch {
-      // ignore clipboard errors
-    }
-  };
-
   return (
     <>
-      <PageHead
-        eyebrow="Role 02 · Outreach Translator"
-        title={title}
-        desc={
-          mode === "swh_to_en"
-            ? "Translate Swahili field notes and community reports into English."
-            : `Write an awareness message in English. The app drafts a ${targetLabel} version for your outreach team.`
-        }
-      />
+      <PageHead title={t("translate")} desc={t("trDesc")} />
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="card-soft flex flex-col p-6 shadow-sm">
-          <label
-            htmlFor="source-input"
-            className="mb-2 text-sm font-medium flex items-center justify-between"
-          >
-            <span>{sourceLabel} source message</span>
-            <span className="text-xs text-muted-foreground">
-              {text.length} / {TRANSLATE_MAX_CHARS} chars
-            </span>
-          </label>
-          <textarea
-            id="source-input"
-            rows={7}
-            maxLength={TRANSLATE_MAX_CHARS}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={placeholder}
-            className="w-full flex-1 rounded-xl border bg-card px-4 py-3 text-base outline-none focus:ring-2 focus:ring-ring transition"
-          />
-
-          {/* ── Live recording bar ───────────────────────────────────────── */}
-          <div className="mt-3 flex items-center gap-3">
-            {!recording ? (
-              <button
-                type="button"
-                onClick={startRecording}
-                disabled={transcribing}
-                title={`Record ${sourceLabel} speech (Whisper STT)`}
-                className="inline-flex items-center gap-2 rounded-full border bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-red-50 hover:border-red-300 hover:text-red-600 dark:hover:bg-red-950 dark:hover:text-red-400 active:scale-95 transition disabled:opacity-50 disabled:cursor-not-allowed shadow-xs cursor-pointer"
-              >
-                {transcribing ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin text-amber-500" />
-                    <span className="text-amber-600 dark:text-amber-400">Transcribing…</span>
-                  </>
-                ) : (
-                  <>
-                    <Mic className="h-4 w-4 text-muted-foreground" />
-                    <span>Record voice</span>
-                  </>
-                )}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={stopRecording}
-                className="inline-flex items-center gap-2 rounded-full border border-red-400 bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-600 active:scale-95 transition shadow-sm cursor-pointer animate-pulse"
-              >
-                <Square className="h-3.5 w-3.5 fill-white" />
-                <span>Stop recording</span>
-                <AudioLines className="h-4 w-4 opacity-80" />
-              </button>
-            )}
-
-            {recording && (
-              <span className="text-xs text-red-500 font-medium flex items-center gap-1.5">
-                <span className="inline-block h-2 w-2 rounded-full bg-red-500 animate-pulse" />
-                Live · Whisper-small
-              </span>
-            )}
-
-            {recError && (
-              <span className="text-xs text-destructive flex items-center gap-1.5">
-                <MicOff className="h-3.5 w-3.5" />
-                {recError}
-              </span>
-            )}
-          </div>
-
-          <div className="mt-2 flex flex-wrap gap-2 items-center">
-            <span className="text-xs font-medium text-muted-foreground mr-1">Quick examples:</span>
-            {activeExamples.map((e) => (
-              <button
-                key={e}
-                type="button"
-                onClick={() => setText(e)}
-                className="cursor-pointer rounded-full border bg-background px-3 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition active:scale-95"
-              >
-                {e}
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-4 pt-3 border-t">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
-              Translation Mode & Pair
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div className="card-soft h-fit space-y-5 p-4 sm:p-6">
+          <div role="group" aria-label={t("trPair")} className="space-y-2">
+            <p className="font-medium">{t("trPair")}</p>
+            <div className="flex flex-wrap gap-2">
               {TRANSLATION_MODE_KEYS.map((key) => (
                 <button
                   key={key}
                   type="button"
+                  aria-pressed={mode === key}
+                  // What is on the way was asked for in this language.
+                  disabled={busy || voice.active}
                   onClick={() => {
                     setMode(key);
-                    setRes(null);
+                    setDraft(undefined);
+                    setError("");
                   }}
-                  className={`flex flex-col items-start rounded-xl border p-2.5 text-left transition cursor-pointer ${
-                    mode === key
-                      ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary shadow-xs"
-                      : "border-border bg-card text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-                  }`}
+                  className={`rounded-full border px-5 font-medium disabled:opacity-60 ${mode === key ? "border-primary bg-primary text-primary-foreground" : "bg-card"}`}
                 >
-                  <div className="flex w-full items-center justify-between">
-                    <span className="font-semibold text-xs">{MODE_STYLE[key].name}</span>
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[9px] font-medium ${MODE_STYLE[key].tag}`}
-                    >
-                      {TRANSLATION_MODES[key].badge}
-                    </span>
-                  </div>
-                  <span className="mt-1 text-[11px] text-muted-foreground">
-                    {MODE_STYLE[key].hint}
-                  </span>
+                  {name(TRANSLATION_MODES[key].source)} → {name(TRANSLATION_MODES[key].target)}
                 </button>
               ))}
             </div>
           </div>
-
+          <div className="space-y-2">
+            <label htmlFor="message" className="block font-medium">
+              {t("trMessage", { language: name(source) })}
+            </label>
+            <textarea
+              id="message"
+              rows={5}
+              maxLength={TRANSLATE_MAX_CHARS}
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                // A draft next to another message would look like its translation.
+                setDraft(undefined);
+              }}
+              readOnly={busy}
+              spellCheck={false}
+              className={fieldClass}
+            />
+            <p className="text-sm text-muted-foreground">
+              {t("trChars", { n: text.length, max: TRANSLATE_MAX_CHARS })}
+            </p>
+          </div>
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() =>
+                voice.state === "recording"
+                  ? voice.stop()
+                  : void voice.start(source === "english" ? "English" : "Swahili")
+              }
+              disabled={busy || voice.state === "starting" || voice.transcript === "busy"}
+              className={`${button} inline-flex items-center gap-2`}
+            >
+              {voice.state === "recording" ? (
+                <Square aria-hidden className="h-5 w-5" />
+              ) : (
+                <Mic aria-hidden className="h-5 w-5" />
+              )}
+              {t(voice.state === "recording" ? "stopRecording" : "oralCapture")}
+            </button>
+            <p role="status" className="text-sm empty:hidden">
+              {voice.transcript === "busy" && t("transcribing")}
+              {voice.transcript === "empty" && t("noSpeech")}
+            </p>
+            <FormError>{voice.error}</FormError>
+          </div>
+          <details>
+            <summary className="flex cursor-pointer items-center font-medium">
+              {t("trExamples")}
+            </summary>
+            <ul className="space-y-2">
+              {EXAMPLES[source].map((example) => (
+                <li key={example}>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setText(example);
+                      setDraft(undefined);
+                    }}
+                    className="w-full rounded-xl border px-4 py-2 text-left text-sm"
+                  >
+                    {example}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
           <button
             type="button"
-            onClick={go}
-            disabled={busy || !text.trim()}
-            className="mt-5 flex items-center justify-center gap-2.5 rounded-full bg-primary py-3.5 px-6 font-semibold text-primary-foreground shadow-md transition-all hover:brightness-105 hover:shadow-lg active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            onClick={() => void translate()}
+            disabled={busy || voice.active || !text.trim()}
+            className={submitClass}
           >
-            {busy ? (
-              <>
-                <Loader2 className="h-5 w-5 animate-spin" />
-                <span>Translating to {targetLabel} with AI model…</span>
-              </>
-            ) : (
-              <>
-                <Languages className="h-5 w-5" />
-                <span>Translate to {targetLabel}</span>
-                <ArrowRight className="h-4 w-4 opacity-75" />
-              </>
-            )}
+            {t("trGo")}
           </button>
-          {busy && (
-            <p className="mt-2 text-center text-xs text-muted-foreground animate-pulse">
-              Running NLLB-200 seq2seq translation on CPU. Please wait a few seconds…
-            </p>
-          )}
         </div>
-
-        <div className="card-soft flex flex-col p-6 shadow-sm">
-          <div className="mb-2 flex items-center justify-between">
-            <p className="text-sm font-medium">{targetLabel} translation</p>
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium border ${MODE_STYLE[mode].engine}`}
-            >
-              {engine}
-            </span>
-          </div>
-          <div className="flex-1 rounded-xl bg-muted/70 border p-4.5 min-h-[160px] flex items-center">
-            {res ? (
-              <p className="font-display text-2xl leading-relaxed text-foreground select-text">
-                {res.out}
-              </p>
-            ) : (
-              <p className="text-sm text-muted-foreground flex items-center gap-2">
-                Click translate to generate a draft in {targetLabel}.
-              </p>
-            )}
-          </div>
-
-          {mode === "en_to_maa" && res && res.used.length > 0 && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              <span className="w-full text-xs font-medium text-muted-foreground">
-                Cultural lexicon matches:
-              </span>
-              {res.used
-                .filter(([, m]) => m)
-                .map(([en, m]) => (
-                  <span
-                    key={en}
-                    className="rounded-full border bg-background px-3 py-1 text-xs shadow-xs"
-                  >
-                    <b className="text-primary">{en}</b> → <span className="font-medium">{m}</span>
-                  </span>
-                ))}
-            </div>
+        <section className="card-soft h-fit space-y-4 p-4 sm:p-6">
+          <h2 className="text-2xl">{t("trResult", { language: name(target) })}</h2>
+          <FormError>{error}</FormError>
+          {draft ? (
+            <DraftCard key={draft.text} draft={draft} />
+          ) : (
+            !error && <p role="status">{t(busy ? "trBusy" : "trNothing")}</p>
           )}
-
-          {res && (
-            <div className="mt-5 flex items-center justify-between border-t pt-4">
-              <button
-                type="button"
-                onClick={copyToClipboard}
-                className="cursor-pointer inline-flex items-center gap-2 rounded-full border bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-muted active:scale-95 transition shadow-xs"
-              >
-                {copied ? (
-                  <>
-                    <Check className="h-4 w-4 text-emerald-600" />
-                    <span className="text-emerald-600">Copied to clipboard!</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-4 w-4 text-muted-foreground" />
-                    <span>Copy draft</span>
-                  </>
-                )}
-              </button>
-            </div>
-          )}
-        </div>
+        </section>
       </div>
     </>
   );

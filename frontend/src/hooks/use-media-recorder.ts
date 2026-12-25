@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { errorMessage } from "@/shared/http";
+import type { Translate } from "@/shared/i18n";
 
 const MIME_TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/ogg"];
 
 /** Explains why recording could not start. */
-export function microphoneErrorMessage(e: unknown): string {
+export function microphoneErrorMessage(t: Translate, e: unknown): string {
   if (!navigator.mediaDevices) {
-    return "Recording is not available here. It needs HTTPS or localhost and a supported browser.";
+    return t("micUnavailable");
   }
   const name = e instanceof DOMException ? e.name : "";
   if (name === "NotAllowedError") {
-    return "Microphone access denied. Please allow mic access in your browser.";
+    return t("micDenied");
   }
-  if (name === "NotFoundError") return "No microphone was found on this device.";
-  return errorMessage(e, "Could not start recording.");
+  if (name === "NotFoundError") return t("micMissing");
+  return t("recFailed");
 }
 
 interface StartOptions {

@@ -1,11 +1,11 @@
 {
-  "name": "Kinga Binti — Community Narrative Monitor",
+  "name": "Kinga Binti",
   "short_name": "Kinga Binti",
-  "description": "Trilingual, consent-first AI for monitoring FGM and child marriage signals in Narok and Kajiado.",
+  "description": "Community stories from Narok and Kajiado, recorded with consent to protect girls.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#FAF7F2",
-  "theme_color": "#B91C1C",
+  "background_color": "#FCF4E8",
+  "theme_color": "#FCF4E8",
   "icons": [
     {
       "src": "/icon.svg",

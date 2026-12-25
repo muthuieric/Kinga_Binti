@@ -1,3 +1,4 @@
+import { NOT_SAVED } from "./errors";
 import { HttpError, errorMessage, isUnreachable } from "./http";
 import type { NarrativeSubmission, SubmitResponse } from "./types";
 
@@ -156,9 +157,7 @@ export function createOutbox({
         try {
           await store.add({ id, user_id: user, queued_at: new Date().toISOString() }, submission);
         } catch (problem) {
-          throw new Error(
-            `Not sent, and not saved on this device either: ${errorMessage(problem, "unknown error")} Keep this page open and try again.`,
-          );
+          throw new Error(`${NOT_SAVED} ${errorMessage(problem, "")}`);
         }
         await reload();
         return { status: "queued", id };

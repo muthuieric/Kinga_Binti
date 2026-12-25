@@ -5,17 +5,17 @@ export const sw: Record<Key, string> = {
   home: "Nyumbani",
   translate: "Tafsiri",
   dashboard: "Muhtasari",
-  capture: "Rekodi",
+  capture: "Rekodi simulizi",
   explorer: "Simulizi",
   map: "Ishara zilizorekodiwa",
   validation: "Usahihi",
-  ethics: "Daftari la maadili",
+  ethics: "Kumbukumbu za ridhaa",
   users: "Watumiaji",
   online: "Mtandaoni",
   offline: "Nje ya mtandao",
-  tagline: "Ufuatiliaji wa Simulizi za Jamii",
+  tagline: "Simulizi za jamii",
   footer:
-    "Kaunti za Narok na Kajiado · Ridhaa kwanza · Msaada wa utafiti — lazima ikaguliwe na binadamu",
+    "Kaunti za Narok na Kajiado · Ridhaa kwanza · Programu huweka alama kwenye maneno tu, watu ndio huamua",
   maaNotice:
     "Maneno ya Kimaa ni rasimu ambayo bado haijakaguliwa na mzungumzaji wa Kimaa. Mengine yote yako kwa Kiswahili.",
 
@@ -102,19 +102,20 @@ export const sw: Record<Key, string> = {
   cat_other: "Mila nyingine yenye madhara",
   cat_none: "Hakuna ishara",
 
-  captureEyebrow: "Rekodi simulizi",
   captureTitle: "Rekodi simulizi",
   narrativeLanguage: "Lugha ya simulizi",
   narrative: "Simulizi",
   narrativePlaceholder: "Andika wanachokuambia. Usiandike majina.",
   oralCapture: "Rekodi sauti",
   stopRecording: "Simamisha kurekodi",
-  transcribing: "Seva yako inaandika maneno…",
+  transcribing: "Seva yako inageuza sauti kuwa maandishi…",
   transcribed: "Imeandikwa ✓ Kagua maandishi kabla ya kuendelea.",
   noSpeech: "Imerekodiwa, lakini hakuna maneno yaliyotambuliwa",
-  notTranscribed: "Haikuandikwa. {reason} Unaweza pia kuandika simulizi mwenyewe.",
-  transcribeAgain: "Jaribu kuandika tena",
-  recordingPrivacy: "Rekodi huandikwa kwenye seva ya Kinga Binti pekee, na hazihifadhiwi huko.",
+  notTranscribed:
+    "Rekodi haikugeuzwa kuwa maandishi. {reason} Unaweza pia kuandika simulizi mwenyewe.",
+  transcribeAgain: "Jaribu rekodi tena",
+  recordingPrivacy:
+    "Rekodi hugeuzwa kuwa maandishi kwenye seva ya Kinga Binti pekee, na hazihifadhiwi huko.",
   ageBand: "Kundi la umri",
   gender: "Jinsia",
   subCounty: "Kaunti ndogo",
@@ -130,20 +131,13 @@ export const sw: Record<Key, string> = {
   saved: "Imehifadhiwa",
   savedOnServer: "Simulizi imehifadhiwa. Fomu iko tupu tena.",
   recordAnother: "Rekodi nyingine",
-  viewOverview: "Muhtasari wa uainishaji",
-  viewExplain: "Ufafanuzi wa AI",
-  predictedPattern: "Aina iliyotambuliwa",
-  stance: "Msimamo wa simulizi",
+  stance: "Dhana ya programu kuhusu msimamo",
   stance_opposition: "Inapinga",
   stance_review: "Inahitaji ukaguzi",
   stance_descriptive: "Inaeleza tu",
   groundTruth: "Kuhusu",
-  confidence: "uhakika",
-  scoreBreakdown: "Mchanganuo wa uhakika",
-  consentNotes: "Maelezo ya ridhaa (XAI)",
-  consentRecorded: "Ridhaa imerekodiwa kwenye seva; simulizi inatambulika kama {id}.",
-  markersFound: "Alama za utamaduni na lahaja zilizotambuliwa",
-  noMarkers: "Hakuna alama za lahaja zilizotambuliwa.",
+  scoreBreakdown: "Alama za maneno muhimu",
+  noMarkers: "Programu haikutambua maneno yoyote muhimu.",
 
   queued: "zinasubiri kutumwa",
   sending: "Inatuma…",
@@ -157,7 +151,7 @@ export const sw: Record<Key, string> = {
   notAccepted: "Haikukubaliwa:",
   deleteForGood: "Futa kabisa",
   deleteWarning:
-    "Itafutwa kwenye kivinjari hiki na haiwezi kurejeshwa. Ikiwa huenda tayari ilifika kwenye seva, ondoa ridhaa kwenye Hifadhi pia.",
+    "Itafutwa kwenye kifaa hiki na haiwezi kurejeshwa. Ikiwa huenda tayari ilifika kwenye seva, ondoa ridhaa kwenye ukurasa wa Simulizi pia.",
   savedTitle: "Imehifadhiwa bila mtandao — inasubiri kutumwa",
   savedHint: "Simulizi imesimbwa kwenye kifaa hiki. Itatumwa seva ikipatikana tena.",
 
@@ -200,25 +194,17 @@ export const sw: Record<Key, string> = {
   withdrawConfirmRef: "Hii itafuta simulizi {ref} kabisa. Uendelee?",
   withdrawYes: "Ndiyo, ifute",
   withdrawing: "Inaondoa…",
-  withdrawFailed: "Ridhaa haikuondolewa.",
+  withdrawFailed: "Ridhaa haikuondolewa. Huenda simulizi bado imehifadhiwa. Tafadhali jaribu tena.",
   notConfirmed: "Seva haikuthibitisha.",
 
-  dashEyebrow: "Jukumu la 03 · Mratibu",
-  dashTitle: "Isikilize jamii mapema. Chukua hatua kabla ya madhara.",
+  dashTitle: "Yale ambayo jamii imetuambia",
   dashDesc:
-    "Kinga Binti huchambua simulizi za Kiswahili na Kimaa kutafuta ishara za mapema za ukeketaji na ndoa za mapema — ridhaa kwanza, na kwa njia inayoelezeka.",
-  captureNarrative: "Rekodi simulizi",
-  viewMap: "Tazama ramani ya hatari",
-  explorerCard: "Tafuta na upakue simulizi",
-  mapCard: "Mahali ishara zinaongezeka",
-  validationCard: "Usahihi wa programu",
-  ethicsCard: "Kumbukumbu za ridhaa",
-  workflow: "Mtiririko wa kazi",
-  step_consent: "Ridhaa",
-  step_nlp: "Uchambuzi wa NLP",
-  step_explain: "Fafanua",
-  step_validate: "Thibitisha",
-  step_export: "Tafuta na upakue",
+    "Simulizi hurekodiwa kwa ridhaa, husomwa na wakaguzi na kuhesabiwa hapa. Programu huweka alama tu kwenye maneno yanayohusu ukeketaji na ndoa za utotoni. Watu ndio huamua simulizi inamaanisha nini.",
+  explorerCard: "Tafuta na ufungue simulizi",
+  mapCard: "Yale ambayo wakaguzi walipata, kwa kaunti ndogo",
+  validationCard: "Ni mara ngapi dhana ya programu ni sahihi",
+  ethicsCard: "Ridhaa zilizotolewa na kuondolewa",
+  workflow: "Safari ya simulizi ndani ya programu",
   what_narratives: "simulizi",
   what_statistics: "takwimu",
   what_accuracy: "takwimu za usahihi",
@@ -293,7 +279,7 @@ export const sw: Record<Key, string> = {
     "Simu hii haina kifunga skrini, kwa hivyo yeyote aliyeishika anaweza kufungua programu. Weka kifunga skrini kwenye mipangilio ya simu.",
   unlockPrompt: "Fungua ili uendelee",
   unlockFailed: "Haikufunguka. Jaribu tena.",
-  micDenied: "Maikrofoni hairuhusiwi. Iruhusu kwenye mipangilio ya simu, au andika simulizi.",
+  micDenied: "Maikrofoni hairuhusiwi. Iruhusu kwenye mipangilio, au andika simulizi.",
   recFailed: "Kurekodi hakukufanikiwa.",
 
   // Review
@@ -381,7 +367,6 @@ export const sw: Record<Key, string> = {
   technical: "Maelezo ya kiufundi",
   fullId: "Kitambulisho kamili",
   guessScore: "Alama ya maneno muhimu",
-  guessStance: "Dhana ya programu kuhusu msimamo",
 
   // Stories
   reviewAnswer: "Jibu la mkaguzi",
@@ -418,4 +403,148 @@ export const sw: Record<Key, string> = {
   accCardValue: "{k} kati ya {n}",
   accCardSmall: "Ni chache mno kupima",
   accCardOk: "Simulizi zilizolinganishwa",
+
+  // Pages and menu
+  menu: "Menyu",
+  more: "Zaidi",
+  mainPages: "Kurasa kuu",
+  uiLanguage: "Lugha ya programu",
+  helpShort: "Msaada sasa",
+  loggedInAs: "Umeingia kama {name}, {role}",
+  reviewCard: "Soma simulizi na useme zinahusu nini",
+  flow_ask: "Omba ridhaa",
+  flow_record: "Rekodi simulizi",
+  flow_mark: "Programu huweka alama kwenye maneno",
+  flow_review: "Mkaguzi anaisoma",
+  flow_count: "Inahesabiwa hapa",
+
+  // After saving
+  noticed: "Kile programu ilichotambua",
+  noticedHint:
+    "Fungua hii tu wakati msimulizi hawezi kuona skrini. Ni ulinganifu wa maneno muhimu, si matokeo.",
+
+  // Consent records
+  ethTitle: "Kumbukumbu za ridhaa",
+  ethDesc:
+    "Kila simulizi ni ya jamii iliyoisimulia. Ukurasa huu unaonyesha yaliyorekodiwa kuhusu ridhaa. Si uthibitisho kwamba sheria ilifuatwa.",
+  ethAsk: "Ridhaa kwanza",
+  ethAskText:
+    "Fomu hubaki imefungwa hadi mfanyakazi athibitishe kwamba msimulizi amekubali. Hakuna anayethibitisha hili kwa njia huru.",
+  ethCode: "Nambari badala ya jina",
+  ethCodeText:
+    "Fomu haiulizi jina. Simulizi, kundi la umri, jinsia, kaunti ndogo na shirika huhifadhiwa pamoja. Majina yaliyoandikwa ndani ya simulizi huhifadhiwa nayo.",
+  ethDelete: "Kuondoa ridhaa hufuta simulizi",
+  ethDeleteText:
+    "Simulizi na ukaguzi wake hufutwa kwenye programu. Nambari na nyakati hubaki. Nakala za akiba huisha muda wake baadaye, na faili zilizopakuliwa lazima zifutwe kwa mkono.",
+  ethEmpty: "Bado hakuna kumbukumbu za ridhaa.",
+  ethNoDate: "hakuna tarehe",
+  ethSigned: "sahihi {code}…",
+  ethUnsigned: "haina sahihi",
+  ethGone: "Ridhaa imeondolewa, simulizi imefutwa",
+  ethCheck: "Kagua kumbukumbu",
+  ethChecking: "Inakagua…",
+  ethNotChecked: "Kumbukumbu hazikukaguliwa.",
+  check_intact:
+    "Hakuna kumbukumbu yenye sahihi iliyobadilishwa au kuondolewa, kadiri sahihi zinavyoweza kuonyesha. Ni kumbukumbu mpya zaidi tu zinazoweza kukosekana bila kugunduliwa.",
+  check_altered:
+    "Kumbukumbu zilibadilishwa nje ya programu. Mwambie msimamizi wako, na uzilinganishe na nakala ya akiba.",
+  check_other_key:
+    "Baadhi ya kumbukumbu zilitiwa sahihi kwa ufunguo mwingine, kwa hivyo haziwezi kukaguliwa.",
+  check_unsigned: "Bado hakuna kumbukumbu zenye sahihi, kwa hivyo hakuna cha kukagua.",
+  what_consent: "kumbukumbu za ridhaa",
+
+  // Users
+  usersDesc:
+    "Akaunti za shirika lako. Watumiaji wapya hubadilisha nenosiri la muda wanapoingia mara ya kwanza.",
+  userAdd: "Ongeza mtumiaji",
+  userAdding: "Inaongeza…",
+  userNotAdded: "Akaunti haikufunguliwa.",
+  fullName: "Jina kamili",
+  role: "Jukumu",
+  roleOf: "Jukumu la {email}",
+  userYou: "(wewe)",
+  userInactive: "Imezimwa",
+  userLastLogin: "aliingia mwisho {day}",
+  userNeverLogin: "hajawahi kuingia",
+  userSetPassword: "Weka nenosiri la muda",
+  userDeactivate: "Zima akaunti",
+  userActivate: "Washa akaunti",
+  nothingChanged: "Hakuna kilichobadilishwa.",
+  userRoleTitle: "Ubadilishe jukumu hili?",
+  userRoleText:
+    "{email} atabadilika kutoka {from} kuwa {to}. Hili huamua ni simulizi zipi anaweza kusoma, na linaanza mara moja.",
+  userRoleYes: "Badilisha jukumu",
+  userOffTitle: "Uzime akaunti hii?",
+  userOffText:
+    "{email} ataondolewa mara moja na hataweza kuingia. Simulizi zilizokwisha kutumwa hubaki. Zinazosubiri kwenye kifaa chake haziwezi kutumwa hadi uiwashe akaunti tena.",
+  userPasswordTitle: "Uweke nenosiri la muda?",
+  userPasswordText:
+    "Nenosiri la sasa la {email} litaacha kufanya kazi, na ataondolewa kwenye vifaa vyote.",
+  userHandover: "Nenosiri la muda la {email}",
+  userHandoverHint: "Mpe kwa faragha. Halitaonyeshwa tena.",
+  done: "Nimemaliza",
+  what_users: "watumiaji",
+
+  // Translate
+  trDesc:
+    "Andika ujumbe wa uhamasishaji upate rasimu katika lugha nyingine. Usiandike simulizi wala majina.",
+  trPair: "Kutoka na kwenda",
+  trEnglish: "Kiingereza",
+  trMessage: "Ujumbe kwa {language}",
+  trChars: "Herufi {n} kati ya {max}",
+  trExamples: "Mifano",
+  trGo: "Tafsiri",
+  trBusy: "Inatafsiri. Mara ya kwanza inaweza kuchukua dakika kadhaa…",
+  trResult: "Rasimu kwa {language}",
+  trNothing: "Rasimu itaonekana hapa.",
+  trFailed: "Hakuna tafsiri iliyofanywa.",
+  trEmpty: "Seva haikutuma maandishi.",
+  trMaaDraft: "Rasimu: lazima mzungumzaji wa Kimaa aikague",
+  trDraft: "Rasimu iliyotengenezwa na kompyuta. Mtu anayeijua lugha hiyo aikague.",
+  trWords: "Maneno mamoja kutoka kwenye orodha yetu. Hakuna aliyeyakagua, na si tafsiri ya ujumbe.",
+  trCopy: "Nakili",
+  trCopied: "Imenakiliwa",
+  trNotCopied: "Haikunakiliwa. Chagua maandishi na uyanakili mwenyewe.",
+  trEngine: "Imetengenezwa na {engine} kwenye seva ya shirika lako.",
+
+  // Errors
+  pageBroken: "Ukurasa huu haukufunguka",
+  pageBrokenHint: "Kuna hitilafu iliyotokea. Jaribu tena, au rudi mwanzo.",
+  goHome: "Rudi mwanzo",
+  errTimeout:
+    "Seva haikujibu kwa wakati. Kama ulikuwa unahifadhi kitu, hakikisha kama kimehifadhiwa kabla ya kujaribu tena.",
+  errUnreachable: "Seva haipatikani. Angalia muunganisho wako.",
+  errStorage: "Simulizi hazikuweza kusomwa wala kuhifadhiwa. Tafadhali jaribu tena baadaye.",
+  errLogin: "Barua pepe au nenosiri si sahihi.",
+  errLoginEnded: "Muda wako wa kuingia umeisha. Tafadhali ingia tena.",
+  errTooMany: "Umejaribu kuingia mara nyingi mno. Tafadhali jaribu tena baadaye.",
+  errPassword: "Nenosiri la sasa si sahihi.",
+  errSamePassword: "Nenosiri jipya lazima liwe tofauti.",
+  errEmailUsed: "Barua pepe hii tayari inatumika.",
+  errRole: "Jukumu lako haliruhusu hili.",
+  errReviewed: "Mtu mwingine tayari ameikagua simulizi hii.",
+  errStoryGone: "Simulizi hii haipo tena.",
+  errWithdrawn: "Ridhaa ya simulizi hii iliondolewa, kwa hivyo haiwezi kuhifadhiwa tena.",
+  errTranslate: "Kutafsiri kumeshindikana. Tafadhali jaribu tena.",
+  errTranscribe: "Rekodi haikuweza kugeuzwa kuwa maandishi. Tafadhali jaribu tena.",
+  errNoAI: "Huduma hii haipatikani kwenye seva hii.",
+  errBusy: "Seva ina kazi nyingi au huduma yake haifanyi kazi. Tafadhali jaribu tena baadaye.",
+
+  // Errors on the device
+  micUnavailable:
+    "Kurekodi hakufanyi kazi kwenye kivinjari hiki, au ukurasa si salama (https). Unaweza kuandika badala yake.",
+  micMissing: "Hakuna maikrofoni iliyopatikana kwenye kifaa hiki.",
+  errNotSaved:
+    "Haikutumwa, na haikuhifadhiwa kwenye kifaa hiki pia. Usifunge ukurasa huu, kisha ujaribu tena.",
+  errNoEncryption:
+    "Kivinjari hiki hakiwezi kuhifadhi simulizi kwa usimbaji fiche (kinahitaji https).",
+  errKeyGone: "Simulizi zilizo kwenye kifaa hiki haziwezi kufunguliwa tena.",
+  errOldPassword:
+    "Nenosiri si sahihi. Ikiwa lilibadilishwa baadaye, weka ulilokuwa nalo ulipozihifadhi.",
+  errLoginOnce: "Ingia mara moja ukiwa mtandaoni ili hili liwezekane.",
+  errNoDraft: "Hakuna rasimu kwenye kifaa hiki.",
+  errUnknown: "Kuna hitilafu iliyotokea. Tafadhali jaribu tena.",
+
+  // Languages
+  trMaa: "Kimaa",
 };

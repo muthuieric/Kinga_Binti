@@ -1,3 +1,4 @@
+/** Not checked by a Maa speaker. */
 const GLOSS: [string, string][] = [
   ["female genital mutilation", "emuratare oo ntoyie"],
   ["circumcision", "emuratare"],
@@ -22,7 +23,6 @@ const GLOSS: [string, string][] = [
   ["our", "lang"],
   ["and", "o"],
   ["is", "ena"],
-  ["the", ""],
   ["must", "keyielo"],
   ["go to", "nilo"],
   ["harmful", "torrono"],
@@ -33,15 +33,14 @@ const GLOSS: [string, string][] = [
 
 const RULES = GLOSS.map(([en, maa]) => ({ en, maa, pattern: new RegExp(`\\b${en}\\b`, "g") }));
 
-/** Word-for-word English → Maa draft, plus the glossary entries that matched. */
-export function ruleBasedGlossary(text: string) {
-  let out = text.toLowerCase();
-  const used: [string, string][] = [];
+/** The words and phrases of a text that are in the word list, the longest phrases first. */
+export function glossaryWords(text: string): [en: string, maa: string][] {
+  let rest = text.toLowerCase();
+  const found: [string, string][] = [];
   for (const { en, maa, pattern } of RULES) {
-    if (out.search(pattern) === -1) continue;
-    used.push([en, maa]);
-    out = out.replace(pattern, maa);
+    if (rest.search(pattern) === -1) continue;
+    found.push([en, maa]);
+    rest = rest.replace(pattern, " ");
   }
-  out = out.replace(/\s+/g, " ").trim();
-  return { out: out.charAt(0).toUpperCase() + out.slice(1), used };
+  return found;
 }

@@ -1,6 +1,6 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useT } from "@/lib/i18n";
-import { errorMessage } from "@/shared/http";
+import { explain } from "@/shared/errors";
 
 interface QueryNoticeProps {
   query: Pick<UseQueryResult, "isPending" | "isFetching" | "error" | "data" | "refetch">;
@@ -15,17 +15,17 @@ export function QueryNotice({ query, what }: QueryNoticeProps) {
     return (
       <div
         role="alert"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive"
       >
         <span>
-          <b>{t("couldNotLoad", { what })}</b> {errorMessage(query.error, "Unknown error")}
+          <b>{t("couldNotLoad", { what })}</b> {explain(t, query.error)}
           {query.data !== undefined && ` ${t("showingEarlier")}`}
         </span>
         <button
           type="button"
           onClick={() => query.refetch()}
           disabled={query.isFetching}
-          className="rounded-full border border-destructive/40 px-4 py-1.5 disabled:opacity-50"
+          className="rounded-full border border-destructive/40 px-5 disabled:opacity-50"
         >
           {query.isFetching ? t("loading") : t("tryAgain")}
         </button>

@@ -1,7 +1,7 @@
 export const fieldClass =
   "min-h-12 w-full rounded-xl border bg-card px-3.5 py-2.5 text-base outline-none focus:ring-2 focus:ring-ring aria-invalid:border-destructive";
 
-const smallLabel = "mb-1 text-xs font-medium text-muted-foreground";
+const smallLabel = "mb-1 text-sm font-medium text-muted-foreground";
 const largeLabel = "mb-2 font-medium";
 
 interface FieldProps {
@@ -96,7 +96,7 @@ export function PasswordField({ label, onChange, ...input }: PasswordFieldProps)
 
 export function FormError({ children }: { children: string }) {
   return children ? (
-    <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+    <p role="alert" className="rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive">
       {children}
     </p>
   ) : null;

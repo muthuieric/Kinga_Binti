@@ -5,7 +5,7 @@ import { FormError, PasswordField, submitClass } from "@/components/form-fields"
 import { useAuth } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { PASSWORD_MIN_CHARS } from "@/shared/auth";
-import { errorMessage } from "@/shared/http";
+import { explain } from "@/shared/errors";
 
 export function ChangePassword({ onDone }: { onDone?: () => void }) {
   const { changePassword } = useAuth();
@@ -25,7 +25,7 @@ export function ChangePassword({ onDone }: { onDone?: () => void }) {
       await changePassword(current, next);
       onDone?.();
     } catch (err) {
-      setError(errorMessage(err, t("passwordNotChanged")));
+      setError(explain(t, err, t("passwordNotChanged")));
     } finally {
       setBusy(false);
     }

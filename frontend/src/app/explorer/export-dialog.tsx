@@ -4,13 +4,13 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FormError } from "@/components/form-fields";
-import { HideButton } from "@/components/SafetyBar";
+import { HideButton } from "@/components/HideButton";
 import { QueryNotice } from "@/components/QueryNotice";
 import { api } from "@/lib/api";
 import { downloadFile } from "@/lib/download";
 import { useT } from "@/lib/i18n";
 import { useOnHide } from "@/lib/privacy";
-import { errorMessage } from "@/shared/http";
+import { explain } from "@/shared/errors";
 import { primaryButton } from "../capture/step-frame";
 import { describeFilters, type StoryFilters } from "./filters";
 
@@ -49,7 +49,7 @@ export function ExportDialog({ filters, onClose }: { filters: StoryFilters; onCl
       }
       onClose();
     } catch (e) {
-      setError(`${t("nothingExported")} ${errorMessage(e, "")}`);
+      setError(`${t("nothingExported")} ${explain(t, e)}`);
       setBusy(false);
     }
   };

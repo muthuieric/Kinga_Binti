@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useOnHide } from "@/lib/privacy";
 import type { NarrativeLanguage } from "@/shared/domain";
-import { errorMessage } from "@/shared/http";
+import { explain } from "@/shared/errors";
 
 /**
  * Records a voice and adds what was said to the story. Only our own server gets the recording. The
@@ -41,7 +41,7 @@ export function useVoice(onSpoken: (text: string) => void) {
       setTranscript(spoken ? "done" : "empty");
     } catch (e) {
       setTranscript("none");
-      setError(t("notTranscribed", { reason: errorMessage(e, "") }));
+      setError(t("notTranscribed", { reason: explain(t, e) }));
     }
   }
 
@@ -68,7 +68,7 @@ export function useVoice(onSpoken: (text: string) => void) {
     } catch (e) {
       // Never fill in text here: anything in the box can be saved as a real story.
       setState("idle");
-      setError(microphoneErrorMessage(e));
+      setError(microphoneErrorMessage(t, e));
     }
   }
 

@@ -7,9 +7,10 @@ import { useAuth } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { outbox, useOutbox } from "@/lib/outbox";
 import { unlock } from "@/lib/outbox-store";
-import { errorMessage } from "@/shared/http";
+import { explain, localize } from "@/shared/errors";
 
-const button = "rounded-full border px-4 py-1.5 text-sm hover:bg-muted disabled:opacity-50";
+const button =
+  "rounded-full border bg-card px-5 text-sm font-medium hover:bg-muted disabled:opacity-50";
 const sendNow = () => void outbox.sync({ retryRefused: true });
 
 /** In the header of every page, while something is waiting. */
@@ -18,8 +19,11 @@ export function PendingBadge() {
   const { entries, sending, locked } = useOutbox();
   if (!entries.length) return null;
   return (
-    <span className="flex items-center gap-2 rounded-full border border-warning px-3 py-1 text-xs">
-      <Link href="/capture" className="whitespace-nowrap font-semibold hover:underline">
+    <span className="flex items-center gap-4 text-sm">
+      <Link
+        href="/capture"
+        className="flex min-h-12 items-center whitespace-nowrap font-semibold underline"
+      >
         {entries.length} {t("queued")}
       </Link>
       {!locked && (
@@ -46,7 +50,7 @@ function UnlockForm() {
       await unlock(user!.id, password);
       sendNow();
     } catch (err) {
-      setError(errorMessage(err, "This did not work."));
+      setError(explain(t, err));
     } finally {
       setBusy(false);
     }
@@ -55,7 +59,7 @@ function UnlockForm() {
   return (
     <form onSubmit={submit} className="space-y-3">
       <p className="text-sm">{t("outboxLocked")}</p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <input
           type="password"
           autoComplete="current-password"
@@ -63,7 +67,7 @@ function UnlockForm() {
           placeholder={t("password")}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className={fieldClass}
+          className={`${fieldClass} sm:w-72`}
         />
         <button disabled={busy || !password} className={`${button} whitespace-nowrap`}>
           {t("unlockAndSend")}
@@ -99,7 +103,7 @@ export function OutboxPanel() {
       {entries.length > 0 && <p className="text-sm text-muted-foreground">{t("outboxHint")}</p>}
       {message && (
         <p role="status" className="text-sm text-destructive">
-          {message}
+          {localize(t, message)}
         </p>
       )}
       {locked && <UnlockForm />}
@@ -110,13 +114,13 @@ export function OutboxPanel() {
               {t("recordedAt")} {new Date(e.queued_at).toLocaleString()}
               {e.problem && (
                 <span className="block text-destructive">
-                  {t("notAccepted")} {e.problem}
+                  {t("notAccepted")} {localize(t, e.problem)}
                 </span>
               )}
             </span>
             {deleting === e.id ? (
               <span className="flex flex-wrap items-center gap-2">
-                <span className="max-w-sm text-xs">{t("deleteWarning")}</span>
+                <span className="max-w-sm text-sm">{t("deleteWarning")}</span>
                 <button
                   onClick={() => void outbox.discard(e.id)}
                   className={`${button} border-destructive text-destructive`}

@@ -1,7 +1,11 @@
+import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { jsonResponse, stubFetch } from "@/test/helpers";
 import { createApi } from "./api";
 import { languageCode, pseudonym, toCategory } from "./domain";
+import { explain, localize, NOT_SAVED } from "./errors";
+import { translate, type Key } from "./i18n";
+import { palette, TEXT_ON } from "./palette";
 import { fileForm } from "./multipart";
 import { createRequest, insecureAddress, isUnreachable } from "./http";
 
@@ -241,4 +245,39 @@ it("builds a file upload that servers can read", async () => {
       "",
     ].join("\r\n"),
   );
+});
+
+/** Contrast of two colours as in WCAG 2. */
+function contrast(a: string, b: string): number {
+  const light = (hex: string) =>
+    [1, 3, 5]
+      .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i]!, 0);
+  const [low, high] = [light(a), light(b)].sort((x, y) => x - y);
+  return (high! + 0.05) / (low! + 0.05);
+}
+
+it("all texts are easy to read, and warnings can be seen", () => {
+  for (const [text, on] of TEXT_ON)
+    expect(contrast(palette[text], palette[on]), `${text} on ${on}`).toBeGreaterThanOrEqual(4.5);
+  for (const on of ["background", "card", "muted"] as const)
+    expect(contrast(palette.warning, palette[on]), `warning on ${on}`).toBeGreaterThanOrEqual(3);
+});
+
+it("the web app has the same colours as the mobile app", () => {
+  const css = readFileSync("src/styles.css", "utf8");
+  for (const [name, value] of Object.entries(palette)) {
+    const variable = name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+    expect(css.toLowerCase()).toContain(`--${variable}: ${value.toLowerCase()};`);
+  }
+});
+
+it("says known problems in the user's language and shows others as they are", () => {
+  const t = (key: Key) => translate("sw", key);
+  const wrong = "The email or password is wrong.";
+  expect(explain(t, new Error(wrong))).toBe(t("errLogin"));
+  expect(localize(t, `${NOT_SAVED} ${wrong}`)).toBe(`${t("errNotSaved")} ${t("errLogin")}`);
+  expect(explain(t, new Error("db down"))).toBe("db down");
+  expect(explain(t, "?", "fallback")).toBe("fallback");
 });

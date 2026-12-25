@@ -5,42 +5,37 @@ import { useState } from "react";
 import { QueryNotice } from "@/components/QueryNotice";
 import { queryKeys, useEthicsLedger } from "@/hooks/use-queries";
 import { api } from "@/lib/api";
-import { HttpError, errorMessage } from "@/shared/http";
-import { useT } from "@/lib/i18n";
-import type { ConsentLedgerEntry, LedgerCheck } from "@/shared/types";
+import { explain } from "@/shared/errors";
+import { HttpError } from "@/shared/http";
+import { useT, type Translate } from "@/lib/i18n";
+import type { ConsentLedgerEntry } from "@/shared/types";
 
-const day = (time: string | null) => time?.slice(0, 16).replace("T", " ") ?? "no date";
+const day = (t: Translate, time: string | null) =>
+  time?.slice(0, 16).replace("T", " ") ?? t("ethNoDate");
 
-const signature = (entry: ConsentLedgerEntry) =>
-  entry.signature ? `signature ${entry.signature.slice(0, 16)}…` : "not signed";
-
-const CHECK_RESULT: Record<LedgerCheck, string> = {
-  intact:
-    "No signed event was changed or removed, as far as signatures can show. Only the newest events could be missing unnoticed.",
-  altered: "The log was changed outside the app. Tell your admin, and compare it with a backup.",
-  other_key: "Some events were signed with another key, so the log cannot be checked.",
-  unsigned: "There are no signed events yet, so there is nothing to check.",
-};
+const signature = (t: Translate, entry: ConsentLedgerEntry) =>
+  entry.signature ? t("ethSigned", { code: entry.signature.slice(0, 16) }) : t("ethUnsigned");
 
 function CheckLog() {
+  const { t } = useT();
   const check = useMutation({ mutationFn: api.checkLedger });
   return (
     <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
       <button
         onClick={() => check.mutate()}
         disabled={check.isPending}
-        className="rounded-full border px-4 py-1.5 disabled:opacity-50"
+        className="rounded-full border bg-card px-5 font-medium disabled:opacity-50"
       >
-        {check.isPending ? "Checking…" : "Check the log"}
+        {t(check.isPending ? "ethChecking" : "ethCheck")}
       </button>
       {check.data && (
         <p role="status" className={check.data.status === "altered" ? "text-destructive" : ""}>
-          {CHECK_RESULT[check.data.status]}
+          {t(`check_${check.data.status}`)}
         </p>
       )}
       {check.error && (
         <p role="alert" className="text-destructive">
-          The log was not checked. {errorMessage(check.error, "")}
+          {t("ethNotChecked")} {explain(t, check.error)}
         </p>
       )}
     </div>
@@ -48,7 +43,7 @@ function CheckLog() {
 }
 
 const dangerButton =
-  "min-h-11 rounded-full border border-destructive/40 px-4 text-sm text-destructive transition hover:bg-destructive hover:text-destructive-foreground disabled:pointer-events-none disabled:opacity-50";
+  "rounded-full border border-destructive/40 px-4 text-sm text-destructive transition hover:bg-destructive hover:text-destructive-foreground disabled:pointer-events-none disabled:opacity-50";
 
 interface LedgerRowProps {
   entry: ConsentLedgerEntry;
@@ -69,10 +64,10 @@ function LedgerRow({ entry, onWithdrawn, onNotFound }: LedgerRowProps) {
     setError("");
     try {
       const { status } = await api.withdrawConsent(entry.narrative_id);
-      if (status !== "revoked") throw new Error("the server did not confirm it");
+      if (status !== "revoked") throw new Error();
       await onWithdrawn(entry);
     } catch (e) {
-      setError(errorMessage(e, "unknown error"));
+      setError(`${t("withdrawFailed")} ${explain(t, e)}`);
       if (e instanceof HttpError && e.status === 404) onNotFound();
     } finally {
       setBusy(false);
@@ -83,7 +78,7 @@ function LedgerRow({ entry, onWithdrawn, onNotFound }: LedgerRowProps) {
     <div className="flex flex-wrap items-center gap-4 p-4">
       <span
         aria-hidden
-        className={`grid h-9 w-9 place-items-center rounded-full ${entry.status === "granted" ? "bg-success/15 text-success" : "bg-warning/15 text-warning"}`}
+        className={`grid h-9 w-9 place-items-center rounded-full ${entry.status === "granted" ? "bg-muted text-success" : "bg-highlight text-foreground"}`}
       >
         {entry.status === "granted" ? "✓" : "?"}
       </span>
@@ -92,8 +87,8 @@ function LedgerRow({ entry, onWithdrawn, onNotFound }: LedgerRowProps) {
         <p className="text-sm">
           {t("consent")}: {t(`consent_${entry.status}`)}
         </p>
-        <p className="font-mono text-xs text-muted-foreground break-all">
-          {day(entry.consent_timestamp)} · {entry.custodian_cbo} · {signature(entry)}
+        <p className="text-sm text-muted-foreground break-words">
+          {day(t, entry.consent_timestamp)} · {entry.custodian_cbo} · {signature(t, entry)}
         </p>
       </div>
       {!confirming && (
@@ -119,7 +114,7 @@ function LedgerRow({ entry, onWithdrawn, onNotFound }: LedgerRowProps) {
               setError("");
             }}
             disabled={busy}
-            className="min-h-11 rounded-full border px-4 text-sm disabled:opacity-50"
+            className="rounded-full border px-4 text-sm disabled:opacity-50"
           >
             {t("cancel")}
           </button>
@@ -128,10 +123,9 @@ function LedgerRow({ entry, onWithdrawn, onNotFound }: LedgerRowProps) {
       {error && (
         <p
           role="alert"
-          className="w-full rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="w-full rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive"
         >
-          <b>Withdrawal not completed.</b> This record may still be stored. Please try again.
-          Reason: {error}
+          {error}
         </p>
       )}
     </div>
@@ -139,6 +133,7 @@ function LedgerRow({ entry, onWithdrawn, onNotFound }: LedgerRowProps) {
 }
 
 function WithdrawnRow({ entry }: { entry: ConsentLedgerEntry }) {
+  const { t } = useT();
   return (
     <div className="flex items-center gap-4 bg-muted/50 p-4 text-sm text-muted-foreground">
       <span aria-hidden className="grid h-9 w-9 place-items-center rounded-full bg-muted">
@@ -146,11 +141,10 @@ function WithdrawnRow({ entry }: { entry: ConsentLedgerEntry }) {
       </span>
       <div className="min-w-0">
         <p>
-          <span className="font-mono">{entry.pseudonymised_token}</span> — consent withdrawn, record
-          purged
+          <span className="font-mono">{entry.pseudonymised_token}</span> · {t("ethGone")}
         </p>
-        <p className="font-mono text-xs break-all">
-          {day(entry.withdrawn_at)} · {signature(entry)}
+        <p className="break-words">
+          {day(t, entry.withdrawn_at)} · {signature(t, entry)}
         </p>
       </div>
     </div>
@@ -158,6 +152,7 @@ function WithdrawnRow({ entry }: { entry: ConsentLedgerEntry }) {
 }
 
 export function Ledger() {
+  const { t } = useT();
   const queryClient = useQueryClient();
   const ledger = useEthicsLedger();
   const rows = ledger.data ?? [];
@@ -200,9 +195,9 @@ export function Ledger() {
     <>
       <CheckLog />
       <div className="card-soft divide-y">
-        <QueryNotice query={ledger} what="the consent ledger" />
+        <QueryNotice query={ledger} what={t("what_consent")} />
         {ledger.isSuccess && !rows.length && (
-          <p className="p-4 text-sm text-muted-foreground">No consent records yet.</p>
+          <p className="p-4 text-sm text-muted-foreground">{t("ethEmpty")}</p>
         )}
         {rows.map((n) =>
           n.status === "withdrawn" ? (

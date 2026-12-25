@@ -2,13 +2,14 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { FormError } from "@/components/form-fields";
-import { HideButton } from "@/components/SafetyBar";
+import { STANCE, toStance } from "@/lib/analysis";
+import { HideButton } from "@/components/HideButton";
 import { RevealButton } from "@/components/StoryText";
 import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { optionLabel, useT } from "@/lib/i18n";
 import { useOnHide, useReveal } from "@/lib/privacy";
-import { errorMessage } from "@/shared/http";
+import { explain } from "@/shared/errors";
 import { kenyanDay, pseudonym, toPercent } from "@/shared/domain";
 import type { NarrativeRecord } from "@/shared/types";
 
@@ -39,7 +40,7 @@ function Withdraw({ id, onWithdrawn }: { id: string; onWithdrawn: () => void }) 
       void queryClient.resetQueries();
       onWithdrawn();
     } catch (e) {
-      setError(`${t("withdrawFailed")} ${errorMessage(e, "")}`);
+      setError(`${t("withdrawFailed")} ${explain(t, e)}`);
       setStep("idle");
     }
   };
@@ -170,8 +171,8 @@ export function RecordDialog({
                       <Section label={t("guessScore")}>
                         <p>{toPercent(r.prediction_score)}%</p>
                       </Section>
-                      <Section label={t("guessStance")}>
-                        <p>{r.discourse_stance ?? "—"}</p>
+                      <Section label={t("stance")}>
+                        <p>{r.discourse_stance ? t(STANCE[toStance(r.discourse_stance)]) : "—"}</p>
                       </Section>
                     </>
                   )}

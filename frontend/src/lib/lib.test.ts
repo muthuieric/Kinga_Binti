@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { api } from "./api";
 import { toAnalysis } from "./analysis";
 import { SUB_COUNTY_NAMES, kenyanDay } from "@/shared/domain";
-import { ruleBasedGlossary } from "./glossary";
+import { glossaryWords } from "./glossary";
 import { SUB_COUNTIES } from "./kingabinti";
 
 it("converts a backend analysis for the result panel", () => {
@@ -22,7 +22,7 @@ it("converts a backend analysis for the result panel", () => {
     "sw",
   );
   expect(a.category).toBe("child_marriage");
-  expect(a.scores).toEqual({ fgm: 0.2, child_marriage: 0.7, other: 0.08, none: 0.35 });
+  expect(a.scores).toEqual({ fgm: 0.2, child_marriage: 0.7, other: 0, none: 0 });
   expect(a.markers.map((m) => [m.term, m.cat, m.index, m.weight])).toEqual([
     ["Ukeketaji", "fgm", 0, 0.5],
     ["mahari", "child_marriage", 13, 0.55],
@@ -30,16 +30,14 @@ it("converts a backend analysis for the result panel", () => {
   expect(a.stance).toBe("opposition");
 });
 
-it("drafts from the glossary, longest phrases first, repeatably", () => {
-  const expected = {
-    out: "Aitoki enkiyieu e nkera",
-    used: [
-      ["child marriage", "enkiyieu e nkera"],
-      ["stop", "aitoki"],
-    ],
-  };
-  expect(ruleBasedGlossary("Stop child marriage")).toEqual(expected);
-  expect(ruleBasedGlossary("Stop child marriage")).toEqual(expected);
+it("finds words of the word list, longest phrases first, and never joins them to a text", () => {
+  const expected = [
+    ["child marriage", "enkiyieu e nkera"],
+    ["stop", "aitoki"],
+  ];
+  expect(glossaryWords("Stop child marriage")).toEqual(expected);
+  expect(glossaryWords("Stop child marriage")).toEqual(expected);
+  expect(glossaryWords("Nothing known here")).toEqual([]);
 });
 
 it("counts days as the server does, in Kenyan time", () => {

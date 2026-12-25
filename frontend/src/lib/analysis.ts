@@ -1,15 +1,18 @@
 import type { Analysis, Lang } from "@/lib/kingabinti";
+import type { Key } from "@/shared/i18n";
 import { isOpposingStance, toCategory, type Category } from "@/shared/domain";
 import type { BackendAnalysis } from "@/shared/types";
 
-const DEFAULT_SCORES: Record<Category, number> = {
-  fgm: 0.05,
-  child_marriage: 0.05,
-  other: 0.08,
-  none: 0.35,
+/** Of topics that the server gave no score for. */
+const NO_SCORES: Record<Category, number> = { fgm: 0, child_marriage: 0, other: 0, none: 0 };
+
+export const STANCE: Record<Analysis["stance"], Key> = {
+  opposition: "stance_opposition",
+  "needs review": "stance_review",
+  descriptive: "stance_descriptive",
 };
 
-function toStance(stance: string): Analysis["stance"] {
+export function toStance(stance: string): Analysis["stance"] {
   if (isOpposingStance(stance)) return "opposition";
   return stance?.toLowerCase().includes("review") ? "needs review" : "descriptive";
 }
@@ -21,7 +24,7 @@ function toMarkerCategory(category: string): Category {
 
 /** Converts a backend analysis of `text` into the shape the result panel renders. */
 export function toAnalysis(a: BackendAnalysis, text: string, lang: Lang): Analysis {
-  const scores = { ...DEFAULT_SCORES };
+  const scores = { ...NO_SCORES };
   for (const [label, score] of Object.entries(a.confidence_breakdown || {})) {
     scores[toCategory(label)] = score;
   }

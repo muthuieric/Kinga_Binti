@@ -148,7 +148,7 @@ it("sends the same ID again after a request without an answer", async () => {
   expect(first.narrative_id).toMatch(/^[0-9a-f-]{36}$/);
   expect(second.narrative_id).toBe(first.narrative_id);
   expect(outbox.getState().entries).toHaveLength(1);
-  expect(outbox.getState().message).toMatch(/Failed to fetch/);
+  expect(outbox.getState().message).toMatch(/cannot be reached/);
 });
 
 it("needs the password after a page reload, but not to save", async () => {

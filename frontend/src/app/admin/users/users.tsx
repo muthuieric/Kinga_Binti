@@ -6,13 +6,13 @@ import { QueryNotice } from "@/components/QueryNotice";
 import { Field, FormError, SelectField, fieldClass, submitClass } from "@/components/form-fields";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { ROLES, ROLE_LABEL } from "@/shared/auth";
-import { errorMessage } from "@/shared/http";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { useT, type Key } from "@/lib/i18n";
+import { ROLES } from "@/shared/auth";
+import { explain } from "@/shared/errors";
 import type { Role, UserChanges, UserProfile } from "@/shared/types";
 
 const USERS = ["users"];
-const ROLE_NAMES = ROLES.map((r) => ROLE_LABEL[r]);
-const roleOf = (name: string) => ROLES.find((r) => ROLE_LABEL[r] === name)!;
 
 /** 16 characters without look-alikes such as O and 0, so it can be read out loud. */
 function temporaryPassword(): string {
@@ -30,6 +30,7 @@ function temporaryPassword(): string {
 type Handover = { email: string; password: string };
 
 function NewUserForm({ onCreated }: { onCreated: (h: Handover) => void }) {
+  const { t } = useT();
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [role, setRole] = useState<Role>("field_worker");
@@ -47,7 +48,7 @@ function NewUserForm({ onCreated }: { onCreated: (h: Handover) => void }) {
       setEmail("");
       setName("");
     } catch (err) {
-      setError(errorMessage(err, "The account was not created."));
+      setError(`${t("userNotAdded")} ${explain(t, err)}`);
     } finally {
       setBusy(false);
     }
@@ -55,10 +56,10 @@ function NewUserForm({ onCreated }: { onCreated: (h: Handover) => void }) {
 
   return (
     <form onSubmit={submit} className="card-soft h-fit space-y-4 p-6">
-      <p className="font-display text-xl">Add a user</p>
-      <Field label="Email">
+      <p className="font-display text-xl">{t("userAdd")}</p>
+      <Field label={t("email")}>
         <input
-          aria-label="Email"
+          aria-label={t("email")}
           type="email"
           required
           className={fieldClass}
@@ -66,9 +67,9 @@ function NewUserForm({ onCreated }: { onCreated: (h: Handover) => void }) {
           onChange={(e) => setEmail(e.target.value)}
         />
       </Field>
-      <Field label="Full name">
+      <Field label={t("fullName")}>
         <input
-          aria-label="Full name"
+          aria-label={t("fullName")}
           required
           maxLength={200}
           className={fieldClass}
@@ -77,18 +78,26 @@ function NewUserForm({ onCreated }: { onCreated: (h: Handover) => void }) {
         />
       </Field>
       <SelectField
-        label="Role"
-        value={ROLE_LABEL[role]}
-        options={ROLE_NAMES}
-        onChange={(v) => setRole(roleOf(v))}
+        label={t("role")}
+        value={role}
+        options={ROLES}
+        format={(r) => t(`role_${r as Role}`)}
+        onChange={(r) => setRole(r as Role)}
       />
       <FormError>{error}</FormError>
       <button type="submit" disabled={busy} className={submitClass}>
-        {busy ? "Adding…" : "Add user"}
+        {t(busy ? "userAdding" : "userAdd")}
       </button>
     </form>
   );
 }
+
+const questionFor = (changes: UserChanges): Record<"title" | "text" | "yes", Key> =>
+  changes.role
+    ? { title: "userRoleTitle", text: "userRoleText", yes: "userRoleYes" }
+    : changes.password
+      ? { title: "userPasswordTitle", text: "userPasswordText", yes: "userSetPassword" }
+      : { title: "userOffTitle", text: "userOffText", yes: "userDeactivate" };
 
 function UserRow({
   user,
@@ -99,10 +108,13 @@ function UserRow({
   isMe: boolean;
   onPassword: (h: Handover) => void;
 }) {
+  const { t } = useT();
   const queryClient = useQueryClient();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const button = "rounded-full border px-3 py-1 text-xs disabled:opacity-50";
+  /** Nothing is sent before the admin has confirmed it. */
+  const [asked, setAsked] = useState<UserChanges>();
+  const button = "rounded-full border bg-card px-5 text-sm font-medium disabled:opacity-50";
 
   const save = async (changes: UserChanges) => {
     setError("");
@@ -114,53 +126,60 @@ function UserRow({
       );
       if (changes.password) onPassword({ email: user.email, password: changes.password });
     } catch (e) {
-      setError(errorMessage(e, "Nothing was changed."));
+      setError(`${t("nothingChanged")} ${explain(t, e)}`);
     } finally {
       setBusy(false);
     }
   };
 
+  const question = asked && questionFor(asked);
   return (
     <li className="flex flex-wrap items-center gap-3 p-4" aria-label={user.email}>
-      <div className="min-w-48 flex-1">
+      <div className="min-w-0 basis-full sm:flex-1 sm:basis-48">
         <p className={user.is_active ? "font-medium" : "font-medium text-muted-foreground"}>
-          {user.full_name} {isMe && "(you)"} {!user.is_active && "— deactivated"}
+          {user.full_name} {isMe && t("userYou")}
         </p>
-        <p className="text-xs text-muted-foreground">
+        {!user.is_active && <p className="text-sm font-semibold">{t("userInactive")}</p>}
+        <p className="text-sm break-words text-muted-foreground">
           {user.email} ·{" "}
-          {user.last_login_at ? `last login ${user.last_login_at.slice(0, 10)}` : "never logged in"}
+          {user.last_login_at
+            ? t("userLastLogin", { day: user.last_login_at.slice(0, 10) })
+            : t("userNeverLogin")}
         </p>
       </div>
       {isMe ? (
-        <span className="text-sm">{ROLE_LABEL[user.role]}</span>
+        <span>{t(`role_${user.role}`)}</span>
       ) : (
         <>
           <select
-            aria-label={`Role of ${user.email}`}
-            className="rounded-full border bg-card px-3 py-1 text-sm"
+            aria-label={t("roleOf", { email: user.email })}
+            className="rounded-full border bg-card px-4 text-sm"
             disabled={busy}
             value={user.role}
-            onChange={(e) => save({ role: e.target.value as Role })}
+            onChange={(e) => setAsked({ role: e.target.value as Role })}
           >
             {ROLES.map((r) => (
               <option key={r} value={r}>
-                {ROLE_LABEL[r]}
+                {t(`role_${r}`)}
               </option>
             ))}
           </select>
           <button
             className={button}
             disabled={busy}
-            onClick={() => save({ password: temporaryPassword() })}
+            onClick={() => setAsked({ password: temporaryPassword() })}
           >
-            Set temporary password
+            {t("userSetPassword")}
           </button>
           <button
             className={button}
             disabled={busy}
-            onClick={() => save({ is_active: !user.is_active })}
+            // Giving access back takes nothing away, so it needs no question.
+            onClick={() =>
+              user.is_active ? setAsked({ is_active: false }) : void save({ is_active: true })
+            }
           >
-            {user.is_active ? "Deactivate" : "Activate"}
+            {t(user.is_active ? "userDeactivate" : "userActivate")}
           </button>
         </>
       )}
@@ -169,11 +188,29 @@ function UserRow({
           <FormError>{error}</FormError>
         </div>
       )}
+      {asked && question && (
+        <ConfirmDialog
+          title={t(question.title)}
+          confirm={t(question.yes)}
+          onCancel={() => setAsked(undefined)}
+          onConfirm={() => {
+            setAsked(undefined);
+            void save(asked);
+          }}
+        >
+          {t(question.text, {
+            email: user.email,
+            from: t(`role_${user.role}`),
+            to: t(`role_${asked.role ?? user.role}`),
+          })}
+        </ConfirmDialog>
+      )}
     </li>
   );
 }
 
 export function Users() {
+  const { t } = useT();
   const { user: me } = useAuth();
   const queryClient = useQueryClient();
   const users = useQuery({ queryKey: USERS, queryFn: api.users });
@@ -186,23 +223,21 @@ export function Users() {
           role="status"
           className="card-soft flex flex-wrap items-center gap-3 border-primary p-4"
         >
-          <p className="flex-1 text-sm">
-            Temporary password for <b>{handover.email}</b>:{" "}
-            <code className="rounded bg-muted px-2 py-1 font-mono">{handover.password}</code>
-            <br />
-            Pass it on privately. It is not shown again.
-          </p>
-          <button
-            className="rounded-full border px-3 py-1 text-sm"
-            onClick={() => setHandover(null)}
-          >
-            Done
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="break-words">{t("userHandover", { email: handover.email })}</p>
+            <code className="block w-fit rounded bg-muted px-3 py-2 text-lg">
+              {handover.password}
+            </code>
+            <p className="text-sm">{t("userHandoverHint")}</p>
+          </div>
+          <button className="rounded-full border px-6" onClick={() => setHandover(null)}>
+            {t("done")}
           </button>
         </div>
       )}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="card-soft lg:col-span-2">
-          <QueryNotice query={users} what="users" />
+          <QueryNotice query={users} what={t("what_users")} />
           <ul className="divide-y">
             {users.data?.map((u) => (
               <UserRow key={u.id} user={u} isMe={u.id === me?.id} onPassword={setHandover} />

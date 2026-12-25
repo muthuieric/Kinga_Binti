@@ -4,7 +4,7 @@ import { useT } from "@/lib/i18n";
 import { drafts } from "@/lib/outbox";
 import { unlock } from "@/lib/outbox-store";
 import type { Draft } from "@/shared/draft";
-import { errorMessage } from "@/shared/http";
+import { explain } from "@/shared/errors";
 import { OutboxLocked } from "@/shared/outbox";
 import { primaryButton, secondaryButton } from "./step-frame";
 
@@ -34,8 +34,7 @@ export function DraftPrompt({
       onResume(await drafts.read(userId));
     } catch (e) {
       const locked = e instanceof OutboxLocked || previous === "locked";
-      if (!(e instanceof OutboxLocked))
-        setError(t("draftUnreadable", { reason: errorMessage(e, "") }));
+      if (!(e instanceof OutboxLocked)) setError(t("draftUnreadable", { reason: explain(t, e) }));
       setState(locked ? "locked" : "idle");
     }
   };
@@ -57,7 +56,7 @@ export function DraftPrompt({
             type="button"
             onClick={() =>
               void onDelete().catch((e) => {
-                setError(errorMessage(e, ""));
+                setError(explain(t, e));
                 setState("idle");
               })
             }

@@ -19,7 +19,7 @@ import {
 } from "@/shared/capture";
 import { pseudonym } from "@/shared/domain";
 import type { Draft } from "@/shared/draft";
-import { errorMessage } from "@/shared/http";
+import { explain } from "@/shared/errors";
 import { ConsentStep } from "./consent-step";
 import { DetailsStep } from "./details-step";
 import { DraftPrompt } from "./draft-prompt";
@@ -41,7 +41,7 @@ interface Saved {
   /** Waits on this device. */
   queued: boolean;
   /** Only for users who may see it. */
-  result?: { analysis: CaptureResult; label: string } | undefined;
+  result?: CaptureResult | undefined;
 }
 
 function DraftNote() {
@@ -169,13 +169,9 @@ export default function CaptureClient() {
         result:
           maySeeAnalysis && analysis
             ? {
-                label: answers.label,
-                analysis: {
-                  a: toAnalysis(analysis, narrative, answers.language === "Maa" ? "maa" : "sw"),
-                  id: code,
-                  text: narrative,
-                  notes: analysis.cultural_context_notes || "",
-                },
+                a: toAnalysis(analysis, narrative, answers.language === "Maa" ? "maa" : "sw"),
+                text: narrative,
+                notes: analysis.cultural_context_notes || "",
               }
             : undefined,
       });
@@ -183,7 +179,7 @@ export default function CaptureClient() {
       clearForm();
       await drafts.clear(userId).catch(() => {});
     } catch (err) {
-      setError(errorMessage(err, t("submissionFailed")));
+      setError(explain(t, err, t("submissionFailed")));
     } finally {
       sending.current = false;
       setBusy(false);
@@ -214,11 +210,7 @@ export default function CaptureClient() {
               setStep("consent");
             }}
           />
-          {saved.result && (
-            <div className="card-soft mx-auto max-w-2xl p-4 sm:p-6">
-              <ResultPanel result={saved.result.analysis} groundTruth={saved.result.label} />
-            </div>
-          )}
+          {saved.result && <ResultPanel result={saved.result} />}
         </div>
       );
     if (step === "story" && consent)

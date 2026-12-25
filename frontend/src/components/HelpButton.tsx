@@ -17,10 +17,12 @@ export function HelpButton() {
       <button
         type="button"
         onClick={() => dialog.current?.showModal()}
-        className="inline-flex min-h-12 items-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
+        aria-label={t("helpButton")}
+        className="inline-flex items-center gap-2 rounded-full bg-primary px-3 text-sm font-semibold text-primary-foreground sm:px-4"
       >
-        <LifeBuoy aria-hidden className="h-5 w-5 shrink-0" />
-        {t("helpButton")}
+        <LifeBuoy aria-hidden className="hidden h-5 w-5 shrink-0 sm:block" />
+        <span className="xl:hidden">{t("helpShort")}</span>
+        <span className="hidden xl:inline">{t("helpButton")}</span>
       </button>
       <dialog
         ref={dialog}

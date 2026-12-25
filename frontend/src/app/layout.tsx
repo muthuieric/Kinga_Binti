@@ -1,19 +1,19 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 
 import "../styles.css";
 import { AppShell } from "@/components/AppShell";
+import { palette } from "@/shared/palette";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
-  title: "Kinga Binti — Community Narrative Monitor",
-  description:
-    "Bilingual, consent-first AI for monitoring FGM and child marriage signals in Narok and Kajiado.",
+  title: "Kinga Binti",
+  description: "Community stories from Narok and Kajiado, recorded with consent to protect girls.",
   metadataBase: new URL("https://kingabinti.example.com"),
   openGraph: {
     type: "website",
-    title: "Kinga Binti — Community Narrative Monitor",
+    title: "Kinga Binti",
     description:
-      "Bilingual, consent-first AI for monitoring FGM and child marriage signals in Narok and Kajiado.",
+      "Community stories from Narok and Kajiado, recorded with consent to protect girls.",
   },
   twitter: {
     card: "summary_large_image",
@@ -25,6 +25,8 @@ export const metadata: Metadata = {
   },
   manifest: "/manifest.json",
 };
+
+export const viewport: Viewport = { themeColor: palette.background };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

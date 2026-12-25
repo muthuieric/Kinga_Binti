@@ -2,9 +2,8 @@ import { pageMetadata } from "@/lib/metadata";
 import TranslateClient from "./client";
 
 export const metadata = pageMetadata(
-  "English to Maa translator — Kinga Binti",
-  "Draft awareness messages in Maa from English, for review by a Maa speaker.",
-  "Draft awareness messages in Maa from English.",
+  "Translate — Kinga Binti",
+  "Drafts of outreach messages in Maa, Kiswahili and English, to be checked by a speaker.",
 );
 
 export default function Translate() {

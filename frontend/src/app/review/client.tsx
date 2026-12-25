@@ -11,7 +11,8 @@ import { queryKeys, useReviewQueue } from "@/hooks/use-queries";
 import { api } from "@/lib/api";
 import { optionLabel, useT } from "@/lib/i18n";
 import { LABELS, REVIEW_NOTES_MAX_CHARS, STANCES, kenyanDay, pseudonym } from "@/shared/domain";
-import { HttpError, errorMessage } from "@/shared/http";
+import { explain } from "@/shared/errors";
+import { HttpError } from "@/shared/http";
 import type { QueueItem, ReviewResult, ReviewState, Stance } from "@/shared/types";
 import { primaryButton, secondaryButton } from "../capture/step-frame";
 
@@ -104,7 +105,7 @@ function Story({
       for (const queryKey of [queryKeys.narratives, queryKeys.stats, queryKeys.validationReport])
         void queryClient.invalidateQueries({ queryKey });
     } catch (e) {
-      setError(`${t("reviewNotSaved")} ${errorMessage(e, "")}`);
+      setError(`${t("reviewNotSaved")} ${explain(t, e)}`);
       setGone(e instanceof HttpError && [404, 409].includes(e.status));
     } finally {
       setBusy(false);

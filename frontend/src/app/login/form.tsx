@@ -5,7 +5,7 @@ import { Field, FormError, PasswordField, fieldClass, submitClass } from "@/comp
 import { useAuth } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { nextPage, openPage } from "@/lib/pages";
-import { errorMessage } from "@/shared/http";
+import { explain } from "@/shared/errors";
 
 export function LoginForm() {
   const { user, error: serverError, login } = useAuth();
@@ -29,7 +29,7 @@ export function LoginForm() {
     try {
       await login(email, password);
     } catch (err) {
-      setError(errorMessage(err, t("loginFailed")));
+      setError(explain(t, err, t("loginFailed")));
     } finally {
       setBusy(false);
     }

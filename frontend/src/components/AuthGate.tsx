@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
+import { localize } from "@/shared/errors";
 import { canOpen, isPublic } from "@/lib/pages";
 import { ChangePassword } from "./ChangePassword";
 
@@ -39,8 +40,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return (
       <div role="alert" className={box}>
         <h1 className="font-display text-2xl">{t("loginUnknown")}</h1>
-        <p className="mt-2 mb-4 text-sm text-muted-foreground">{error}</p>
-        <button onClick={retry} className="rounded-full border px-4 py-2 text-sm">
+        <p className="mt-2 mb-4 text-sm text-muted-foreground">{localize(t, error)}</p>
+        <button onClick={retry} className="rounded-full border px-6">
           {t("tryAgain")}
         </button>
       </div>

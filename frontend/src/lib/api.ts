@@ -1,4 +1,5 @@
 import { createApi } from "@/shared/api";
+import { TIMEOUT, UNREACHABLE } from "@/shared/errors";
 import { HttpError, createRequest } from "@/shared/http";
 
 declare global {
@@ -42,8 +43,8 @@ const connection = {
   baseUrl: apiBase(),
   credentials: "include" as const,
   defaultTimeoutMs: 30_000,
-  timeoutMessage:
-    "The server did not answer in time. If you were saving something, check whether it was saved before you try again.",
+  timeoutMessage: TIMEOUT,
+  networkErrorMessage: UNREACHABLE,
 };
 const sessionApi = createApi(createRequest(connection));
 const request = createRequest({

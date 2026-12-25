@@ -3,10 +3,11 @@
 import { useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
-import { errorMessage } from "@/shared/http";
+import { explain } from "@/shared/errors";
+import { FormError } from "./form-fields";
 import { ChangePassword } from "./ChangePassword";
 
-const item = "whitespace-nowrap text-xs text-muted-foreground underline-offset-2 hover:underline";
+const item = "rounded-full border bg-card px-5 text-sm font-medium hover:bg-muted";
 
 export function AccountMenu() {
   const { user, logout } = useAuth();
@@ -22,35 +23,31 @@ export function AccountMenu() {
     try {
       await logout();
     } catch (e) {
-      setError(`${t("stillLoggedIn")} ${errorMessage(e, "")}`);
+      setError(`${t("stillLoggedIn")} ${explain(t, e)}`);
     }
   };
 
   return (
-    <div className="flex items-center gap-3">
-      <span className="hidden text-right text-xs leading-tight sm:block">
-        <b className="block max-w-40 truncate">{user.full_name}</b>
-        <span className="text-muted-foreground">{t(`role_${user.role}`)}</span>
-      </span>
-      {!user.must_change_password && (
-        <button
-          className={item}
-          onClick={() => {
-            setOpened((n) => n + 1);
-            dialog.current?.showModal();
-          }}
-        >
-          {t("password")}
+    <div className="space-y-3">
+      <p>{t("loggedInAs", { name: user.full_name, role: t(`role_${user.role}`) })}</p>
+      <div className="flex flex-wrap gap-2">
+        {!user.must_change_password && (
+          <button
+            type="button"
+            className={item}
+            onClick={() => {
+              setOpened((n) => n + 1);
+              dialog.current?.showModal();
+            }}
+          >
+            {t("changePassword")}
+          </button>
+        )}
+        <button type="button" className={item} onClick={leave}>
+          {t("logout")}
         </button>
-      )}
-      <button className={item} onClick={leave}>
-        {t("logout")}
-      </button>
-      {error && (
-        <span role="alert" className="text-xs text-destructive">
-          {error}
-        </span>
-      )}
+      </div>
+      <FormError>{error}</FormError>
       {!user.must_change_password && (
         <dialog
           ref={dialog}
@@ -61,7 +58,7 @@ export function AccountMenu() {
             <p className="font-display text-xl">{t("changePassword")}</p>
             <button
               onClick={() => dialog.current?.close()}
-              className="rounded-full border px-3 py-1 text-sm"
+              className="rounded-full border px-5 text-sm"
             >
               {t("close")}
             </button>

@@ -110,7 +110,8 @@ it("logs in, shows the page and forgets everything on logout", async () => {
   expect({ ...localStorage, ...sessionStorage }).toEqual({});
 
   path = "/explorer";
-  fireEvent.click(await screen.findByRole("button", { name: "Log out" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Menu" }));
+  fireEvent.click(screen.getByRole("button", { name: "Log out" }));
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login?next=%2Fexplorer"));
   expect(view.container).not.toHaveTextContent("me@example.org");
 });
@@ -156,18 +157,32 @@ it("asks for a new password before anything else", async () => {
   expect(auth.changePassword).toHaveBeenCalledWith("temporary one", "my own password");
 });
 
-const WORKER = ["/", "/dashboard", "/capture", "/translate", "/explorer"];
-const PAGES = [...WORKER.slice(0, 4), "/review", "/explorer", "/map", "/validation"];
-it.each<[Role, string[]]>([
-  ["field_worker", WORKER],
-  ["reviewer", PAGES],
-  ["coordinator", [...PAGES, "/ethics"]],
-  ["admin", [...PAGES, "/ethics", "/admin/users"]],
-])("shows a %s only the pages of that role", (role, allowed) => {
+const PAGES = ["/", "/translate", "/capture", "/explorer", "/dashboard"];
+const REPORTS = [...PAGES, "/review", "/map", "/validation"];
+it.each<[Role, string[], string[]]>([
+  ["field_worker", ["/capture", "/explorer"], PAGES],
+  ["reviewer", ["/review", "/explorer", "/map", "/validation"], REPORTS],
+  ["coordinator", ["/dashboard", "/explorer", "/map", "/review"], [...REPORTS, "/ethics"]],
+  [
+    "admin",
+    ["/dashboard", "/admin/users", "/ethics", "/explorer"],
+    [...REPORTS, "/ethics", "/admin/users"],
+  ],
+])("a %s sees the main pages, and all others only in the menu", (role, main, all) => {
   stubFetch(() => jsonResponse({}));
   renderWithQuery(<AppShell>content</AppShell>, { role });
-  const links = within(screen.getAllByRole("navigation")[0]!).getAllByRole("link");
-  expect(links.map((l) => l.getAttribute("href"))).toEqual(allowed);
+  const links = (nav: HTMLElement) =>
+    within(nav)
+      .getAllByRole("link")
+      .map((l) => l.getAttribute("href"));
+  expect(links(screen.getByRole("navigation"))).toEqual(main);
+  const menu = screen.getByRole("button", { name: "Menu" });
+  fireEvent.click(menu);
+  const more = links(screen.getByRole("navigation", { name: "More" }));
+  expect([...main, ...more].sort()).toEqual([...all].sort());
+  fireEvent.keyDown(screen.getByRole("button", { name: "Log out" }), { key: "Escape" });
+  expect(screen.queryByRole("button", { name: "Log out" })).not.toBeInTheDocument();
+  expect(menu).toHaveFocus();
 });
 
 it("explains a page that the role may not open", () => {
@@ -274,17 +289,32 @@ it("admins add, change and deactivate users, but not themselves", async () => {
   const mine = within(screen.getByRole("listitem", { name: "me@example.org" }));
   expect(mine.queryByRole("button")).not.toBeInTheDocument();
 
-  fireEvent.change(row.getByRole("combobox"), { target: { value: "coordinator" } });
-  await waitFor(() => expect(row.getByRole("button", { name: "Deactivate" })).toBeEnabled());
+  const answer = (name: string) =>
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name }));
+  const choose = () =>
+    fireEvent.change(row.getByRole("combobox"), { target: { value: "coordinator" } });
+  choose();
+  expect(screen.getByRole("dialog")).toHaveTextContent(
+    "ana@example.org changes from Reviewer to Coordinator.",
+  );
+  answer("Cancel");
+  expect(row.getByRole("combobox")).toHaveValue("reviewer");
+  expect(sent).toEqual([]);
+  choose();
+  answer("Change role");
+  await waitFor(() => expect(row.getByRole("combobox")).toHaveValue("coordinator"));
   fireEvent.click(row.getByRole("button", { name: "Deactivate" }));
+  expect(sent).toHaveLength(1);
+  answer("Deactivate");
   expect(await row.findByRole("button", { name: "Activate" })).toBeEnabled();
   fireEvent.click(row.getByRole("button", { name: "Set temporary password" }));
+  answer("Set temporary password");
   const shown = (await screen.findByRole("status")).querySelector("code")!.textContent!;
   expect(shown).toMatch(/^[a-z2-9]{16}$/);
 
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.org" } });
   fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "New" } });
-  fireEvent.click(screen.getByRole("button", { name: "Add user" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add a user" }));
   await waitFor(() => expect(sent).toHaveLength(4));
   expect(sent.slice(0, 3)).toEqual([
     ["PATCH /users/u2", { role: "coordinator" }],

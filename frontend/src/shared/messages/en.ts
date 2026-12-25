@@ -3,17 +3,18 @@ export const en = {
   // Navigation and header
   home: "Home",
   translate: "Translate",
-  dashboard: "Dashboard",
-  capture: "Capture",
+  dashboard: "Overview",
+  capture: "Record a story",
   explorer: "Stories",
   map: "Signals recorded",
   validation: "Accuracy",
-  ethics: "Ethics ledger",
+  ethics: "Consent records",
   users: "Users",
   online: "Online",
   offline: "Offline",
-  tagline: "Community Narrative Monitor",
-  footer: "Narok & Kajiado Counties · Consent-first · Research aid — human review required",
+  tagline: "Stories from the community",
+  footer:
+    "Narok & Kajiado Counties · Consent comes first · The app only marks words, people decide",
   maaNotice:
     "The Maa texts are drafts that no Maa speaker has checked yet. Everything else is shown in Kiswahili.",
 
@@ -106,20 +107,19 @@ export const en = {
   cat_none: "No signal",
 
   // Capture
-  captureEyebrow: "Record a story",
   captureTitle: "Record a story",
   narrativeLanguage: "Language of the story",
   narrative: "Story",
   narrativePlaceholder: "Write what they tell you. Leave out names.",
   oralCapture: "Record voice",
   stopRecording: "Stop recording",
-  transcribing: "Transcribing on your server…",
+  transcribing: "Turning speech into text on your server…",
   transcribed: "Written down ✓ Check the text before you go on.",
   noSpeech: "Recorded, but no speech was recognised",
-  notTranscribed: "Not transcribed. {reason} You can also type the narrative.",
-  transcribeAgain: "Transcribe again",
+  notTranscribed: "The recording was not turned into text. {reason} You can also type the story.",
+  transcribeAgain: "Try the recording again",
   recordingPrivacy:
-    "Recordings are transcribed on the Kinga Binti server only, and are not kept there.",
+    "Recordings are turned into text on the Kinga Binti server only, and are not kept there.",
   ageBand: "Age band",
   gender: "Gender",
   subCounty: "Sub-county",
@@ -135,20 +135,13 @@ export const en = {
   saved: "Saved",
   savedOnServer: "The story is stored. The form is empty again.",
   recordAnother: "Record another",
-  viewOverview: "Classification overview",
-  viewExplain: "Explainable AI",
-  predictedPattern: "Predicted practice pattern",
-  stance: "Discourse stance",
+  stance: "The app's guess of the stance",
   stance_opposition: "Opposition",
   stance_review: "Needs review",
   stance_descriptive: "Descriptive",
   groundTruth: "About",
-  confidence: "confidence",
-  scoreBreakdown: "Confidence score breakdown",
-  consentNotes: "Qualitative consent notes (XAI)",
-  consentRecorded: "Consent recorded on the server; narrative pseudonymised as {id}.",
-  markersFound: "Detected cultural & dialect markers (trilingual)",
-  noMarkers: "No dialect markers detected.",
+  scoreBreakdown: "Keyword scores",
+  noMarkers: "The app noticed no keywords.",
 
   // Narratives waiting to be sent
   queued: "waiting to be sent",
@@ -163,7 +156,7 @@ export const en = {
   notAccepted: "Not accepted:",
   deleteForGood: "Delete for good",
   deleteWarning:
-    "It is deleted from this browser and cannot be recovered. If it may have reached the server already, withdraw consent in the Explorer too.",
+    "It is deleted from this device and cannot be recovered. If it may have reached the server already, withdraw consent on the Stories page too.",
   savedTitle: "Saved offline — waiting to send",
   savedHint:
     "The story is encrypted on this device. It is sent when the server can be reached again.",
@@ -208,26 +201,18 @@ export const en = {
   withdrawConfirmRef: "This permanently deletes the story {ref}. Continue?",
   withdrawYes: "Yes, delete it",
   withdrawing: "Withdrawing…",
-  withdrawFailed: "Withdrawal not completed.",
+  withdrawFailed: "Consent was not withdrawn. The story may still be stored. Please try again.",
   notConfirmed: "The server did not confirm it.",
 
   // Dashboard
-  dashEyebrow: "Role 03 · Coordinator",
-  dashTitle: "Hear the community early. Act before harm happens.",
+  dashTitle: "What the community has told us",
   dashDesc:
-    "Kinga Binti classifies Swahili and Maa narratives for early signals of ukeketaji and ndoa za mapema — consent-first and explainable.",
-  captureNarrative: "Capture a narrative",
-  viewMap: "View risk map",
-  explorerCard: "Search & export stories",
-  mapCard: "Where signs are growing",
-  validationCard: "How accurate the app is",
-  ethicsCard: "Consent records",
-  workflow: "Workflow",
-  step_consent: "Consent gate",
-  step_nlp: "Bilingual NLP",
-  step_explain: "Explain",
-  step_validate: "Validate",
-  step_export: "Explore & export",
+    "Stories are recorded with consent, read by reviewers and counted here. The app only marks words linked to cutting and child marriage. People decide what a story means.",
+  explorerCard: "Find and open stories",
+  mapCard: "What reviewers found, by sub-county",
+  validationCard: "How often the app's guess is right",
+  ethicsCard: "Consent given and withdrawn",
+  workflow: "How a story moves through the app",
   what_narratives: "stories",
   what_statistics: "statistics",
   what_accuracy: "the accuracy figures",
@@ -301,7 +286,7 @@ export const en = {
     "This phone has no screen lock, so anyone holding it can open the app. Set one in the phone's settings.",
   unlockPrompt: "Unlock to continue",
   unlockFailed: "Not unlocked. Try again.",
-  micDenied: "The microphone is not allowed. Allow it in the phone's settings, or write the story.",
+  micDenied: "The microphone is not allowed. Allow it in the settings, or write the story.",
   recFailed: "The recording did not work.",
 
   // Review
@@ -389,7 +374,6 @@ export const en = {
   technical: "Technical details",
   fullId: "Full ID",
   guessScore: "Keyword score",
-  guessStance: "The app's guess of the stance",
 
   // Stories
   reviewAnswer: "The reviewer's answer",
@@ -426,6 +410,148 @@ export const en = {
   accCardValue: "{k} of {n}",
   accCardSmall: "Too few to judge",
   accCardOk: "Stories compared",
+
+  // Pages and menu
+  menu: "Menu",
+  more: "More",
+  mainPages: "Main pages",
+  uiLanguage: "Language of the app",
+  helpShort: "Help now",
+  loggedInAs: "Logged in as {name}, {role}",
+  reviewCard: "Read stories and say what they are about",
+  flow_ask: "Ask for consent",
+  flow_record: "Record the story",
+  flow_mark: "The app marks words",
+  flow_review: "A reviewer reads it",
+  flow_count: "It is counted here",
+
+  // After saving
+  noticed: "What the app noticed",
+  noticedHint:
+    "Open this only when the narrator cannot see the screen. It is a match of keywords, not a finding.",
+
+  // Consent records
+  ethTitle: "Consent records",
+  ethDesc:
+    "Every story belongs to the community that shared it. This page shows what was recorded about consent. It is not proof that the law was followed.",
+  ethAsk: "Consent first",
+  ethAskText:
+    "The form stays locked until the worker confirms that the narrator agreed. Nobody checks this independently.",
+  ethCode: "A code instead of a name",
+  ethCodeText:
+    "The form does not ask for a name. The story, the age band, gender, sub-county and organisation are stored together. Names written into a story are stored with it.",
+  ethDelete: "Withdrawing deletes the story",
+  ethDeleteText:
+    "The story and its review are deleted from the app. The code and the times are kept. Backups expire later, and downloaded files must be deleted by hand.",
+  ethEmpty: "No consent records yet.",
+  ethNoDate: "no date",
+  ethSigned: "signature {code}…",
+  ethUnsigned: "not signed",
+  ethGone: "Consent withdrawn, story deleted",
+  ethCheck: "Check the records",
+  ethChecking: "Checking…",
+  ethNotChecked: "The records were not checked.",
+  check_intact:
+    "No signed record was changed or removed, as far as signatures can show. Only the newest records could be missing unnoticed.",
+  check_altered:
+    "The records were changed outside the app. Tell your admin, and compare them with a backup.",
+  check_other_key: "Some records were signed with another key, so they cannot be checked.",
+  check_unsigned: "There are no signed records yet, so there is nothing to check.",
+  what_consent: "the consent records",
+
+  // Users
+  usersDesc:
+    "Accounts of your organisation. New users replace the temporary password when they first log in.",
+  userAdd: "Add a user",
+  userAdding: "Adding…",
+  userNotAdded: "The account was not created.",
+  fullName: "Full name",
+  role: "Role",
+  roleOf: "Role of {email}",
+  userYou: "(you)",
+  userInactive: "Deactivated",
+  userLastLogin: "last login {day}",
+  userNeverLogin: "never logged in",
+  userSetPassword: "Set temporary password",
+  userDeactivate: "Deactivate",
+  userActivate: "Activate",
+  nothingChanged: "Nothing was changed.",
+  userRoleTitle: "Change this role?",
+  userRoleText:
+    "{email} changes from {from} to {to}. This decides which stories they can read, and applies at once.",
+  userRoleYes: "Change role",
+  userOffTitle: "Deactivate this account?",
+  userOffText:
+    "{email} is logged out at once and cannot log in. Stories already sent stay. Stories still waiting on their device cannot be sent until you activate the account again.",
+  userPasswordTitle: "Set a temporary password?",
+  userPasswordText:
+    "The current password of {email} stops working, and they are logged out everywhere.",
+  userHandover: "Temporary password for {email}",
+  userHandoverHint: "Pass it on privately. It is not shown again.",
+  done: "Done",
+  what_users: "the users",
+
+  // Translate
+  trDesc:
+    "Write an outreach message and get a draft in another language. Do not enter stories or names.",
+  trPair: "From and to",
+  trEnglish: "English",
+  trMessage: "Message in {language}",
+  trChars: "{n} of {max} characters",
+  trExamples: "Examples",
+  trGo: "Translate",
+  trBusy: "Translating. The first time can take several minutes…",
+  trResult: "Draft in {language}",
+  trNothing: "The draft appears here.",
+  trFailed: "No translation was made.",
+  trEmpty: "The server sent no text.",
+  trMaaDraft: "Draft: a Maa speaker must check this",
+  trDraft: "Draft made by a computer. Have someone who speaks the language check it.",
+  trWords:
+    "Single words from our word list. Nobody has checked them, and they are not a translation of the message.",
+  trCopy: "Copy",
+  trCopied: "Copied",
+  trNotCopied: "Not copied. Select the text and copy it yourself.",
+  trEngine: "Made by {engine} on your organisation's server.",
+
+  // Errors
+  pageBroken: "This page did not load",
+  pageBrokenHint: "Something went wrong. Try again, or go back to the start.",
+  goHome: "Go to the start",
+  errTimeout:
+    "The server did not answer in time. If you were saving something, check whether it was saved before you try again.",
+  errUnreachable: "The server cannot be reached. Check your connection.",
+  errStorage: "Stored stories could not be read or saved. Please try again later.",
+  errLogin: "The email or password is wrong.",
+  errLoginEnded: "Your login has ended. Please log in again.",
+  errTooMany: "Too many failed logins. Please try again later.",
+  errPassword: "The current password is wrong.",
+  errSamePassword: "The new password must be different.",
+  errEmailUsed: "This email is already in use.",
+  errRole: "Your role does not allow this.",
+  errReviewed: "Someone else has already reviewed this story.",
+  errStoryGone: "This story no longer exists.",
+  errWithdrawn: "Consent for this story was withdrawn, so it cannot be stored again.",
+  errTranslate: "Translation failed. Please try again.",
+  errTranscribe: "The recording could not be turned into text. Please try again.",
+  errNoAI: "This is not available on this server.",
+  errBusy: "The server is busy or its worker is not running. Please try again later.",
+
+  // Errors on the device
+  micUnavailable:
+    "Recording does not work in this browser, or the page is not secure (https). You can write instead.",
+  micMissing: "No microphone was found on this device.",
+  errNotSaved: "Not sent, and not saved on this device either. Keep this page open and try again.",
+  errNoEncryption: "This browser cannot keep encrypted stories (it needs https).",
+  errKeyGone: "The stories on this device can no longer be opened.",
+  errOldPassword:
+    "Wrong password. If it was changed since, enter the one you had when you saved them.",
+  errLoginOnce: "Log in once while you are online to make this possible.",
+  errNoDraft: "There is no draft on this device.",
+  errUnknown: "Something went wrong. Please try again.",
+
+  // Languages
+  trMaa: "Maa",
 } as const;
 
 export type Key = keyof typeof en;
