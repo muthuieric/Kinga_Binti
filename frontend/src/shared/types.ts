@@ -37,7 +37,8 @@ export interface SubmitResponse {
   narrative_id: string;
   /** "existing": an earlier attempt had already arrived. */
   status: "created" | "existing";
-  analysis: BackendAnalysis;
+  /** Null for field workers. */
+  analysis: BackendAnalysis | null;
 }
 
 /**

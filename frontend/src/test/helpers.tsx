@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 import { AuthContext, type Auth } from "@/lib/auth";
 import type { NarrativeRecord, Role, UserProfile } from "@/shared/types";
@@ -71,4 +71,24 @@ export function renderWithQuery(
       <AuthContext.Provider value={auth}>{ui}</AuthContext.Provider>
     </QueryClientProvider>,
   );
+}
+
+// --- The capture form ---
+
+export const TEXT = "Wazee wanasema ukeketaji";
+export const choose = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+export const giveConsent = () => fireEvent.click(screen.getByRole("checkbox"));
+export const save = () => fireEvent.click(screen.getByRole("button", { name: "Save narrative" }));
+
+/** Answers everything. The text has spaces around it, which must not be sent. */
+export function fillIn() {
+  giveConsent();
+  fireEvent.click(screen.getByRole("button", { name: "Kiswahili" }));
+  choose("Narrative", `  ${TEXT}\n`);
+  choose("Age band", "26–35");
+  choose("Gender", "Female");
+  choose("Sub-county", "Narok North");
+  choose("Source organisation", "Tareto Africa Trust");
+  choose("Ground-truth annotation", "Not sure");
 }

@@ -68,10 +68,10 @@ export const sw: Record<Key, string> = {
   cat_other: "Mila nyingine yenye madhara",
   cat_none: "Hakuna ishara",
 
-  captureEyebrow: "Hatua ya 1 · Rekodi",
+  captureEyebrow: "Rekodi",
   captureTitle: "Rekodi simulizi ya jamii",
   captureDesc:
-    "Andika au rekodi simulizi ya jamii kwa Kiingereza, Kiswahili au Kimaa. Seva huichambua na kuihifadhi pamoja na kumbukumbu ya ridhaa.",
+    "Omba ridhaa kwanza. Kisha andika au rekodi simulizi kwa Kiingereza, Kiswahili au Kimaa.",
   narrativeLanguage: "Lugha ya simulizi",
   narrative: "Simulizi",
   narrativePlaceholder: "Andika au rekodi simulizi hapa…",
@@ -91,14 +91,28 @@ export const sw: Record<Key, string> = {
   consentGiven: "Ridhaa imetolewa kwa ufahamu.",
   consentText:
     "Msimulizi anaelewa jinsi simulizi itakavyotumika na anaweza kuondoa ridhaa wakati wowote.",
+  stepConsent: "1. Ridhaa",
+  stepNarrative: "2. Simulizi",
+  lockedUntilConsent: "Huwezi kuandika wala kurekodi hadi uthibitishe ridhaa.",
+  choose: "Chagua…",
+  languageFirst: "Chagua lugha ya simulizi kabla ya kurekodi.",
+  pleaseAnswer: "Bado hujajaza: {fields}.",
   consentRequired:
     "Ridhaa inahitajika — hakuna kinachohifadhiwa au kuchambuliwa bila ridhaa ya msimulizi.",
   narrativeRequired: "Tafadhali andika au rekodi simulizi kwanza.",
   submissionFailed: "Imeshindwa kutuma",
-  analyse: "Chambua simulizi",
-  analysing: "Inachambua…",
-  awaiting: "Inasubiri simulizi",
-  awaitingHint: "Matokeo, maneno yaliyotambuliwa na kiwango cha uhakika vitaonekana hapa.",
+  saveNarrative: "Hifadhi simulizi",
+  saved: "Imehifadhiwa",
+  savedOnServer: "Simulizi imehifadhiwa, na fomu iko tupu tena.",
+  reference: "Nambari ya kumbukumbu",
+  nextSteps: "Hatua zinazofuata",
+  nextReference:
+    "Msimulizi akitaka, mwandikie nambari ya kumbukumbu. Muulize kwanza kama ni salama kwake kukaa nayo.",
+  nextWithdraw:
+    "Mkumbushe kuwa anaweza kuondoa ridhaa wakati wowote, kupitia kwako au shirika lako. Nambari hiyo husaidia kupata simulizi yake.",
+  nextReview: "Wakaguzi wa shirika lako sasa wanaweza kuisoma.",
+  nextReviewLater: "Wakaguzi wa shirika lako wataweza kuisoma ikishatumwa.",
+  recordAnother: "Rekodi nyingine",
   viewOverview: "Muhtasari wa uainishaji",
   viewExplain: "Ufafanuzi wa AI",
   predictedPattern: "Aina iliyotambuliwa",
@@ -128,8 +142,7 @@ export const sw: Record<Key, string> = {
   deleteWarning:
     "Itafutwa kwenye kivinjari hiki na haiwezi kurejeshwa. Ikiwa huenda tayari ilifika kwenye seva, ondoa ridhaa kwenye Hifadhi pia.",
   savedTitle: "Imehifadhiwa kwenye kivinjari hiki",
-  savedHint:
-    "Seva haipatikani. Simulizi imesimbwa hapa na itatumwa na kuchambuliwa utakapokuwa mtandaoni tena.",
+  savedHint: "Seva haipatikani. Simulizi imesimbwa hapa na itatumwa utakapokuwa mtandaoni tena.",
 
   archive: "Hifadhi",
   explorerTitle: "Hifadhi ya simulizi",

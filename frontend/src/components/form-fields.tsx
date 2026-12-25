@@ -1,5 +1,5 @@
 export const fieldClass =
-  "w-full rounded-xl border bg-card px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring";
+  "w-full rounded-xl border bg-card px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring aria-invalid:border-destructive";
 
 const smallLabel = "mb-1 text-xs font-medium text-muted-foreground";
 const largeLabel = "mb-2 text-sm font-medium";
@@ -22,8 +22,12 @@ export function Field({ label, large = false, children }: FieldProps) {
 interface SelectFieldProps {
   label: string;
   large?: boolean;
+  /** "" while nothing is chosen. */
   value: string;
   options: readonly string[];
+  /** Shown while nothing is chosen. Cannot be chosen again. */
+  placeholder?: string;
+  invalid?: boolean;
   /** What to show for an option. The value stays the same. */
   format?: (option: string) => string;
   onChange: (value: string) => void;
@@ -34,6 +38,8 @@ export function SelectField({
   large = false,
   value,
   options,
+  placeholder,
+  invalid,
   format = (option) => option,
   onChange,
 }: SelectFieldProps) {
@@ -41,10 +47,16 @@ export function SelectField({
     <Field label={label} large={large}>
       <select
         aria-label={label}
+        aria-invalid={invalid}
         className={fieldClass}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
+        {placeholder && (
+          <option value="" disabled>
+            {placeholder}
+          </option>
+        )}
         {options.map((o) => (
           <option key={o} value={o}>
             {format(o)}

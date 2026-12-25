@@ -70,10 +70,10 @@ export const en = {
   cat_none: "No signal",
 
   // Capture
-  captureEyebrow: "Step 1 · Capture",
+  captureEyebrow: "Capture",
   captureTitle: "Record a community narrative",
   captureDesc:
-    "Type or record a community narrative in English, Swahili or Maa. The backend classifies it and stores it with a record of the consent.",
+    "Ask for consent first. Then type or record the narrative in English, Swahili or Maa.",
   narrativeLanguage: "Narrative language",
   narrative: "Narrative",
   narrativePlaceholder: "Type or record the narrative here…",
@@ -93,13 +93,27 @@ export const en = {
   groundTruthAnnotation: "Ground-truth annotation",
   consentGiven: "Informed consent given.",
   consentText: "The narrator understands how this is used and can withdraw at any time.",
+  stepConsent: "1. Consent",
+  stepNarrative: "2. The narrative",
   consentRequired: "Consent required — nothing is stored or analysed without informed consent.",
+  lockedUntilConsent: "Typing and recording are locked until consent is ticked.",
+  choose: "Choose…",
+  languageFirst: "Choose the narrative language before you record.",
+  pleaseAnswer: "Still missing: {fields}.",
   narrativeRequired: "Please enter or transcribe the narrative first.",
   submissionFailed: "Submission failed",
-  analyse: "Analyse narrative",
-  analysing: "Analysing…",
-  awaiting: "Awaiting narrative",
-  awaitingHint: "Results, highlighted terms and confidence appear here.",
+  saveNarrative: "Save narrative",
+  saved: "Saved",
+  savedOnServer: "The narrative is stored, and the form is empty again.",
+  reference: "Reference",
+  nextSteps: "Next steps",
+  nextReference:
+    "If the narrator wants it, write the reference down for them. Ask first whether it is safe for them to keep it.",
+  nextWithdraw:
+    "Remind them that they can withdraw consent at any time, through you or your organisation. The reference helps to find the narrative.",
+  nextReview: "Reviewers in your organisation can read it now.",
+  nextReviewLater: "Reviewers in your organisation can read it once it has been sent.",
+  recordAnother: "Record another",
   viewOverview: "Classification overview",
   viewExplain: "Explainable AI",
   predictedPattern: "Predicted practice pattern",
@@ -131,7 +145,7 @@ export const en = {
     "It is deleted from this browser and cannot be recovered. If it may have reached the server already, withdraw consent in the Explorer too.",
   savedTitle: "Saved in this browser",
   savedHint:
-    "The server cannot be reached. The narrative is encrypted here and will be sent and analysed when you are online again.",
+    "The server cannot be reached. The narrative is encrypted here and will be sent when you are online again.",
 
   // Explorer
   archive: "Archive",

@@ -13,6 +13,8 @@ export const PASSWORD_MIN_CHARS = 12;
 // What the apps offer to each role. The server decides on its own: see ACCESS in
 // backend/app/security.py and change both together.
 const ALLOWED = {
+  /** What the keywords suggest. The server does not send it to field workers at all. */
+  seeAnalysis: ["reviewer", "coordinator", "admin"],
   readReports: ["reviewer", "coordinator", "admin"],
   exportNarratives: ["coordinator", "admin"],
   readConsentLedger: ["coordinator", "admin"],

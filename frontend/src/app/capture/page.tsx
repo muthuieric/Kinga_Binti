@@ -5,7 +5,7 @@ import CaptureClient from "./client";
 
 export const metadata = pageMetadata(
   "Capture a narrative — Kinga Binti",
-  "Record a consented Swahili or Maa narrative and get an explainable classification.",
+  "Record a community narrative after the narrator has given consent.",
 );
 
 export default function Capture() {

@@ -30,7 +30,7 @@ export function PrimaryButton({ label, busy, disabled = busy, onPress }: {
   label: string; busy: boolean; disabled?: boolean; onPress: () => void;
 }) {
   return (
-    <Pressable style={[ui.button, disabled && ui.dimmed]} onPress={onPress} disabled={disabled}>
+    <Pressable style={[ui.button, disabled && ui.dimmed]} onPress={onPress} disabled={disabled} accessibilityRole="button">
       {busy ? <ActivityIndicator color={colors.primaryForeground} /> : <Text style={ui.buttonText}>{label}</Text>}
     </Pressable>
   );
@@ -38,14 +38,23 @@ export function PrimaryButton({ label, busy, disabled = busy, onPress }: {
 
 /** Single-choice chips. Memoised: pass a stable `options` and `onChange` to skip re-renders while typing. */
 function ChipGroupInner<T extends string>({ options, value, onChange }: {
-  options: readonly T[]; value: T; onChange: (value: T) => void;
+  options: readonly T[];
+  /** "" while nothing is chosen. */
+  value: T | '';
+  onChange: (value: T) => void;
 }) {
   return (
     <>
       {options.map((o) => {
         const active = o === value;
         return (
-          <Pressable key={o} onPress={() => onChange(o)} style={[ui.chip, active && ui.chipActive]}>
+          <Pressable
+            key={o}
+            onPress={() => onChange(o)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: active }}
+            style={[ui.chip, active && ui.chipActive]}
+          >
             <Text style={[ui.chipText, active && ui.chipTextActive]}>{o}</Text>
           </Pressable>
         );

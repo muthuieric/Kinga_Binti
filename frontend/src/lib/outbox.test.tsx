@@ -5,7 +5,16 @@ import { webcrypto } from "node:crypto";
 import { beforeEach, expect, it, vi } from "vitest";
 import CaptureClient from "@/app/capture/client";
 import { PendingBadge } from "@/components/OutboxPanel";
-import { authAs, jsonResponse, profile, renderWithQuery, stubFetch } from "@/test/helpers";
+import {
+  TEXT,
+  authAs,
+  fillIn,
+  jsonResponse,
+  profile,
+  renderWithQuery,
+  save,
+  stubFetch,
+} from "@/test/helpers";
 import type { NarrativeSubmission } from "@/shared/types";
 import { OutboxSync, outbox } from "./outbox";
 import {
@@ -20,7 +29,6 @@ import {
 } from "./outbox-store";
 
 const PASSWORD = "correct horse battery";
-const TEXT = "Wazee wanasema ukeketaji";
 const submission: NarrativeSubmission = {
   narrative: TEXT,
   language: "Swahili",
@@ -240,13 +248,11 @@ it("capture saves offline, shows what is waiting, and sends it on reconnect", as
     </>,
     { auth: authAs(profile()) },
   );
-  fireEvent.change(screen.getByLabelText("Narrative"), { target: { value: TEXT } });
-  fireEvent.click(screen.getByRole("checkbox"));
-  fireEvent.click(screen.getByRole("button", { name: "Analyse narrative" }));
+  fillIn();
+  save();
   expect(await screen.findByText("Saved in this browser")).toBeInTheDocument();
   expect(screen.getByText("1 waiting to be sent")).toBeInTheDocument();
-  expect(screen.getByLabelText("Narrative")).toHaveValue("");
-  expect(screen.getByRole("checkbox")).not.toBeChecked();
+  expect(screen.getByText(/^KB-NAR-/)).toBeInTheDocument();
   expect(screen.queryByText(TEXT)).not.toBeInTheDocument();
 
   const fetch = stubFetch(accept);

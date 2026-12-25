@@ -67,8 +67,6 @@ const LANGUAGE_CODE: Record<string, string> = { english: "en", swahili: "sw", ma
 export const languageCode = (language: string | undefined) =>
   LANGUAGE_CODE[(language ?? "").toLowerCase()] ?? (language || "—");
 
-export const DEFAULT_SOURCE_ORG = "Tareto Africa Trust";
-
 export const pseudonym = (narrativeId: string) => `KB-NAR-${narrativeId.slice(0, 8).toUpperCase()}`;
 
 /** 0.873 → 87 */
