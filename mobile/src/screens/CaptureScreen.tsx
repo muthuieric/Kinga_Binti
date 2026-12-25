@@ -9,7 +9,7 @@ import {
 } from '@shared/capture';
 import {
   AGE_BANDS, GENDERS, LABELS, NARRATIVE_LANGUAGES, NARRATIVE_MAX_CHARS, NARRATIVE_MIN_CHARS, SOURCE_ORG_MAX_CHARS,
-  SUB_COUNTY_NAMES, pseudonym, stanceKey, toCategory, toPercent,
+  SUB_COUNTY_NAMES, canRecordVoice, pseudonym, stanceKey, toCategory, toPercent,
 } from '@shared/domain';
 import type { Draft } from '@shared/draft';
 import { explain } from '@shared/errors';
@@ -291,6 +291,7 @@ export default function CaptureScreen() {
     setStep('details');
   };
 
+  const mayRecord = canRecordVoice(answers.language);
   const toggleRecording = () => {
     if (voice.state === 'recording') return void voice.stop(answers.language);
     if (!answers.language) return setError(t('languageFirst'));
@@ -391,15 +392,16 @@ export default function CaptureScreen() {
             <SecondaryButton
               destructive={voice.state === 'recording'}
               label={t(voice.state === 'recording' ? 'stopRecording' : 'oralCapture')}
-              disabled={voice.state === 'starting' || voice.transcript === 'busy'}
+              disabled={!mayRecord || voice.state === 'starting' || voice.transcript === 'busy'}
+              hint={mayRecord ? undefined : t('maaTypeStory')}
               onPress={toggleRecording}
             />
-            <Text style={ui.hint} accessibilityLiveRegion="polite">
-              {voice.transcript === 'busy' ? t('transcribing') : voice.transcript === 'done' ? t('transcribed') : voice.transcript === 'empty' ? t('noSpeech') : t('recordingPrivacy')}
+            <Text style={mayRecord ? ui.hint : ui.text} accessibilityLiveRegion="polite">
+              {!mayRecord ? t('maaTypeStory') : voice.transcript === 'busy' ? t('transcribing') : voice.transcript === 'done' ? t('transcribed') : voice.transcript === 'empty' ? t('noSpeech') : t('recordingPrivacy')}
             </Text>
           </Group>
-          <ErrorText>{voice.error}</ErrorText>
-          {voice.retry ? <SecondaryButton label={t('transcribeAgain')} disabled={voice.active} onPress={voice.retry} /> : null}
+          <ErrorText>{mayRecord ? voice.error : ''}</ErrorText>
+          {mayRecord && voice.retry ? <SecondaryButton label={t('transcribeAgain')} disabled={voice.active} onPress={voice.retry} /> : null}
           <ErrorText>{error}</ErrorText>
           <View style={ui.row}>
             <View style={ui.half}><SecondaryButton label={t('back')} disabled={voice.active} onPress={() => setStep('consent')} /></View>

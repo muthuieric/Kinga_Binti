@@ -16,7 +16,7 @@ from ..database import get_narrative_text
 from ..jobs import TooManyJobs, add_job, get_job
 from ..nlp.translator import check_availability
 from ..security import CurrentUser
-from .transcribe import read_upload
+from .transcribe import check_language, read_upload
 from .translate import BatchTranslationRequest, TranslationRequest
 
 router = APIRouter(prefix="/jobs", tags=["Jobs"])
@@ -76,6 +76,7 @@ def start_transcription(
     user: CurrentUser, audio: UploadFile = File(...), language: str = Form("english", pattern=r"^\w{0,20}$")
 ) -> JobStarted:
     """The result is what POST /api/transcribe returns. The recording is deleted afterwards."""
+    check_language(language)
     return _start(user, "transcribe", {"language": language}, read_upload(audio))
 
 

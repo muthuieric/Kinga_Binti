@@ -7,10 +7,8 @@ transcribed text. The apps use /api/jobs/transcribe instead, which cannot time o
 
 The model (~80 MB INT8) is downloaded on first request and cached locally.
 
-Supported source languages (passed as the 'language' form field):
-  english  → en
-  swahili  → sw
-  maa      → (no native faster-whisper support – falls back to auto-detect)
+Languages: english, swahili, or auto. Maa is refused: the model does not write it down well enough, and
+what it makes up instead would look like a narrator's words.
 """
 
 from __future__ import annotations
@@ -44,16 +42,36 @@ router = APIRouter(prefix="/transcribe", tags=["Speech to Text"])
 _worker = AIWorker("transcriber")
 
 # ---------------------------------------------------------------------------
-# faster-whisper language map
+# Languages
 # ---------------------------------------------------------------------------
-_LANG_MAP: Dict[str, str] = {
+_LANG_MAP: Dict[str, Optional[str]] = {
     "english": "en",
     "en": "en",
     "swahili": "sw",
     "sw": "sw",
-    "maa": None,   # faster-whisper has no Maa support – use auto-detect
-    "auto": None,
+    "auto": None,  # the model guesses
 }
+_MAA = {"maa", "mas", "maasai", "masai", "kimaa"}
+# The apps know this sentence and translate it: frontend/src/shared/errors.ts.
+MAA_REFUSED = "The app cannot turn spoken Maa into text yet. Please type the story."
+
+
+def _known_language(language: Optional[str]) -> str:
+    """The name as in _LANG_MAP. An unknown one must not end up as a guess of the model."""
+    name = (language or "auto").lower().strip()
+    if name in _MAA:
+        raise InvalidAudio(MAA_REFUSED)
+    if name not in _LANG_MAP:
+        raise InvalidAudio("Unknown language: use english, swahili or auto.")
+    return name
+
+
+def check_language(language: Optional[str]) -> None:
+    """For the routes: answers 400 before the recording is read."""
+    try:
+        _known_language(language)
+    except InvalidAudio as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
 
 # ---------------------------------------------------------------------------
@@ -156,9 +174,9 @@ def _transcribe_sync(audio_bytes: bytes, language: Optional[str]) -> str:
 
 
 def transcribe_recording(audio_bytes: bytes, language: Optional[str]) -> Dict[str, Any]:
-    lang_key = (language or "auto").lower().strip()
+    lang_key = _known_language(language)
     return {
-        "transcript": _transcribe_sync(audio_bytes, _LANG_MAP.get(lang_key)),  # None = auto-detect
+        "transcript": _transcribe_sync(audio_bytes, _LANG_MAP[lang_key]),
         "language": lang_key,
         "model": "faster-whisper-small-int8",
     }
@@ -194,15 +212,16 @@ async def transcribe_audio(
     audio: UploadFile = File(..., description="Audio file (webm/ogg/wav/mp4)"),
     language: Optional[str] = Form(
         default="english",
-        description="Source language: english | swahili | maa | auto",
+        description="Source language: english | swahili | auto",
     ),
 ) -> Dict[str, Any]:
     """
-    Transcribes uploaded audio using faster-whisper small (INT8).
+    Transcribes uploaded audio using faster-whisper small (INT8). Answers 400 for Maa.
 
     Returns:
         { "transcript": str, "language": str, "model": str }
     """
+    check_language(language)
     audio_bytes = await run_in_threadpool(read_upload, audio)
     try:
         return await _worker.run(transcribe_recording, audio_bytes, language)

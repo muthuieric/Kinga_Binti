@@ -28,6 +28,7 @@ const KNOWN: Record<string, Key> = {
   "Consent for this narrative was withdrawn, so it cannot be stored again.": "errWithdrawn",
   "Translation failed. Please try again.": "errTranslate",
   "Transcription failed. Please try again.": "errTranscribe",
+  "The app cannot turn spoken Maa into text yet. Please type the story.": "maaTypeStory",
   "This is not available on this server.": "errNoAI",
   "This could not be done.": "errUnknown",
   "This could not be done. Please try again.": "errUnknown",

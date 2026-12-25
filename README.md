@@ -34,7 +34,7 @@ Narratives can be entered in **English**, **Swahili (Kiswahili)** or **Maa**, ar
 ### Key capabilities
 
 - **Interface languages** — All pages of the web app and all screens of the phone app are in English and Kiswahili. The Kiswahili texts are drafts by the developers, and a Kiswahili speaker must check them before field use, above all those about consent, withdrawal and safeguarding. Maa has a few unchecked labels, marked as such on screen, and shows Kiswahili for the rest. See [Translating the interface](#translating-the-interface).
-- **Oral narrative capture** — In-browser recording with playback. Transcribed on your own server, never by the browser's speech recognition, which would send voices to a third party. Recordings are not kept.
+- **Oral narrative capture** — In-browser recording with playback. English and Kiswahili only; stories in Maa have to be typed, because no speech model writes Maa down well enough yet. Transcribed on your own server, never by the browser's speech recognition, which would send voices to a third party. Recordings are not kept.
 - **Words the app noticed** — Marked in the story, with their translations and weights.
 - **Field validation** — Automated comparison of NLP predictions against community annotations, with Cohen's Kappa and Macro F1.
 - **Stories and consent records** — Searchable stories with sub-county filters and a signed consent log.
@@ -71,7 +71,7 @@ One bar stays at the top of every page, with **Help now**, **Hide** and **Menu**
 Four screens, the same in the web and the phone app:
 
 1. **Consent.** Read the script aloud, in English or Kiswahili, and tap **Yes** or **No**. Nothing can be written or recorded before a yes. A later no deletes what was written.
-2. **Story.** Write it, or record the voice. Recordings are transcribed on your own server only and are not kept. If that fails, **Try the recording again** repeats it.
+2. **Story.** Write it, or record the voice (not for Maa: please type those). Recordings are transcribed on your own server only and are not kept. If that fails, **Try the recording again** repeats it.
 3. **Details.** Nothing is filled in except the sub-county and language you used last, which are remembered for each user on the device. "Under 18" shows a notice: the partner organisation has to confirm its policy before field use.
 4. **Saved.** Shows the withdrawal code and **Record another**. Giving the code to the narrator is optional.
 

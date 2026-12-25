@@ -169,6 +169,34 @@ it.each(["", "Maneno halisi ya msimulizi"])(
   },
 );
 
+it("asks for a typed story when the language is Maa, and never records", async () => {
+  const getUserMedia = vi.fn();
+  vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia } });
+  const fetch = stubFetch(() => jsonResponse({}));
+  renderWithQuery(<CaptureClient />);
+  await giveConsent();
+  const record = () => screen.getByRole("button", { name: "Record voice" });
+  const note = /cannot turn spoken Maa into text yet\. Please type the story/;
+  click("Kiswahili");
+  expect(record()).toBeEnabled();
+  expect(screen.queryByText(note)).not.toBeInTheDocument();
+
+  click("Maa");
+  expect(record()).toBeDisabled();
+  expect(record()).toHaveAccessibleDescription(note);
+  fireEvent.click(record());
+  expect(getUserMedia).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
+  // Typing works as before.
+  choose("Story", "Mfano wa kubuni wa simulizi.");
+  click("Next");
+  expect(await heading("Details")).toBeInTheDocument();
+  click("Back");
+
+  click("English");
+  expect(record()).toBeEnabled();
+});
+
 it("recordings go to our own server only, and a failed transcription can be repeated", async () => {
   const browserSpeech = vi.fn();
   vi.stubGlobal("SpeechRecognition", browserSpeech);

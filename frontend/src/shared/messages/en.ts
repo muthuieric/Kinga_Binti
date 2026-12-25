@@ -118,6 +118,7 @@ export const en = {
   transcribeAgain: "Try the recording again",
   recordingPrivacy:
     "Recordings are turned into text on the Kinga Binti server only, and are not kept there.",
+  maaTypeStory: "The app cannot turn spoken Maa into text yet. Please type the story.",
   ageBand: "Age band",
   gender: "Gender",
   subCounty: "Sub-county",

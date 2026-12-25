@@ -4,7 +4,12 @@ import { FormError, fieldClass } from "@/components/form-fields";
 import { RevealButton } from "@/components/StoryText";
 import { useT } from "@/lib/i18n";
 import { useReveal } from "@/lib/privacy";
-import { NARRATIVE_MAX_CHARS, NARRATIVE_MIN_CHARS, type NarrativeLanguage } from "@/shared/domain";
+import {
+  NARRATIVE_MAX_CHARS,
+  NARRATIVE_MIN_CHARS,
+  canRecordVoice,
+  type NarrativeLanguage,
+} from "@/shared/domain";
 import { StepFrame, primaryButton, secondaryButton } from "./step-frame";
 import type { Voice } from "./use-voice";
 
@@ -38,6 +43,7 @@ export function StoryStep({
   const [shown, setShown] = useReveal(true);
   const [error, setError] = useState("");
   const { state, transcript } = voice;
+  const mayRecord = canRecordVoice(language);
 
   const next = () => {
     if (!language) return setError(t("pleaseAnswer", { fields: t("narrativeLanguage") }));
@@ -109,7 +115,8 @@ export function StoryStep({
         <button
           type="button"
           onClick={toggleRecording}
-          disabled={state === "starting" || transcript === "busy"}
+          disabled={!mayRecord || state === "starting" || transcript === "busy"}
+          aria-describedby="voice-note"
           className={`btn w-full ${state === "recording" ? "btn-danger border-destructive" : "btn-secondary"}`}
         >
           {state === "recording" ? (
@@ -119,19 +126,25 @@ export function StoryStep({
           )}
           {t(state === "recording" ? "stopRecording" : "oralCapture")}
         </button>
-        {voice.audioUrl && <audio controls src={voice.audioUrl} className="h-12 w-full" />}
-        <p role="status" className="text-sm font-medium empty:hidden">
-          {transcript === "busy" && t("transcribing")}
-          {transcript === "done" && t("transcribed")}
-          {transcript === "empty" && t("noSpeech")}
-        </p>
-        <FormError>{voice.error}</FormError>
-        {voice.retry && (
-          <button type="button" onClick={voice.retry} className={secondaryButton}>
-            {t("transcribeAgain")}
-          </button>
+        {mayRecord && (
+          <>
+            {voice.audioUrl && <audio controls src={voice.audioUrl} className="h-12 w-full" />}
+            <p role="status" className="text-sm font-medium empty:hidden">
+              {transcript === "busy" && t("transcribing")}
+              {transcript === "done" && t("transcribed")}
+              {transcript === "empty" && t("noSpeech")}
+            </p>
+            <FormError>{voice.error}</FormError>
+            {voice.retry && (
+              <button type="button" onClick={voice.retry} className={secondaryButton}>
+                {t("transcribeAgain")}
+              </button>
+            )}
+          </>
         )}
-        <p className="type-meta">{t("recordingPrivacy")}</p>
+        <p id="voice-note" className={mayRecord ? "type-meta" : "text-sm font-medium"}>
+          {t(mayRecord ? "recordingPrivacy" : "maaTypeStory")}
+        </p>
       </div>
       <FormError>{error}</FormError>
       <div className="grid grid-cols-[2fr_3fr] gap-3">

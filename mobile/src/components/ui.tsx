@@ -60,8 +60,8 @@ export function PrimaryButton({ label, busy, disabled = busy, onPress }: {
   );
 }
 
-export function SecondaryButton({ label, disabled = false, onPress, destructive = false }: {
-  label: string; disabled?: boolean; onPress: () => void; destructive?: boolean;
+export function SecondaryButton({ label, disabled = false, onPress, destructive = false, hint }: {
+  label: string; disabled?: boolean; onPress: () => void; destructive?: boolean; /** For screen readers. */ hint?: string;
 }) {
   return (
     <Pressable
@@ -70,6 +70,8 @@ export function SecondaryButton({ label, disabled = false, onPress, destructive 
       ]}
       onPress={onPress}
       disabled={disabled}
+      accessibilityHint={hint}
+      accessibilityState={{ disabled }}
       accessibilityRole="button"
     >
       <Text style={[ui.buttonText, { color: destructive ? colors.destructive : colors.foreground }]}>{label}</Text>

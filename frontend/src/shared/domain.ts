@@ -64,6 +64,8 @@ export const MACRO_F1_TARGET = 0.75;
 export const GENDERS = ["Female", "Male", "Other", "Prefer not to say"] as const;
 export const NARRATIVE_LANGUAGES = ["English", "Swahili", "Maa"] as const;
 export type NarrativeLanguage = (typeof NARRATIVE_LANGUAGES)[number];
+/** The speech models do not know Maa and would make words up, so the server refuses it. */
+export const canRecordVoice = (language: NarrativeLanguage | "") => language !== "Maa";
 /** Exact names the backend stores and aggregates by; other spellings drop out of its heatmap. */
 export const SUB_COUNTY_NAMES = [
   "Narok North",

@@ -114,6 +114,9 @@ export const sw: Record<Key, string> = {
   transcribeAgain: "Jaribu rekodi tena",
   recordingPrivacy:
     "Rekodi hugeuzwa kuwa maandishi kwenye seva ya Kinga Binti pekee, na hazihifadhiwi huko.",
+  // DRAFT, for review: no Kiswahili speaker has checked this sentence yet.
+  maaTypeStory:
+    "Programu bado haiwezi kugeuza sauti ya Kimaa kuwa maandishi. Tafadhali andika simulizi.",
   ageBand: "Kundi la umri",
   gender: "Jinsia",
   subCounty: "Kaunti ndogo",
