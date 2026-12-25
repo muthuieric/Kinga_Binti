@@ -1,19 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { enableAppSwitcherProtectionAsync, usePreventScreenCapture } from 'expo-screen-capture';
-import { useAuth } from '../auth';
 import { useT } from '../i18n';
-import { askToUnlock, hasScreenLock, open, useLock } from '../lock';
+import { askToUnlock, hasScreenLock, useLock } from '../lock';
 
 const time = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 /** Says nothing about the app. */
 function NeutralScreen() {
   const { t } = useT();
-  const { retry } = useAuth();
   const [now, setNow] = useState(time);
   const [note, setNote] = useState('');
-  const [noScreenLock, setNoScreenLock] = useState(false);
 
   useEffect(() => {
     Keyboard.dismiss();
@@ -25,12 +22,9 @@ function NeutralScreen() {
 
   const unlock = async () => {
     setNote('');
-    if (await hasScreenLock()) {
-      if (!(await askToUnlock(t('unlockPrompt')))) setNote(t('unlockFailed'));
-    } else if (noScreenLock) {
-      retry(); // at least the login has to be valid still
-      open();
-    } else setNoScreenLock(true);
+    // Without a screen lock, whoever holds the phone could read the stories.
+    if (!(await hasScreenLock())) setNote(t('unlockHint'));
+    else if (!(await askToUnlock(t('unlockPrompt')))) setNote(t('unlockFailed'));
   };
 
   return (
@@ -39,7 +33,7 @@ function NeutralScreen() {
       <Pressable style={styles.button} onPress={unlock} accessibilityRole="button">
         <Text style={styles.buttonText}>{t('open')}</Text>
       </Pressable>
-      <Text style={styles.note} accessibilityLiveRegion="polite">{noScreenLock ? t('unlockHint') : note}</Text>
+      <Text style={styles.note} accessibilityLiveRegion="polite">{note}</Text>
     </View>
   );
 }

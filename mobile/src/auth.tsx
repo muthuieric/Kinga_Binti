@@ -5,7 +5,7 @@ import type { UserProfile } from '@shared/types';
 import {
   api, changePassword, loadProfile, login, logout, restoreTokens, saveProfile, setSignedOutHandler,
 } from './api/client';
-import { open } from './lock';
+import { hasScreenLock, open } from './lock';
 
 interface Auth {
   /** Undefined while loading, null when logged out. */
@@ -20,10 +20,11 @@ interface Auth {
   changePassword: (current: string, next: string) => Promise<void>;
 }
 
-// The password has just been entered, so there is no need to unlock.
+// The password has just been entered, so there is no need to unlock. A phone without a screen lock
+// stays covered, and says there what to do.
 const entered = async (session: Promise<UserProfile>) => {
   const user = await session;
-  open();
+  if (await hasScreenLock()) open();
   return user;
 };
 

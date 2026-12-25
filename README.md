@@ -83,7 +83,7 @@ Four screens, the same in the web and the phone app:
 
 - **Hide**, at the top of every page, shows a neutral screen with a clock. Entered text is kept, but stays covered until you tap **Show story**.
 - Lists and records cover story texts until you tap **Show story**.
-- The phone app is also covered when it leaves the screen and when it starts, and then asks for the phone's fingerprint, face, PIN or pattern. Without a screen lock it can only warn. Screenshots and screen recordings are blocked while someone is logged in.
+- The phone app is also covered when it leaves the screen and when it starts, and then asks for the phone's fingerprint, face, PIN or pattern. On a phone without a screen lock the app does not open, and says how to set one. Screenshots and screen recordings are blocked while someone is logged in.
 
 ### "Someone needs help now"
 

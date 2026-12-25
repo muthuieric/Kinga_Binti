@@ -282,7 +282,7 @@ export const en = {
 
   // Phone app
   unlockHint:
-    "This phone has no screen lock, so anyone holding it can open the app. Set one in the phone's settings.",
+    "This phone has no screen lock. To protect what is on it, set a PIN, pattern or password in the phone's settings. Then come back and press “Open”.",
   unlockPrompt: "Unlock to continue",
   unlockFailed: "Not unlocked. Try again.",
   micDenied: "The microphone is not allowed. Allow it in the settings, or write the story.",

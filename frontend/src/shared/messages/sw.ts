@@ -277,7 +277,7 @@ export const sw: Record<Key, string> = {
 
   // Phone app
   unlockHint:
-    "Simu hii haina kifunga skrini, kwa hivyo yeyote aliyeishika anaweza kufungua programu. Weka kifunga skrini kwenye mipangilio ya simu.",
+    "Simu hii haina kifunga skrini. Ili kulinda yaliyomo, weka PIN, mchoro au nenosiri kwenye mipangilio ya simu. Kisha rudi hapa na ubonyeze “Fungua”.",
   unlockPrompt: "Fungua ili uendelee",
   unlockFailed: "Haikufunguka. Jaribu tena.",
   micDenied: "Maikrofoni hairuhusiwi. Iruhusu kwenye mipangilio, au andika simulizi.",
