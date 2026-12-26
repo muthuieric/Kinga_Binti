@@ -23,6 +23,8 @@ const ALLOWED = {
   readConsentLedger: ["coordinator", "admin"],
   /** Field workers only for the narratives they recorded, which are the only ones they see. */
   withdrawConsent: ["field_worker", "coordinator", "admin"],
+  /** Trial: searching public sources, and deleting what was found. */
+  collectOnline: ["coordinator", "admin"],
   manageUsers: ["admin"],
 } satisfies Record<string, Role[]>;
 export type Action = keyof typeof ALLOWED;

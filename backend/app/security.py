@@ -90,6 +90,13 @@ ACCESS = {
     ("POST", "/api/ethics/withdraw-consent/{narrative_id}"): {FIELD_WORKER, COORDINATOR, ADMIN},
     ("GET", "/api/lexicon"): EVERYONE,
     ("POST", "/api/lexicon/term"): {ADMIN},  # shared by all organizations
+    # Trial: public posts and news, see routers/online.py.
+    ("GET", "/api/online"): REVIEWERS,
+    ("GET", "/api/online/summary"): REVIEWERS,
+    ("POST", "/api/online/{item_id}/review"): REVIEWERS,
+    ("POST", "/api/online/{item_id}/remove"): COORDINATORS,
+    ("POST", "/api/online/collect"): COORDINATORS,
+    ("POST", "/api/online/remove-all"): COORDINATORS,
     ("GET", "/api/translate/status"): EVERYONE,
     ("GET", "/api/transcribe/status"): EVERYONE,
     ("POST", "/api/jobs/translate"): EVERYONE,

@@ -220,6 +220,50 @@ export interface ConsentLedgerEntry {
 /** See backend/app/consent_log.py. */
 export type LedgerCheck = "intact" | "altered" | "other_key" | "unsigned";
 
+/** Trial: public posts and news. See backend/app/routers/online.py. */
+export type OnlineSource = "sample" | "news" | "gdelt" | "youtube";
+export type OnlineTopic = "fgm" | "child_marriage";
+
+export interface OnlineSummary {
+  keep_days: number;
+  /** Whether real sources may be asked at all. */
+  live: boolean;
+  sources: { source: OnlineSource; ready: boolean }[];
+  total: number;
+  reviewed: number;
+  by_source: Partial<Record<OnlineSource, number>>;
+  by_label: Record<string, number>;
+  by_stance: Partial<Record<Stance, number>>;
+}
+
+export interface OnlineCollected {
+  found: number;
+  saved: number;
+  known: number;
+  off_topic: number;
+  too_short: number;
+  maybe_child: number;
+  problems: string[];
+}
+
+export interface OnlineItem {
+  id: string;
+  source: OnlineSource;
+  kind: "article" | "comment";
+  found_in: string;
+  url: string | null;
+  text: string;
+  language: string;
+  published_on: string | null;
+  collected_at: string;
+  expires_at: string;
+  /** Null for reviewers until they have answered. */
+  guess: string | null;
+  markers: string[] | null;
+  label: string | null;
+  stance: Stance | null;
+}
+
 export type Role = "field_worker" | "reviewer" | "coordinator" | "admin";
 
 export interface UserProfile {

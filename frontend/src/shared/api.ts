@@ -8,10 +8,16 @@ import type {
   NarrativeRecord,
   NarrativeSubmission,
   NewUser,
+  OnlineCollected,
+  OnlineItem,
+  OnlineSource,
+  OnlineSummary,
+  OnlineTopic,
   ReviewQueue,
   ReviewResult,
   ReviewSubmission,
   SessionResponse,
+  Stance,
   StatsResponse,
   SubmitResponse,
   TranscribeResponse,
@@ -169,6 +175,16 @@ export function createApi(request: RequestFn, { cookies = false } = {}) {
         post({ text, target_language, source_language }),
         TRANSLATE_LIMIT_MS,
       ),
+    onlineSummary: () => request<OnlineSummary>("/api/online/summary"),
+    onlineItems: (reviewed: boolean, offset = 0) =>
+      request<OnlineItem[]>(`/api/online${page(offset)}&reviewed=${reviewed}`),
+    /** Asks one source once. Several sites have to answer, so this can take a while. */
+    onlineCollect: (source: OnlineSource, topic: OnlineTopic) =>
+      request<OnlineCollected>("/api/online/collect", post({ source, topic }), EXPORT_TIMEOUT_MS),
+    onlineReview: (id: string, label: string, stance: Stance) =>
+      request<OnlineItem>(`/api/online/${id}/review`, post({ label, stance })),
+    onlineRemove: (id: string) => request<{ removed: number }>(`/api/online/${id}/remove`, post()),
+    onlineRemoveAll: () => request<{ removed: number }>("/api/online/remove-all", post()),
     translateStatus: () =>
       request<TranslateStatus>("/api/translate/status", undefined, STATUS_TIMEOUT_MS),
   };

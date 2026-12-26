@@ -619,4 +619,43 @@ export const sw: Record<Key, string> = {
   // Blind reviews
   guessAfterReview: "Itaonyeshwa baada ya ukaguzi",
   guessFilterReviewed: "Hutafuta simulizi zilizokaguliwa tu.",
+
+  // Trial: online sources
+  online: "Vyanzo vya mtandaoni (jaribio)",
+  onlDesc:
+    "Yale ambayo watu huandika hadharani mtandaoni, na yale ambayo habari huripoti. Yamewekwa kando na simulizi: hakuna kinachohesabiwa kwenye muhtasari, ishara au kumbukumbu za ridhaa.",
+  onlWarning:
+    "Walioandika hawakukubali kushiriki, na hakuna anayejua wanaishi wapi. Hii inaonyesha yanayosemwa mtandaoni, si yanayotokea Narok au Kajiado.",
+  onlNotLive:
+    "Kwa sasa mifano ya kubuni tu inaweza kupakiwa. Vyanzo halisi vimezimwa hadi viruhusiwe.",
+  onlLive: "Vyanzo halisi vimewashwa. Kusanya tu yale yaliyoidhinishwa na kamati ya maadili.",
+  onlSearch: "Tafuta kitu kipya",
+  onlSource: "Wapi",
+  onlTopic: "Mada",
+  onlGo: "Tafuta sasa",
+  onlSearching: "Inatafuta…",
+  onlOff: "haipatikani",
+  src_sample: "Mifano ya kubuni",
+  src_news: "Tovuti za habari za Kenya",
+  src_gdelt: "Habari za dunia kuhusu Kenya (GDELT)",
+  src_youtube: "Maoni ya YouTube",
+  onlSaved: "Mapya: {n}.",
+  onlLeftOut:
+    "Yaliyopatikana {found}. Yanayojulikana tayari: {known}. Kuhusu jambo lingine: {off_topic}. Mafupi mno: {too_short}. Huenda yameandikwa na mtoto, hivyo hayakuhifadhiwa: {maybe_child}.",
+  onlNotSearched: "Hakuna kilichokusanywa.",
+  onlWaiting: "Ya kukagua ({n})",
+  onlDone: "Yaliyokaguliwa ({n})",
+  onlNone: "Bado hakuna kitu hapa.",
+  onlReview: "Kagua hii",
+  onlShow: "Onyesha maoni",
+  onlHide: "Ficha maoni",
+  onlOpen: "Fungua chanzo",
+  onlDeletedOn: "itafutwa {day}",
+  onlWords: "Maneno ambayo programu iliona: {words}",
+  onlDeleteAll: "Futa yote yaliyopatikana mtandaoni",
+  onlDeleteAllText:
+    "Hii inafuta kila kitu kwenye ukurasa huu, pamoja na yaliyokaguliwa. Simulizi hazitaguswa.",
+  onlCounts: "Majibu ya wakaguzi",
+  onlCountsHint: "Yaliyohifadhiwa sasa tu. Kila kitu hufutwa baada ya siku {n}.",
+  what_online: "yaliyopatikana mtandaoni",
 };

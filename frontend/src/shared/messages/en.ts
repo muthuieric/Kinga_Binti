@@ -622,6 +622,45 @@ export const en = {
   // Blind reviews
   guessAfterReview: "Shown after a review",
   guessFilterReviewed: "Finds only stories that have been reviewed.",
+
+  // Trial: online sources
+  online: "Online sources (trial)",
+  onlDesc:
+    "What people write in public on the internet, and what the news report. Kept apart from the stories: nothing here is counted in the overview, the signals or the consent records.",
+  onlWarning:
+    "The writers did not agree to take part, and nobody knows where they live. This shows what is being said online, not what happens in Narok or Kajiado.",
+  onlNotLive:
+    "Only made-up examples can be loaded now. Real sources are switched off until they are allowed.",
+  onlLive: "Real sources are switched on. Collect only what your ethics approval covers.",
+  onlSearch: "Look for something new",
+  onlSource: "Where",
+  onlTopic: "Topic",
+  onlGo: "Search now",
+  onlSearching: "Searching…",
+  onlOff: "not available",
+  src_sample: "Made-up examples",
+  src_news: "Kenyan news sites",
+  src_gdelt: "News worldwide about Kenya (GDELT)",
+  src_youtube: "YouTube comments",
+  onlSaved: "New: {n}.",
+  onlLeftOut:
+    "Found {found}. Already known: {known}. About something else: {off_topic}. Too short: {too_short}. Perhaps written by a child, so not saved: {maybe_child}.",
+  onlNotSearched: "Nothing was collected.",
+  onlWaiting: "To review ({n})",
+  onlDone: "Reviewed ({n})",
+  onlNone: "Nothing here yet.",
+  onlReview: "Review this",
+  onlShow: "Show comment",
+  onlHide: "Hide comment",
+  onlOpen: "Open the source",
+  onlDeletedOn: "deleted on {day}",
+  onlWords: "Words the app noticed: {words}",
+  onlDeleteAll: "Delete everything found online",
+  onlDeleteAllText:
+    "This deletes everything on this page, also the reviewed items. The stories are not touched.",
+  onlCounts: "What reviewers answered",
+  onlCountsHint: "Only what is stored now. Every item is deleted after {n} days.",
+  what_online: "the online items",
 } as const;
 
 export type Key = keyof typeof en;

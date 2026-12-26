@@ -15,6 +15,7 @@ export const WORK_PAGES = [
   "/dashboard",
   "/map",
   "/validation",
+  "/online",
   "/admin/users",
   "/ethics",
   "/translate",
@@ -25,6 +26,7 @@ const PAGE_ACTION: Record<string, Action> = {
   "/review": "reviewStories",
   "/map": "readReports",
   "/validation": "readReports",
+  "/online": "readReports",
   "/ethics": "readConsentLedger",
   "/admin": "manageUsers",
 };

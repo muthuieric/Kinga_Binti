@@ -56,7 +56,7 @@ app.add_middleware(
 # Added last, so that it also marks the replies of the two above.
 app.add_middleware(NoStoreMiddleware)
 
-from .routers import auth, narratives, export, stats, reviews, ethics, lexicon_router, translate, transcribe, jobs_router
+from .routers import auth, narratives, export, stats, reviews, ethics, lexicon_router, translate, transcribe, jobs_router, online
 
 # Include API v1 Routers
 app.include_router(auth.router, prefix=settings.API_V1_STR)
@@ -69,6 +69,7 @@ app.include_router(lexicon_router.router, prefix=settings.API_V1_STR)
 app.include_router(translate.router, prefix=settings.API_V1_STR)
 app.include_router(transcribe.router, prefix=settings.API_V1_STR)
 app.include_router(jobs_router.router, prefix=settings.API_V1_STR)
+app.include_router(online.router, prefix=settings.API_V1_STR)
 
 from .routers.filters import RecordFilters
 from .schemas import NewNarrative, SubmitResponse
