@@ -13,21 +13,10 @@ import {
   REVIEW_STATES,
   SUB_COUNTY_NAMES,
 } from "@/shared/domain";
-import type { NarrativeFilters, ReviewState } from "@/shared/types";
+import { FILTER_NAME as NAME, type StoryFilters } from "@/shared/filters";
+import type { ReviewState } from "@/shared/types";
 
-/** The filters of this page. The download gets exactly the same ones. */
-export type StoryFilters = Omit<NarrativeFilters, "limit" | "offset">;
-
-const NAME: Record<keyof StoryFilters, Key> = {
-  search: "search",
-  date_from: "dateFrom",
-  date_to: "dateTo",
-  sub_county: "subCounty",
-  language: "language",
-  label: "groundTruth",
-  review_status: "reviewStatus",
-  category: "prediction",
-};
+export type { StoryFilters };
 
 /** What is set, in words. */
 export const describeFilters = (t: Translate, filters: StoryFilters) =>

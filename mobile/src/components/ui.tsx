@@ -103,6 +103,30 @@ export function LinkRow({ label, onPress }: { label: string; onPress: () => void
   );
 }
 
+/** A name and its value, as one line of a list. */
+export function Row({ name, value, note, first = false }: { name: string; value: string | number; note?: string; first?: boolean }) {
+  return (
+    <View style={[ui.valueRow, !first && ui.divided]} accessible>
+      <View style={ui.valueLine}>
+        <Text style={[ui.text, { flexGrow: 1, flexShrink: 1 }]}>{name}</Text>
+        <Text style={typeof value === 'number' ? ui.count : ui.value}>{value}</Text>
+      </View>
+      {note ? <Text style={ui.hint}>{note}</Text> : null}
+    </View>
+  );
+}
+
+/** Below a list that has more pages. */
+export function LoadMore({ error, busy, onPress }: { error: string; busy: boolean; onPress: () => void }) {
+  const { t } = useT();
+  return (
+    <View style={{ gap: space.lg }}>
+      <ErrorText>{error}</ErrorText>
+      <PrimaryButton label={t('loadMore')} busy={busy} onPress={onPress} />
+    </View>
+  );
+}
+
 /** Single-choice chips. Memoised: pass a stable `options` and `onChange` to skip re-renders while typing. */
 function ChipGroupInner<T extends string>({ options, value, onChange, format }: {
   options: readonly T[];
@@ -197,6 +221,12 @@ export const ui = StyleSheet.create({
   /** A card whose rows bring their own padding. */
   list: { paddingVertical: space.xs, gap: 0 },
   divided: { borderTopWidth: 1, borderTopColor: colors.border },
+  /** Around rows, which bring their own padding. */
+  rows: { marginVertical: -space.sm },
+  valueRow: { minHeight: 48, justifyContent: 'center', paddingVertical: space.md },
+  valueLine: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  count: { ...type.label, fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  value: { ...type.label, maxWidth: '60%', textAlign: 'right' },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.md },
   chevron: { fontSize: 22, lineHeight: 26, color: colors.mutedForeground },
   headerRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: space.md },

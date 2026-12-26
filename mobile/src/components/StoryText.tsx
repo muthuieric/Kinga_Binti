@@ -23,12 +23,15 @@ export function RevealButton({ shown, onChange, code }: {
 }
 
 /** A narrator's words. Covered until someone asks for them, because others may see the screen. */
-export function StoryText({ text, code }: { text: string; code: string }) {
+export function StoryText({ text, code, children }: {
+  text: string; code: string; /** What repeats the narrator's words, so it is covered with them. */ children?: React.ReactNode;
+}) {
   const { t } = useT();
   const [shown, setShown] = useReveal();
   return (
     <View style={{ gap: space.md }}>
       {shown ? <Text style={styles.text}>{text || t('textUnavailable')}</Text> : null}
+      {shown ? children : null}
       <RevealButton shown={shown} onChange={setShown} code={code} />
     </View>
   );

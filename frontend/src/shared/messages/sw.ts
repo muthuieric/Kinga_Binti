@@ -365,6 +365,7 @@ export const sw: Record<Key, string> = {
   clearFilters: "Ondoa vichujio",
   dateFrom: "Kuanzia",
   dateTo: "Hadi",
+  dateWrong: "Andika tarehe hivi: 2026-12-31.",
   search: "Utafutaji",
   reviewStatus: "Ukaguzi",
   allReviews: "Zilizokaguliwa au la",
@@ -601,8 +602,7 @@ export const sw: Record<Key, string> = {
     "Simulizi {n} zinasubiri kwenye simu hii. Zitabaki hapa kwa usimbaji fiche hadi utakapoingia tena.",
   loginKept: "Bado umeingia. Tutakagua tena seva itakapopatikana.",
   offlineHint: "Huna mtandao. Bado unaweza kurekodi simulizi. Zitatumwa mtandao ukirudi.",
-  webOnly:
-    "Kukagua simulizi, ishara, usahihi na akaunti za watumiaji viko kwenye programu ya wavuti.",
+  webOnly: "Simulizi zinaweza kupakuliwa kwenye programu ya wavuti pekee.",
   bySubCounty: "Simulizi kwa kaunti ndogo",
   byLanguage: "Simulizi kwa lugha",
   techServer: "Seva",

@@ -12,19 +12,10 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useT, type Key } from "@/lib/i18n";
 import { ROLES } from "@/shared/auth";
 import { explain } from "@/shared/errors";
+import { temporaryPassword } from "@/shared/password";
 import type { Role, UserChanges, UserProfile } from "@/shared/types";
 
-/** 16 characters without look-alikes such as O and 0, so it can be read out loud. */
-function temporaryPassword(): string {
-  const letters = "abcdefghjkmnpqrstuvwxyz23456789"; // 31 characters
-  const bytes = crypto.getRandomValues(new Uint8Array(64));
-  // Bytes from 248 up would make the first letters more likely.
-  return [...bytes]
-    .filter((b) => b < 248)
-    .slice(0, 16)
-    .map((b) => letters[b % 31])
-    .join("");
-}
+const newPassword = () => temporaryPassword((n) => crypto.getRandomValues(new Uint8Array(n)));
 
 /** What the admin has to pass on; the password cannot be shown again later. */
 type Handover = { email: string; password: string };
@@ -42,7 +33,7 @@ function NewUserForm({ onCreated }: { onCreated: (h: Handover) => void }) {
     setError("");
     setBusy(true);
     try {
-      const password = temporaryPassword();
+      const password = newPassword();
       const user = await api.createUser({ email, full_name: name, role, password });
       onCreated({ email: user.email, password });
       setEmail("");
@@ -179,7 +170,7 @@ function UserRow({
           <button
             className={button}
             disabled={busy}
-            onClick={() => setAsked({ password: temporaryPassword() })}
+            onClick={() => setAsked({ password: newPassword() })}
           >
             {t("userSetPassword")}
           </button>

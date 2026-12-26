@@ -1,6 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import { can } from '@shared/auth';
 import type { Key } from '@shared/i18n';
 import { useAuth } from '../auth';
 import { OutboxCard } from '../components/OutboxCard';
@@ -26,10 +27,11 @@ export default function HomeScreen({ navigation }: BottomTabScreenProps<TabParam
       {offline ? <Text style={ui.notice}>{t('offlineHint')}</Text> : null}
       <View style={styles.actions}>
         <PrimaryButton label={t('capture')} busy={false} onPress={() => navigation.navigate('Capture')} />
+        {can(user?.role, 'reviewStories') ? <SecondaryButton label={t('review')} onPress={() => navigation.navigate('Review')} /> : null}
         <SecondaryButton label={t('explorer')} onPress={() => navigation.navigate('Narratives')} />
       </View>
       <OutboxCard />
-      {user && user.role !== 'field_worker' ? <Text style={ui.text}>{t('webOnly')}</Text> : null}
+      {can(user?.role, 'exportNarratives') ? <Text style={ui.text}>{t('webOnly')}</Text> : null}
       <Card>
         <Text style={ui.h2} accessibilityRole="header">{t('homeHow')}</Text>
         {HOW.map(([title, text], i) => (

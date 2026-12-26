@@ -1,23 +1,14 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { can } from '@shared/auth';
 import { optionLabel } from '@shared/i18n';
 import type { StatsResponse } from '@shared/types';
 import { api } from '../api/client';
 import { useAuth } from '../auth';
-import { Card, LoaderHeader, refreshControl, ui } from '../components/ui';
+import { Card, LoaderHeader, Row, refreshControl, ui } from '../components/ui';
 import { useFocusLoader } from '../hooks/useFocusLoader';
 import { useT } from '../i18n';
 import { space, type } from '../theme';
-
-function Row({ name, value, first }: { name: string; value: number; first: boolean }) {
-  return (
-    <View style={[styles.row, !first && ui.divided]}>
-      <Text style={[ui.text, { flex: 1 }]}>{name}</Text>
-      <Text style={styles.value}>{value}</Text>
-    </View>
-  );
-}
 
 function Counts({ title, data }: { title: string; data: Record<string, number> }) {
   const { t } = useT();
@@ -26,7 +17,7 @@ function Counts({ title, data }: { title: string; data: Record<string, number> }
     <Card>
       <Text style={ui.h2} accessibilityRole="header">{title}</Text>
       {entries.length
-        ? <View style={styles.rows}>{entries.map(([name, n], i) => <Row key={name} first={!i} name={optionLabel(t, name)} value={n} />)}</View>
+        ? <View style={ui.rows}>{entries.map(([name, n], i) => <Row key={name} first={!i} name={optionLabel(t, name)} value={n} />)}</View>
         : <Text style={ui.hint}>{t('noNarratives')}</Text>}
     </Card>
   );
@@ -39,11 +30,11 @@ function Reviewed({ stats }: { stats: StatsResponse }) {
   const sum = (key: 'harm' | 'support' | 'advocacy') => places.reduce((total, p) => total + p[key], 0);
   return (
     <Card>
-      <View style={styles.rows}>
+      <View style={ui.rows}>
         <Row first name={t('waitingCard')} value={stats.by_review.waiting ?? 0} />
-        <Row first={false} name={t('sigHarm')} value={sum('harm')} />
-        <Row first={false} name={t('sigSupport')} value={sum('support')} />
-        <Row first={false} name={t('sigAdvocacy')} value={sum('advocacy')} />
+        <Row name={t('sigHarm')} value={sum('harm')} />
+        <Row name={t('sigSupport')} value={sum('support')} />
+        <Row name={t('sigAdvocacy')} value={sum('advocacy')} />
       </View>
       <Text style={ui.hint}>{t('reviewedOnly')}</Text>
     </Card>
@@ -71,10 +62,3 @@ export default function StatsScreen() {
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  // The rows bring their own padding.
-  rows: { marginVertical: -space.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48, paddingVertical: space.md },
-  value: { ...type.label, fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
-});

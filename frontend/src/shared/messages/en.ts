@@ -370,6 +370,7 @@ export const en = {
   clearFilters: "Clear filters",
   dateFrom: "From",
   dateTo: "To",
+  dateWrong: "Write the date like this: 2026-12-31.",
   search: "Search",
   reviewStatus: "Review",
   allReviews: "Reviewed or not",
@@ -604,7 +605,7 @@ export const en = {
   loginKept: "Your login is kept until the server can be reached.",
   offlineHint:
     "You are offline. You can still record stories. They are sent when there is a connection.",
-  webOnly: "Reviewing stories, signals, accuracy and user accounts are in the web app.",
+  webOnly: "Stories can only be downloaded in the web app.",
   bySubCounty: "Stories by sub-county",
   byLanguage: "Stories by language",
   techServer: "Server",

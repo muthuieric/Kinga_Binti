@@ -4,9 +4,11 @@ import { jsonResponse, stubFetch } from "@/test/helpers";
 import { createApi } from "./api";
 import { languageCode, pseudonym, toCategory } from "./domain";
 import { explain, localize, NOT_SAVED } from "./errors";
+import { isDay, typedDay } from "./filters";
 import { translate, type Key } from "./i18n";
 import { palette, TEXT_ON } from "./palette";
 import { fileForm } from "./multipart";
+import { temporaryPassword } from "./password";
 import { createRequest, insecureAddress, isUnreachable } from "./http";
 
 const api = createApi(createRequest({ baseUrl: "http://api" }));
@@ -281,4 +283,27 @@ it("says known problems in the user's language and shows others as they are", ()
   expect(localize(t, "Translation disabled via TRANSLATOR_ENABLED=false.")).toBe(t("errNoAI"));
   expect(explain(t, new Error("db down"))).toBe("db down");
   expect(explain(t, "?", "fallback")).toBe("fallback");
+});
+
+it("reads typed days, and only accepts real ones", () => {
+  expect(["2026", "202612", "20261231", "2026-12-", "31/12"].map(typedDay)).toEqual([
+    "2026",
+    "2026-12",
+    "2026-12-31",
+    "2026-12",
+    "3112",
+  ]);
+  expect(["2026-12-31", "2026-02-30", "2026-13-01", "2026-12", ""].map(isDay)).toEqual([
+    true,
+    false,
+    false,
+    false,
+    false,
+  ]);
+});
+
+it("makes temporary passwords from the bytes that favour no letter", () => {
+  expect(temporaryPassword((n) => new Uint8Array(n).fill(0).fill(255, 0, 10))).toBe("a".repeat(16));
+  const random = () => crypto.getRandomValues(new Uint8Array(64));
+  expect(temporaryPassword(random)).toMatch(/^[a-hjkmnp-z2-9]{16}$/);
 });

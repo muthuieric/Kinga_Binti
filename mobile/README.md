@@ -1,6 +1,6 @@
 # Kinga Binti Mobile (React Native / Expo SDK 58)
 
-Mobile client for the Kinga Binti backend: recording stories with consent, the stories stored so far, an overview, and drafts of outreach messages.
+Mobile client for the Kinga Binti backend: recording stories with consent, finding and reviewing stories, reports, consent records, accounts, and drafts of outreach messages.
 
 ## Run (mobile + backend)
 ```bash
@@ -24,7 +24,7 @@ npx expo start -c    # scan QR with Expo Go (SDK 58)
 - Backend must run on `0.0.0.0:8000`, phone and PC on same Wi‑Fi, and firewall must allow port 8000. Test: open `http://<PC-IP>:8000/api/health` in the phone browser.
 
 ## Login and security
-- Accounts are created by an admin in the web app (**Users**). A temporary password must be replaced at the first login.
+- Accounts are created by an admin under **Users**, in the web or the phone app. A temporary password must be replaced at the first login.
 - Tokens are kept only in `expo-secure-store` (Keychain / Keystore). An expired login is renewed once, then the app returns to the login screen.
 - `http://` works only in development and for local network addresses. Release builds refuse any address that is not `https://`.
 
@@ -33,10 +33,11 @@ npx expo start -c    # scan QR with Expo Go (SDK 58)
 - **Home:** starts a recording, shows what is waiting, and explains what narrators consent to.
 - **Recording a story:** four steps with consent first, text or voice, and encrypted drafts; see [Recording a story](../README.md#recording-a-story). Without a connection the story waits encrypted on the phone; see [Offline use](../README.md#offline-use).
 - **Privacy:** the app covers itself when it leaves the screen, and blocks screenshots; see [Privacy on the screen](../README.md#privacy-on-the-screen).
-- **Stories:** the stored stories (field workers see their own), and withdrawal of consent.
+- **Stories:** the stored stories (field workers see their own), search, filters, the details of each story, and withdrawal of consent.
 - **Overview:** totals, and for reviewers, coordinators and admins what reviewers found.
-- **More:** Translate, the language (English, Kiswahili, Maa), **Change password**, **Log out**, and **Technical details** with the server's address and status. Translations are [background jobs](../docs/TECHNICAL.md#background-jobs): the first one takes minutes, and the worker must be running. Every Maa draft says that a Maa speaker must check it.
-- Reviewing, signals, accuracy, consent records and accounts are in the web app only.
+- **More**, depending on the role: **Review stories**, **Signals recorded**, **Accuracy**, **Consent records** and **Users**, with the same rules as in the web app. They need a connection.
+- **More**, for everyone: Translate, the language (English, Kiswahili, Maa), **Change password**, **Log out**, and **Technical details** with the server's address and status. Translations are [background jobs](../docs/TECHNICAL.md#background-jobs): the first one takes minutes, and the worker must be running. Every Maa draft says that a Maa speaker must check it.
+- Downloading stories is in the web app only, so that no unprotected copies are left on phones.
 
 ## Stack & config
 - Expo SDK 58, React Native 0.88, React 19, React Navigation (tabs), New Architecture enabled.

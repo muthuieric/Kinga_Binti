@@ -5,11 +5,12 @@ import { useT } from '../i18n';
 
 /**
  * Loads data each time the screen gains focus, with pull-to-refresh and error state.
- * `load` must be stable. If loads overlap, only the latest one updates the screen.
+ * `load` must be stable; another one, for example with other filters, starts without the old data.
+ * If loads overlap, only the latest one updates the screen.
  */
 export function useFocusLoader<T>(load: () => Promise<T>) {
   const { t } = useT();
-  const [data, setData] = useState<T | null>(null);
+  const [loaded, setLoaded] = useState<{ load: () => Promise<T>; data: T } | null>(null);
   const [error, setError] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'refreshing'>('idle');
   const latest = useRef(0);
@@ -21,7 +22,7 @@ export function useFocusLoader<T>(load: () => Promise<T>) {
       setError('');
       try {
         const result = await load();
-        if (id === latest.current) setData(result);
+        if (id === latest.current) setLoaded({ load, data: result });
       } catch (e) {
         if (id === latest.current) setError(explain(t, e));
       } finally {
@@ -35,5 +36,7 @@ export function useFocusLoader<T>(load: () => Promise<T>) {
   const refresh = useCallback(() => { run('refreshing'); }, [run]);
   useFocusEffect(reload);
 
+  // Never the answer to an earlier question.
+  const data = loaded?.load === load ? loaded.data : null;
   return { data, error, loading: status === 'loading', refreshing: status === 'refreshing', reload, refresh };
 }

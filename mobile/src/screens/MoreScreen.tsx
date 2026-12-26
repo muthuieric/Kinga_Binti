@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import { can } from '@shared/auth';
 import { explain } from '@shared/errors';
 import type { HealthResponse } from '@shared/types';
 import { api, API_BASE } from '../api/client';
@@ -9,6 +10,7 @@ import { ChangePasswordForm } from '../components/ChangePasswordForm';
 import { LanguageChoice } from '../components/LanguageChoice';
 import { Card, Collapsible, LinkRow, SecondaryButton, ui } from '../components/ui';
 import { useT } from '../i18n';
+import { PAGES } from '../navigation/pages';
 import type { TabParamList } from '../navigation/types';
 import { space } from '../theme';
 import { useOutbox } from '../outbox';
@@ -60,7 +62,11 @@ export default function MoreScreen({ navigation }: BottomTabScreenProps<TabParam
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView style={ui.screen} contentContainerStyle={ui.container} keyboardShouldPersistTaps="handled">
         <Text style={ui.h1} accessibilityRole="header">{t('more')}</Text>
-        <Card style={ui.list}><LinkRow label={t('translate')} onPress={() => navigation.navigate('Translate')} /></Card>
+        <Card style={ui.list}>
+          {PAGES.filter(({ action }) => !action || can(user?.role, action)).map(({ screen, label }, i) => (
+            <View key={screen} style={i > 0 && ui.divided}><LinkRow label={t(label)} onPress={() => navigation.navigate(screen)} /></View>
+          ))}
+        </Card>
         <Card>
           <Text style={ui.h2} accessibilityRole="header">{t('uiLanguage')}</Text>
           <LanguageChoice />

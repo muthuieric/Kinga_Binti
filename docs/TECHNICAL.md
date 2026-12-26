@@ -75,7 +75,8 @@ Three rules explain most of the design:
 
 Both use `frontend/src/shared`: API calls, data types, form values, texts, the offline queue, colours and help
 numbers. The phone app imports it as `@shared/*`, so the two folders must stay next to each other. Only what depends on
-the device is separate, such as encrypted storage and the microphone.
+the device is separate, such as encrypted storage and the microphone. Both apps offer the same pages to each role, except
+that stories can only be downloaded in the web app.
 
 ---
 
@@ -638,7 +639,7 @@ The software being online does not mean that it may be used. These are still ope
 
 ## 14. Building the phone app
 
-**For trying it out,** use Expo Go; see the [phone app's README](../mobile/README.md).
+**For trying it out,** use Expo Go; see [Testing on your own phone](#testing-on-your-own-phone).
 
 **For field use,** you need an installable app. This is not set up yet, and nobody has built one so far. What is missing:
 
@@ -707,6 +708,44 @@ To run everything in containers instead, with ports 3000 and 8000 on this comput
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build db-postgres backend worker frontend
 ```
+
+### Testing on your own phone
+
+This uses your real development database, not demo data. Make a backup first with `python3 scripts/backup.py create`
+(see [Backups](#backups)), and use made-up stories only: the consent record of a story stays in the log even after the
+story is withdrawn.
+
+1. Install **Expo Go** on the phone, and connect it to the same private Wi-Fi as the computer.
+2. Find the computer's Wi-Fi address with `hostname -I`. Use it wherever `COMPUTER_IP` stands below.
+3. In one terminal, start the server so that other devices can reach it:
+   ```bash
+   HOST=0.0.0.0 ./run-dev.sh
+   ```
+4. In a second terminal, start the phone app:
+   ```bash
+   cd mobile
+   npm install        # the first time
+   EXPO_PUBLIC_API_BASE_URL=http://COMPUTER_IP:8000 npx expo start -c
+   ```
+   The address in the command is used instead of the one in `mobile/.env`. To leave it out of the command, change it there.
+5. Scan the QR code with Expo Go (Android) or the camera (iPhone), and log in with your normal account.
+
+**If the login says that the server did not answer in time,** open `http://COMPUTER_IP:8000/api/health/ready` in the phone's
+browser. If no short text appears there either, the computer's firewall is probably blocking port 8000. The app itself can
+still load, because it comes through another port, 8081. On Ubuntu with `ufw`, allow your own network. For a computer at
+`192.168.1.20` that is usually `192.168.1.0/24`:
+
+```bash
+sudo ufw allow from 192.168.1.0/24 to any port 8000 proto tcp
+```
+
+If the QR code does not load the app either, do the same for port 8081. Remove the rule when you have finished testing:
+
+```bash
+sudo ufw delete allow from 192.168.1.0/24 to any port 8000 proto tcp
+```
+
+Logins and stories cross the Wi-Fi unencrypted here. Never enter real stories this way, and never use a public Wi-Fi.
 
 ### Demo data for trying out the app
 
@@ -882,6 +921,8 @@ Nobody is told when something fails, so look regularly, or let an outside servic
 | `backend` does not become healthy | Read `docker compose logs migrate backend`. The API does not start without the database or with weak secrets |
 | "Port 8000 is used" with `run-dev.sh` | An earlier one is still running. Stop it with Ctrl+C |
 | A login that works elsewhere is refused | Accounts belong to one database. The demo database and a new server have their own |
+| The phone app says the server did not answer in time | The firewall blocks port 8000, or the address is old. See [Testing on your own phone](#testing-on-your-own-phone) |
+| The browser console reports a "hydration mismatch" with `cz-shortcut-listen` | A browser extension changed the page. It is not an error of the app |
 | Login seems to work, then the login page returns | In development, open `localhost` and not `127.0.0.1`. On a server, use `https://` |
 | Translation or speech stays "waiting" | The worker is not running, or is downloading a model. See its log |
 | The worker is ended again and again | Too little memory. Use the faster engine, or switch translation off |
