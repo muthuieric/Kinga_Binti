@@ -1,35 +1,46 @@
 "use client";
 
 import { LifeBuoy, Phone } from "lucide-react";
-import { useRef } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import { Notice } from "@/components/Notice";
 import { useT } from "@/lib/i18n";
 import { helpIsReady, inLang, safeguarding, telLink } from "@/shared/safeguarding";
 
 /** On every page, also without a login. All contacts and steps come from safeguarding.json. */
-export function HelpButton() {
+export function HelpButton({
+  kind = "btn-primary",
+  children,
+}: {
+  kind?: "btn-primary" | "btn-secondary";
+  /** Instead of the usual words. */
+  children?: ReactNode;
+}) {
   const { t, lang } = useT();
   const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
   const close = () => dialog.current?.close();
   return (
     <>
       <button
         type="button"
         onClick={() => dialog.current?.showModal()}
-        aria-label={t("helpButton")}
-        className="btn btn-primary px-3 sm:px-4"
+        {...(!children && { "aria-label": t("helpButton") })}
+        className={`btn ${kind} ${children ? "px-6" : "px-3 sm:px-4"}`}
       >
-        <LifeBuoy aria-hidden className="hidden h-5 w-5 shrink-0 sm:block" />
-        <span className="xl:hidden">{t("helpShort")}</span>
-        <span className="hidden xl:inline">{t("helpButton")}</span>
+        {children ?? (
+          <>
+            <LifeBuoy aria-hidden className="hidden h-5 w-5 shrink-0 sm:block" />
+            {t("helpShort")}
+          </>
+        )}
       </button>
       <dialog
         ref={dialog}
-        aria-labelledby="help-title"
+        aria-labelledby={title}
         className="sheet m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto p-5 backdrop:bg-black/60 sm:p-6"
       >
         <div className="space-y-6">
-          <h2 id="help-title" className="type-section">
+          <h2 id={title} className="type-section">
             {t("helpButton")}
           </h2>
           {!helpIsReady(safeguarding) && (

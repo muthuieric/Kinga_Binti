@@ -9,7 +9,7 @@
     "newArchEnabled": true,
     "splash": {
       "resizeMode": "contain",
-      "backgroundColor": "#FCF4E8"
+      "backgroundColor": "#F8FAFC"
     },
     "assetBundlePatterns": [
       "**/*"
@@ -20,7 +20,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#AF2C1F"
+        "backgroundColor": "#0F7A37"
       }
     },
     "plugins": [
@@ -38,7 +38,8 @@
         {
           "faceIDPermission": "Used to open the app again after it was hidden."
         }
-      ]
+      ],
+      "expo-font"
     ]
   }
 }

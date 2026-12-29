@@ -3,7 +3,7 @@ import {
   ActivityIndicator, Pressable, RefreshControl, StyleProp, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle,
 } from 'react-native';
 import { useT } from '../i18n';
-import { colors, radius, shadowSoft, space, type } from '../theme';
+import { colors, fonts, radius, shadowSoft, space, type } from '../theme';
 
 export function Card({ style, children }: { style?: StyleProp<ViewStyle>; children: React.ReactNode }) {
   return <View style={[ui.card, style]}>{children}</View>;
@@ -244,12 +244,12 @@ export const ui = StyleSheet.create({
   chipTextActive: { color: colors.primaryForeground, fontWeight: '700' },
   button: { backgroundColor: colors.primary, borderRadius: radius.pill, minHeight: 52, paddingVertical: space.md, paddingHorizontal: space.xl, alignItems: 'center', justifyContent: 'center' },
   secondary: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.mutedForeground },
-  buttonText: { color: colors.primaryForeground, fontWeight: '700', fontSize: 16, lineHeight: 22, textAlign: 'center' },
+  buttonText: { color: colors.primaryForeground, fontFamily: fonts.button, fontSize: 15, lineHeight: 22, textAlign: 'center' },
   dimmed: { opacity: 0.6 },
   pressed: { opacity: 0.75 },
   error: { ...type.meta, color: colors.destructive, backgroundColor: colors.destructiveSoft, fontWeight: '500', paddingVertical: space.md, paddingHorizontal: 14, borderRadius: radius.field, overflow: 'hidden' },
   empty: { alignItems: 'center', paddingVertical: 36 },
-  emptyMark: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.muted },
-  emptyGlyph: { fontSize: 24, color: colors.mutedForeground },
+  emptyMark: { width: 56, height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
+  emptyGlyph: { fontSize: 24, color: colors.primary },
   bone: { height: 16, borderRadius: 8, backgroundColor: colors.muted },
 });

@@ -230,7 +230,7 @@ export default function ReviewClient() {
             type="button"
             aria-pressed={at.state === state}
             onClick={() => setAt((a) => ({ state, skipped: 0, round: a.round + 1 }))}
-            className="btn btn-secondary px-4 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ink-foreground"
+            className="btn btn-secondary px-4 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
           >
             {t(`state_${state}`)}
           </button>

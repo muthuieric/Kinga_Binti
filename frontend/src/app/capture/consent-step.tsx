@@ -54,7 +54,7 @@ export function ConsentStep({
             type="button"
             aria-pressed={script === value}
             onClick={() => setScript(value)}
-            className={`min-h-12 flex-1 rounded-full px-4 font-semibold transition-colors ${script === value ? "bg-ink text-ink-foreground" : "hover:bg-card"}`}
+            className={`min-h-12 flex-1 rounded-full px-4 font-semibold transition-colors ${script === value ? "bg-primary text-primary-foreground" : "hover:bg-card"}`}
           >
             {name}
           </button>

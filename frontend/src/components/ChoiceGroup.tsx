@@ -31,7 +31,7 @@ export function ChoiceGroup<T extends string>({
         {options.map((option) => (
           <label
             key={option}
-            className={`flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border bg-card px-4 py-3 transition-colors hover:border-muted-foreground has-checked:border-primary has-checked:bg-muted has-focus-visible:ring-2 has-focus-visible:ring-ring ${invalid ? "border-destructive" : ""}`}
+            className={`flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border bg-card px-4 py-3 transition-colors hover:border-muted-foreground has-checked:border-primary has-checked:bg-primary-soft has-focus-visible:ring-2 has-focus-visible:ring-ring ${invalid ? "border-destructive" : ""}`}
           >
             <input
               type="radio"

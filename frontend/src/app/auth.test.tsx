@@ -6,6 +6,7 @@ import { AppShell } from "@/components/AppShell";
 import { AuthGate } from "@/components/AuthGate";
 import { AuthProvider } from "@/lib/auth";
 import { canOpen, nextPage, openPage } from "@/lib/pages";
+import { CONTACT, SECTIONS } from "@/lib/site";
 import { proxy } from "@/proxy";
 import type { Role } from "@/shared/types";
 import {
@@ -61,19 +62,50 @@ it("sends visitors without a session to the login page", async () => {
   expect(fetch.mock.calls.every(([, init]) => init!.credentials === "include")).toBe(true);
 });
 
-it("shows the home page to anyone, with one login button and no data", async () => {
+it("shows the home page to anyone, with a way to the login and no data", async () => {
   const fetch = stubFetch(denied);
   renderApp(<Home />);
-  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Listening to communities");
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+    "Every girl deserves to say NO and to be heard.",
+  );
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   expect(fetch.mock.calls.every(([url]) => /auth\/(me|refresh)$/.test(url))).toBe(true);
   expect(router.replace).not.toHaveBeenCalled();
   const links = screen.getAllByRole("link").map((l) => l.getAttribute("href"));
-  expect(links).toEqual(["/", "/login"]);
+  expect(links.filter((href) => !href!.startsWith("/#"))).toEqual(["/", "/login"]);
+  // The parts that the header and the footer link to are there.
+  for (const { href } of SECTIONS)
+    expect(document.getElementById(href.slice(2)), href).toBeTruthy();
   expect(screen.getByRole("main")).not.toHaveTextContent(/Choose your role|Who are you/);
-  // Only the national lines.
-  const text = screen.getByRole("main").textContent!.replace("KB-NAR-1A2B3C4D", "");
-  expect(text.match(/\d{3,}/g)).toEqual(["1195", "116", "999"]);
+  // Only the national lines, and the project's own number.
+  const text = screen
+    .getByRole("main")
+    .textContent!.replace("KB-NAR-1A2B3C4D", "")
+    .replaceAll(CONTACT.phone, "")
+    .replace("Act (2019)", "");
+  expect(new Set(text.match(/\d{3,}/g))).toEqual(new Set(["1195", "116", "999", "100"]));
+});
+
+it("Report Safely on the home page shows who to call", () => {
+  renderWithQuery(<Home />);
+  fireEvent.click(screen.getByRole("button", { name: "Report Safely" }));
+  const calls = within(screen.getByRole("dialog")).getAllByRole("link");
+  expect(calls.map((l) => l.getAttribute("href"))).toEqual(["tel:1195", "tel:116", "tel:999"]);
+});
+
+it("the contact form opens an email and does not claim that it was sent", () => {
+  renderWithQuery(<Home />);
+  const location = { href: "" };
+  vi.stubGlobal("location", location);
+  const type = (name: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(name), { target: { value } });
+  type("Full name", "A B");
+  type("Subject", "Visit");
+  type("Message", "Hello & hi");
+  fireEvent.click(screen.getByRole("button", { name: "Write the email" }));
+  expect(location.href).toBe(
+    `mailto:${CONTACT.email}?subject=Visit&body=Hello%20%26%20hi%0A%0AA%20B`,
+  );
 });
 
 it("the home page leads a logged-in user to work", () => {

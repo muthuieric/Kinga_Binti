@@ -516,7 +516,7 @@ const styles = StyleSheet.create({
   notice: { borderWidth: 1.5, borderColor: colors.warning, borderRadius: radius.field, paddingVertical: space.md, paddingHorizontal: 14, gap: space.xs },
   alert: { borderWidth: 2, borderColor: colors.destructive },
   covered: { minHeight: 160, borderRadius: radius.field, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', padding: space.lg, backgroundColor: colors.muted },
-  reference: { ...type.section, fontFamily: undefined, fontVariant: ['tabular-nums'], letterSpacing: 0.5 },
+  reference: { ...type.section, fontFamily: undefined, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: 0.5 },
   labelMissing: { color: colors.destructive },
   marker: { ...type.meta, color: colors.foreground, backgroundColor: colors.highlight, borderRadius: 10, overflow: 'hidden', paddingVertical: 6, paddingHorizontal: space.md },
 });

@@ -18,15 +18,19 @@ import { usePathname } from "next/navigation";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/lib/auth";
 import { useOutbox } from "@/lib/outbox";
-import { canOpen } from "@/lib/pages";
+import { HOME_PAGE, LOGIN_PAGE, canOpen } from "@/lib/pages";
+import { SECTIONS } from "@/lib/site";
 import { useT, type Key, type UiLang } from "@/lib/i18n";
 import type { Role } from "@/shared/types";
 import { AccountMenu } from "./AccountMenu";
 import { HelpButton } from "./HelpButton";
+import { Logo } from "./Logo";
 import { Notice } from "./Notice";
 import { PendingBadge } from "./OutboxPanel";
 
-const PAGES: { href: string; k: Key; icon: LucideIcon }[] = [
+type NavLink = { href: string; k: Key; icon?: LucideIcon };
+
+const PAGES: NavLink[] = [
   { href: "/capture", k: "capture", icon: NotebookPen },
   { href: "/review", k: "review", icon: ClipboardCheck },
   { href: "/explorer", k: "explorer", icon: Library },
@@ -49,35 +53,37 @@ const MAIN: Record<Role, string[]> = {
 
 const UI_LANGS: UiLang[] = ["en", "sw", "maa"];
 
+const linksTo = (hrefs: string[]) => hrefs.map((href) => PAGES.find((p) => p.href === href)!);
+
+/** `inBar`: beside each other in the header. Otherwise a list with icons in the menu. */
 function NavLinks({
-  pages,
+  links,
   label,
   className,
-  icons = false,
+  inBar = false,
   onOpen,
 }: {
-  pages: string[];
+  links: NavLink[];
   label: Key;
   className: string;
-  icons?: boolean;
-  onOpen?: () => void;
+  inBar?: boolean;
+  onOpen: () => void;
 }) {
   const { t } = useT();
   const pathname = usePathname();
   return (
     <nav aria-label={t(label)} className={className}>
-      {pages.map((href) => {
-        const { k, icon: Icon } = PAGES.find((p) => p.href === href)!;
+      {links.map(({ href, k, icon: Icon }) => {
         const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
         return (
           <Link
             key={href}
             href={href}
-            {...(onOpen && { onClick: onOpen })}
+            onClick={onOpen}
             aria-current={active ? "page" : undefined}
-            className={`flex min-h-12 items-center gap-3 px-4 font-medium transition-colors ${icons ? "rounded-xl" : "rounded-full text-[0.9375rem]"} ${active ? "bg-ink text-ink-foreground" : "hover:bg-muted"}`}
+            className={`flex min-h-12 items-center gap-3 font-display font-medium transition-colors ${inBar ? "rounded-full px-3.5 text-sm whitespace-nowrap" : "rounded-xl px-4 text-[0.9375rem]"} ${active ? "bg-primary-soft text-primary" : "hover:text-primary"}`}
           >
-            {icons && <Icon aria-hidden className="h-5 w-5 shrink-0" />}
+            {!inBar && Icon && <Icon aria-hidden className="h-5 w-5 shrink-0" />}
             {t(k)}
           </Link>
         );
@@ -147,27 +153,40 @@ export function LangSwitch() {
   );
 }
 
-function Menu({ main, more, onClose }: { main: string[]; more: string[]; onClose: () => void }) {
+function MenuLinks({
+  title,
+  links,
+  className,
+  onClose,
+}: {
+  title: Key;
+  links: NavLink[];
+  className?: string;
+  onClose: () => void;
+}) {
   const { t } = useT();
-  const heading = "type-meta mb-1 px-4 font-semibold";
+  return (
+    <div className={className}>
+      <p className="type-meta mb-1 px-4 font-semibold">{t(title)}</p>
+      <NavLinks links={links} label={title} className="grid gap-1" onOpen={onClose} />
+    </div>
+  );
+}
+
+function Menu({ main, more, onClose }: { main: NavLink[]; more: NavLink[]; onClose: () => void }) {
+  const { t } = useT();
+  const { user } = useAuth();
   return (
     <div className="mx-auto grid max-w-7xl gap-6 px-2 py-5 sm:grid-cols-2 sm:px-6">
-      {more.length > 0 && (
+      {main.length > 0 && (
         <div className="space-y-5">
-          <div className="lg:hidden">
-            <p className={heading}>{t("mainPages")}</p>
-            <NavLinks
-              pages={main}
-              label="mainPages"
-              className="grid gap-1"
-              icons
-              onOpen={onClose}
-            />
-          </div>
-          <div>
-            <p className={heading}>{t("more")}</p>
-            <NavLinks pages={more} label="more" className="grid gap-1" icons onOpen={onClose} />
-          </div>
+          <MenuLinks
+            title="mainPages"
+            links={main}
+            onClose={onClose}
+            {...(more.length > 0 && { className: "lg:hidden" })}
+          />
+          {more.length > 0 && <MenuLinks title="more" links={more} onClose={onClose} />}
         </div>
       )}
       <div className="space-y-6 border-t px-4 pt-5 sm:border-t-0 sm:pt-0">
@@ -177,9 +196,18 @@ function Menu({ main, more, onClose }: { main: string[]; more: string[]; onClose
             <LangSwitch />
           </div>
         </div>
-        <AccountMenu />
+        {user ? <AccountMenu /> : <LoginLink onOpen={onClose} />}
       </div>
     </div>
+  );
+}
+
+function LoginLink({ onOpen }: { onOpen: () => void }) {
+  const { t } = useT();
+  return (
+    <Link href={LOGIN_PAGE} onClick={onOpen} className="btn btn-secondary">
+      {t("login")}
+    </Link>
   );
 }
 
@@ -187,20 +215,21 @@ function Menu({ main, more, onClose }: { main: string[]; more: string[]; onClose
 export function SiteHeader() {
   const { user } = useAuth();
   const { t } = useT();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useId();
   const close = () => setOpen(false);
 
   const mayOpen = user && !user.must_change_password;
-  const main = mayOpen ? MAIN[user.role] : [];
-  const more = mayOpen
-    ? PAGES.map((p) => p.href).filter((p) => !main.includes(p) && canOpen(user.role, p))
-    : [];
+  const main = mayOpen ? linksTo(MAIN[user.role]) : user ? [] : SECTIONS;
+  const more = mayOpen ? PAGES.filter((p) => !main.includes(p) && canOpen(user.role, p.href)) : [];
+  // Visitors on the home page see its parts in the bar once there is room for them.
+  const visiting = !user && pathname === HOME_PAGE;
 
   return (
     <header
-      className="sticky top-0 z-40 border-b bg-background"
+      className="sticky top-0 z-40 border-b bg-card/90 backdrop-blur-lg"
       onKeyDown={(e) => {
         // Escape in a dialog closes that dialog only.
         if (e.key !== "Escape" || !open || (e.target as Element).closest("dialog")) return;
@@ -208,62 +237,47 @@ export function SiteHeader() {
         button.current?.focus();
       }}
     >
-      <div className="mx-auto flex max-w-7xl items-center gap-1.5 px-4 py-2 sm:gap-3 sm:px-6">
+      <div className="wide flex items-center gap-1.5 py-2.5 sm:gap-3">
         <Link
           href="/"
           onClick={close}
           aria-label={`Kinga Binti, ${t("home")}`}
           className="flex min-h-12 min-w-12 shrink-0 items-center gap-2.5"
         >
-          <span
-            aria-hidden
-            className="grid h-10 w-10 place-items-center rounded-full bg-primary font-display text-xl text-primary-foreground"
-          >
-            K
-          </span>
-          <span className="hidden font-display text-lg font-semibold whitespace-nowrap sm:block">
-            Kinga Binti
-          </span>
+          <Logo compact />
         </Link>
-        {main.length > 0 && (
+        {(mayOpen || visiting) && (
           <NavLinks
-            pages={main}
+            links={main}
             label="mainPages"
-            className="ml-3 hidden gap-1 lg:flex"
+            className={`ml-3 hidden ${visiting ? "xl:flex" : "gap-1 lg:flex"}`}
+            inBar
             onOpen={close}
           />
         )}
         <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
           <HelpButton />
-          {user ? (
-            <>
-              <button
-                ref={button}
-                type="button"
-                aria-expanded={open}
-                aria-controls={panel}
-                onClick={() => setOpen(!open)}
-                className="btn btn-secondary px-3 sm:px-5"
-              >
-                {t(open ? "close" : "menu")}
-              </button>
-            </>
-          ) : (
-            <LangSwitch />
-          )}
+          <button
+            ref={button}
+            type="button"
+            aria-expanded={open}
+            aria-controls={panel}
+            onClick={() => setOpen(!open)}
+            className="btn btn-secondary px-3 sm:px-5"
+          >
+            {t(open ? "close" : "menu")}
+          </button>
         </div>
       </div>
       <StatusStrip />
-      {user && (
-        // Over the page, so that nothing on it moves.
-        <div
-          id={panel}
-          hidden={!open}
-          className="absolute inset-x-0 top-full max-h-[calc(100dvh-4.5rem)] overflow-y-auto border-y bg-background shadow-lift"
-        >
-          {open && <Menu main={main} more={more} onClose={close} />}
-        </div>
-      )}
+      {/* Over the page, so that nothing on it moves. */}
+      <div
+        id={panel}
+        hidden={!open}
+        className="absolute inset-x-0 top-full max-h-[calc(100dvh-4.5rem)] overflow-y-auto border-y bg-card shadow-lift"
+      >
+        {open && <Menu main={main} more={more} onClose={close} />}
+      </div>
     </header>
   );
 }

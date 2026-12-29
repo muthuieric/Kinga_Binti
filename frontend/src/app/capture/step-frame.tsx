@@ -35,7 +35,7 @@ export function StepFrame({
             <div key={name} className="relative flex flex-col items-center gap-2">
               {i > 0 && (
                 <span
-                  className={`absolute top-4 right-1/2 -z-10 h-0.5 w-full ${reached ? "bg-primary" : "bg-foreground/20"}`}
+                  className={`absolute top-4 right-1/2 -z-10 h-0.5 w-full ${reached ? "bg-primary" : "bg-border"}`}
                 />
               )}
               <span
@@ -59,7 +59,7 @@ export function StepFrame({
       <div className="card-soft space-y-6 p-5 sm:p-8">
         <div>
           <p className="type-meta">{t("stepOf", { n: at + 1, total: CAPTURE_STEPS.length })}</p>
-          <h2 ref={heading} tabIndex={-1} className="mt-1 text-[1.625rem] outline-none">
+          <h2 ref={heading} tabIndex={-1} className="mt-1 text-2xl outline-none">
             {title ?? t(STEP_NAME[step])}
           </h2>
         </div>

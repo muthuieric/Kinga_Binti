@@ -1,5 +1,10 @@
 import React from 'react';
 import { View } from 'react-native';
+// One by one: the package's index would put all its 18 fonts into the app.
+import { Poppins_600SemiBold } from '@expo-google-fonts/poppins/600SemiBold';
+import { Poppins_700Bold } from '@expo-google-fonts/poppins/700Bold';
+import { Poppins_800ExtraBold } from '@expo-google-fonts/poppins/800ExtraBold';
+import { useFonts } from '@expo-google-fonts/poppins/useFonts';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/auth';
@@ -29,6 +34,9 @@ function Root() {
 }
 
 export default function App() {
+  // Part of the app, not downloaded. If they fail, the phone's own font is used.
+  const [loaded, failed] = useFonts({ Poppins_600SemiBold, Poppins_700Bold, Poppins_800ExtraBold });
+  if (!loaded && !failed) return null;
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />

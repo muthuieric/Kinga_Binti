@@ -117,7 +117,7 @@ function Figures({ report }: { report: ValidationReport }) {
   return (
     <>
       <div className="card-soft space-y-4 p-5 sm:p-8">
-        <p className="max-w-2xl font-display text-2xl leading-snug font-semibold">
+        <p className="max-w-2xl type-section">
           {t("accMatch", { k: Math.round(report.accuracy * n), n })}
         </p>
         {small && (
@@ -146,7 +146,7 @@ function Figures({ report }: { report: ValidationReport }) {
                   {total > 0 && (
                     <dd aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full rounded-full bg-ink"
+                        className="h-full rounded-full bg-primary"
                         style={{ width: `${((row[BACKEND_LABEL[c]] ?? 0) / total) * 100}%` }}
                       />
                     </dd>

@@ -66,8 +66,10 @@ export function TopBar() {
   return (
     <View style={styles.wrap}>
       <View style={styles.bar}>
-        <View style={styles.mark} accessible accessibilityLabel="Kinga Binti"><Text allowFontScaling={false} style={styles.markText}>K</Text></View>
-        <View style={{ flexGrow: 1 }} />
+        <View style={styles.logo} accessible accessibilityLabel="Kinga Binti">
+          <View style={styles.mark}><Text allowFontScaling={false} style={styles.heart}>{'\u2665\uFE0E'}</Text></View>
+          <Text allowFontScaling={false} numberOfLines={1} style={styles.name}>Kinga <Text style={{ color: colors.primaryBright }}>Binti</Text></Text>
+        </View>
         <Pressable style={({ pressed }) => [styles.button, styles.helpButton, pressed && ui.pressed]} onPress={() => setHelping(true)} accessibilityRole="button" accessibilityLabel={t('helpButton')}>
           <Text style={ui.buttonText}>{t('helpShort')}</Text>
         </Pressable>
@@ -84,8 +86,10 @@ export function TopBar() {
 const styles = StyleSheet.create({
   wrap: { backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border },
   bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm },
-  mark: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  markText: { ...type.section, color: colors.primaryForeground },
+  mark: { width: 40, height: 40, borderRadius: radius.field, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  logo: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  heart: { fontSize: 22, lineHeight: 26, color: colors.primaryForeground },
+  name: { ...type.section, flexShrink: 1 },
   status: { paddingHorizontal: space.lg, paddingVertical: space.sm, fontSize: 14, lineHeight: 20, fontWeight: '600', color: colors.foreground, backgroundColor: colors.muted },
   // Light on dark, to be readable in the sun.
   offline: { color: colors.inkForeground, backgroundColor: colors.ink },

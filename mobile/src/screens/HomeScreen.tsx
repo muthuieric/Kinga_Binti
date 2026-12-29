@@ -60,7 +60,7 @@ export default function HomeScreen({ navigation }: BottomTabScreenProps<TabParam
 const styles = StyleSheet.create({
   actions: { gap: space.md },
   step: { flexDirection: 'row', gap: 14 },
-  number: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
-  digit: { ...type.label, color: colors.primaryForeground },
+  number: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
+  digit: { ...type.label, color: colors.primary },
   part: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: space.lg },
 });

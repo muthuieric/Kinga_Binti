@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
   tabBar: { backgroundColor: colors.card, borderTopColor: colors.border, paddingTop: 6 },
   tabLabel: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   icon: { width: 52, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  iconFocused: { backgroundColor: colors.primary },
+  iconFocused: { backgroundColor: colors.primarySoft },
   glyph: { color: colors.mutedForeground, fontSize: 16, fontWeight: '700' },
-  glyphFocused: { color: colors.primaryForeground },
+  glyphFocused: { color: colors.primary },
 });

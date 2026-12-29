@@ -1,19 +1,24 @@
-import { T } from "@/lib/i18n";
+"use client";
+
+import { usePathname } from "next/navigation";
+import { HOME_PAGE } from "@/lib/pages";
 import { AuthGate } from "./AuthGate";
 import { MaaNotice, SiteHeader } from "./site-header";
+import { FooterLine, SiteFooter } from "./SiteFooter";
 
+/** Around every page. The home page lays out its own width and has the large footer. */
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const isHome = usePathname() === HOME_PAGE;
   return (
-    // Room for the button that lies over the bottom of the public page.
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col overflow-x-clip">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-10">
-        <MaaNotice />
+      <main className={isHome ? "flex-1" : "wide flex-1 pt-6 pb-16 sm:pt-10"}>
+        <div className={isHome ? "wide pt-6 empty:hidden" : "contents"}>
+          <MaaNotice />
+        </div>
         <AuthGate>{children}</AuthGate>
       </main>
-      <footer className="type-meta border-t px-6 py-6 text-center">
-        <T k="footer" />
-      </footer>
+      {isHome ? <SiteFooter /> : <FooterLine />}
     </div>
   );
 }

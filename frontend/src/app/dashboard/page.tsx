@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { IfAllowed } from "@/components/IfAllowed";
 import { PageHead } from "@/components/PageHead";
+import { Steps } from "@/components/Steps";
 import { T, type Key } from "@/lib/i18n";
 import { pageMetadata } from "@/lib/metadata";
 import { Overview } from "./overview";
@@ -11,7 +12,9 @@ export const metadata = pageMetadata(
   "How many stories were recorded in Narok and Kajiado, and what reviewers found.",
 );
 
-const STEPS: Key[] = ["flow_ask", "flow_record", "flow_mark", "flow_review", "flow_count"];
+const STEPS = (["flow_ask", "flow_record", "flow_mark", "flow_review", "flow_count"] as const).map(
+  (title) => ({ title }),
+);
 
 const PAGES: [href: string, name: Key, about: Key][] = [
   ["/review", "review", "reviewCard"],
@@ -31,7 +34,7 @@ export default function Dashboard() {
           <IfAllowed key={href} page={href}>
             <Link
               href={href}
-              className="card-soft group flex items-center justify-between gap-4 p-5 transition-colors hover:border-primary"
+              className="card-soft lift group flex items-center justify-between gap-4 p-5"
             >
               <span>
                 <span className="type-card block">
@@ -53,21 +56,7 @@ export default function Dashboard() {
         <h2 id="flow" className="type-section mb-6">
           <T k="workflow" />
         </h2>
-        <ol className="grid gap-4 lg:grid-cols-5 lg:gap-6">
-          {STEPS.map((step, i) => (
-            <li key={step} className="flex items-center gap-3 lg:block">
-              <span
-                aria-hidden
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted font-display font-semibold text-primary lg:mb-3"
-              >
-                {i + 1}
-              </span>
-              <p className="font-medium">
-                <T k={step} />
-              </p>
-            </li>
-          ))}
-        </ol>
+        <Steps steps={STEPS} />
       </section>
     </>
   );

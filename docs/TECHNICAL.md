@@ -78,6 +78,10 @@ numbers. The phone app imports it as `@shared/*`, so the two folders must stay n
 the device is separate, such as encrypted storage and the microphone. Both apps offer the same pages to each role, except
 that stories can only be downloaded in the web app.
 
+The look has one source for each part. Colours: `frontend/src/shared/palette.ts` (web and phone). Buttons, cards, headings and
+green areas: the utilities in `frontend/src/styles.css`. Repeated pieces: `Logo`, `Eyebrow`, `IconTile`, `Steps` and `PageHead` in
+`frontend/src/components`. Office address, email and phone number: `frontend/src/lib/site.ts`.
+
 ---
 
 ## 2. How a story is stored
