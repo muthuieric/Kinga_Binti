@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- The same mark as in the header of both apps: a heart on a green tile. -->
-  <rect width="64" height="64" rx="18" fill="#0F7A37"/>
-  <path d="M32 49 17.5 34.6a9.6 9.6 0 0 1 13.6-13.6l.9.9.9-.9a9.6 9.6 0 0 1 13.6 13.6z" fill="#FFFFFF"/>
-</svg>

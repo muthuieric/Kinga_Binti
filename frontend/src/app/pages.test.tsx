@@ -487,7 +487,7 @@ it("says on every page that demo data is made up, and only then", () => {
 
 it("the help button offers the national lines to call, also without a login", () => {
   renderWithQuery(<SiteHeader />, { auth: authAs(null) });
-  click("Someone needs help now");
+  click("Report safely");
   const help = within(screen.getByRole("dialog", { name: "Someone needs help now" }));
   expect(help.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
     ["Call 1195", "tel:1195"],

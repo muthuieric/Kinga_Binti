@@ -86,9 +86,9 @@ it("shows the home page to anyone, with a way to the login and no data", async (
   expect(new Set(text.match(/\d{3,}/g))).toEqual(new Set(["1195", "116", "999", "100"]));
 });
 
-it("Report Safely on the home page shows who to call", () => {
+it("Report safely on the home page shows who to call", () => {
   renderWithQuery(<Home />);
-  fireEvent.click(screen.getByRole("button", { name: "Report Safely" }));
+  fireEvent.click(screen.getByRole("button", { name: "Report safely" }));
   const calls = within(screen.getByRole("dialog")).getAllByRole("link");
   expect(calls.map((l) => l.getAttribute("href"))).toEqual(["tel:1195", "tel:116", "tel:999"]);
 });

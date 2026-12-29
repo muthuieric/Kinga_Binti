@@ -7,10 +7,12 @@ import {
   LayoutDashboard,
   Library,
   MapPin,
+  Menu as MenuLines,
   NotebookPen,
   ScrollText,
   Target,
   Users,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -220,6 +222,7 @@ export function SiteHeader() {
   const button = useRef<HTMLButtonElement>(null);
   const panel = useId();
   const close = () => setOpen(false);
+  const MenuIcon = open ? X : MenuLines;
 
   const mayOpen = user && !user.must_change_password;
   const main = mayOpen ? linksTo(MAIN[user.role]) : user ? [] : SECTIONS;
@@ -237,12 +240,12 @@ export function SiteHeader() {
         button.current?.focus();
       }}
     >
-      <div className="wide flex items-center gap-1.5 py-2.5 sm:gap-3">
+      <div className="wide flex items-center gap-1 py-2.5 sm:gap-3">
         <Link
           href="/"
           onClick={close}
           aria-label={`Kinga Binti, ${t("home")}`}
-          className="flex min-h-12 min-w-12 shrink-0 items-center gap-2.5"
+          className="flex min-h-12 min-w-[2.375rem] items-center"
         >
           <Logo compact />
         </Link>
@@ -255,7 +258,7 @@ export function SiteHeader() {
             onOpen={close}
           />
         )}
-        <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
           <HelpButton />
           <button
             ref={button}
@@ -263,9 +266,11 @@ export function SiteHeader() {
             aria-expanded={open}
             aria-controls={panel}
             onClick={() => setOpen(!open)}
-            className="btn btn-secondary px-3 sm:px-5"
+            aria-label={t(open ? "close" : "menu")}
+            className="btn btn-secondary px-0 sm:px-5"
           >
-            {t(open ? "close" : "menu")}
+            <MenuIcon aria-hidden className="h-6 w-6 sm:hidden" />
+            <span className="hidden sm:inline">{t(open ? "close" : "menu")}</span>
           </button>
         </div>
       </div>

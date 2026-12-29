@@ -32,7 +32,6 @@ export const en = {
   homeTitle: "Every girl deserves to say NO and to be heard.",
   homeIntro:
     "Kinga Binti (Swahili for “protect the girl”) helps communities and health workers speak up about FGM and child marriage. We use language technology that understands English, Swahili and Maa to turn community voices into early warning and action.",
-  homeReport: "Report Safely",
   homeWorkers: "For Health Workers",
   homeLanguages: "languages: English, Swahili, Maa",
   homeTopics: "topics: FGM, child marriage and other harmful practices",
@@ -330,10 +329,10 @@ export const en = {
   consentStop: "This deletes what was written so far. Continue?",
   under18Title: "Under 18: this story cannot be saved",
   under18Text:
-    "The partner organisation has not confirmed its rules for under-18s yet. Delete what was written, and do not choose another age group to save it. If they need help, press “Someone needs help now”.",
+    "The partner organisation has not confirmed its rules for under-18s yet. Delete what was written, and do not choose another age group to save it. If they need help, press “Report safely”.",
   under18Delete: "Delete this story",
   adultsOnly:
-    "Adults only for now. Do not record a story told by anyone under 18: it cannot be saved. If they need help, press “Someone needs help now”.",
+    "Adults only for now. Do not record a story told by anyone under 18: it cannot be saved. If they need help, press “Report safely”.",
   draftTitle: "You have an unfinished story",
   draftFrom: "Last changed {time}. It is encrypted on this device.",
   draftResume: "Resume draft",
@@ -392,7 +391,7 @@ export const en = {
   stance_needs_review: "I cannot tell",
   stance_needs_review_hint: "The story is set aside for a second look.",
   reviewDanger:
-    "Saving a review does not alert anyone. If someone is in danger, use “Someone needs help now” at the top.",
+    "Saving a review does not alert anyone. If someone is in danger, use “Report safely” at the top.",
   reviewNotes: "Note for other reviewers (optional)",
   reviewNotesHint: "Do not write names or the narrator's words.",
   reviewSave: "Save my answer",
@@ -518,7 +517,7 @@ export const en = {
   more: "More",
   mainPages: "Main pages",
   uiLanguage: "Language of the app",
-  helpShort: "Help now",
+  helpReport: "Report safely",
   loggedInAs: "Logged in as {name}, {role}",
   reviewCard: "Read stories and say what they are about",
   flow_ask: "Ask for consent",

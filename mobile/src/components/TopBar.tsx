@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { helpIsReady, inLang, safeguarding, telLink } from '@shared/safeguarding';
 import { useAuth } from '../auth';
@@ -67,11 +67,11 @@ export function TopBar() {
     <View style={styles.wrap}>
       <View style={styles.bar}>
         <View style={styles.logo} accessible accessibilityLabel="Kinga Binti">
-          <View style={styles.mark}><Text allowFontScaling={false} style={styles.heart}>{'\u2665\uFE0E'}</Text></View>
-          <Text allowFontScaling={false} numberOfLines={1} style={styles.name}>Kinga <Text style={{ color: colors.primaryBright }}>Binti</Text></Text>
+          <Image source={require('../../assets/logo.png')} style={styles.mark} />
+          <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={styles.name}>Kinga <Text style={{ color: colors.primaryBright }}>Binti</Text></Text>
         </View>
-        <Pressable style={({ pressed }) => [styles.button, styles.helpButton, pressed && ui.pressed]} onPress={() => setHelping(true)} accessibilityRole="button" accessibilityLabel={t('helpButton')}>
-          <Text style={ui.buttonText}>{t('helpShort')}</Text>
+        <Pressable style={({ pressed }) => [styles.button, styles.helpButton, pressed && ui.pressed]} onPress={() => setHelping(true)} accessibilityRole="button">
+          <Text style={ui.buttonText}>{t('helpReport')}</Text>
         </Pressable>
       </View>
       <StatusStrip />
@@ -86,15 +86,14 @@ export function TopBar() {
 const styles = StyleSheet.create({
   wrap: { backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border },
   bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm },
-  mark: { width: 40, height: 40, borderRadius: radius.field, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  mark: { width: 38, height: 38 },
   logo: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  heart: { fontSize: 22, lineHeight: 26, color: colors.primaryForeground },
-  name: { ...type.section, flexShrink: 1 },
+  name: { ...type.page, fontSize: 22, lineHeight: 32, flexShrink: 1 },
   status: { paddingHorizontal: space.lg, paddingVertical: space.sm, fontSize: 14, lineHeight: 20, fontWeight: '600', color: colors.foreground, backgroundColor: colors.muted },
   // Light on dark, to be readable in the sun.
   offline: { color: colors.inkForeground, backgroundColor: colors.ink },
   button: { minHeight: 48, justifyContent: 'center', borderRadius: radius.pill, paddingVertical: space.sm, paddingHorizontal: 18 },
-  helpButton: { flexShrink: 1, backgroundColor: colors.primary },
+  helpButton: { maxWidth: '55%', paddingHorizontal: 14, backgroundColor: colors.primary },
   backdrop: { flex: 1, justifyContent: 'center', paddingHorizontal: space.lg, backgroundColor: 'rgba(0,0,0,0.6)' },
   sheet: { width: '100%', maxWidth: 560, maxHeight: '100%', alignSelf: 'center', borderRadius: radius.card, backgroundColor: colors.card, overflow: 'hidden' },
   help: { padding: space.xl, gap: space.xl },

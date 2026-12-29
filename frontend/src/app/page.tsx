@@ -178,7 +178,7 @@ export default function Home() {
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <HelpButton>
-              <T k="homeReport" />
+              <T k="helpReport" />
             </HelpButton>
             <StartButton />
           </div>

@@ -24,13 +24,12 @@ export function HelpButton({
       <button
         type="button"
         onClick={() => dialog.current?.showModal()}
-        {...(!children && { "aria-label": t("helpButton") })}
-        className={`btn ${kind} ${children ? "px-6" : "px-3 sm:px-4"}`}
+        className={`btn ${kind} ${children ? "px-6" : "shrink-0 px-3 text-sm sm:px-4 sm:text-[0.9375rem]"}`}
       >
         {children ?? (
           <>
             <LifeBuoy aria-hidden className="hidden h-5 w-5 shrink-0 sm:block" />
-            {t("helpShort")}
+            {t("helpReport")}
           </>
         )}
       </button>

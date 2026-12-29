@@ -140,7 +140,7 @@ Open **http://localhost:3000** during local development, or `https://YOUR_DOMAIN
 
 ### Pages
 
-One bar stays at the top of every page, with **Help now** and **Menu**. On wide screens it also shows the main pages of your role. The menu has all other pages your role can open, the language (English, Kiswahili, Maa), your password and **Log out**. A strip below the bar appears only while you are offline or stories are waiting.
+One bar stays at the top of every page, with **Report safely** and **Menu**. On wide screens it also shows the main pages of your role. The menu has all other pages your role can open, the language (English, Kiswahili, Maa), your password and **Log out**. A strip below the bar appears only while you are offline or stories are waiting.
 
 | Page | URL path | Who | What it does |
 |------|----------|-----|--------------|
@@ -206,7 +206,7 @@ If the server cannot be reached, a submitted narrative waits on the device. The 
 - If the server refuses a narrative, it stays in the list with the reason until you delete it or send it again.
 - Clearing the browser's data, or uninstalling the phone app, deletes what is waiting.
 
-### "Someone needs help now"
+### "Report safely"
 
 The button is on every page, also without a login. Everything it shows, in both apps, comes from one file: `frontend/src/shared/safeguarding.json`. It has Kenya's national lines: 1195 (gender-based violence), 116 (children) and 999 (police). Before field use, call each to check it, add what the partner organisation has confirmed, set `"confirmed": true`, and rebuild both apps:
 
@@ -241,7 +241,7 @@ Details: [login and permissions](docs/TECHNICAL.md#7-login-and-permissions) and 
 
 - **It does not understand a story.** It finds words. A survivor and a supporter can use the same ones, so people have to decide.
 - **It does not show how common FGM or child marriage is.** It shows where stories were collected.
-- **It does not call for help.** "Someone needs help now" shows numbers to call, but alerts nobody.
+- **It does not call for help.** "Report safely" shows numbers to call, but alerts nobody.
 - **It does not write spoken Maa down,** and its Maa translations are drafts that a Maa speaker must check.
 - **It does not prove that consent was given freely,** or that the law was followed.
 - **It cannot delete downloaded files** when consent is withdrawn. Whoever downloaded them has to do it.

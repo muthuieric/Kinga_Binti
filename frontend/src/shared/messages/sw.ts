@@ -31,7 +31,6 @@ export const sw: Record<Key, string> = {
   homeTitle: "Kila msichana anastahili kusema HAPANA na kusikilizwa.",
   homeIntro:
     "Kinga Binti husaidia jamii na wahudumu wa afya kuzungumza kuhusu ukeketaji na ndoa za utotoni. Tunatumia teknolojia ya lugha inayoelewa Kiingereza, Kiswahili na Kimaa ili sauti za jamii ziwe onyo la mapema na hatua zichukuliwe.",
-  homeReport: "Ripoti kwa Usalama",
   homeWorkers: "Kwa Wahudumu wa Afya",
   homeLanguages: "lugha: Kiingereza, Kiswahili, Kimaa",
   homeTopics: "mada: ukeketaji, ndoa za utotoni na mila nyingine zenye madhara",
@@ -328,10 +327,10 @@ export const sw: Record<Key, string> = {
   consentStop: "Hii itafuta yaliyoandikwa hadi sasa. Uendelee?",
   under18Title: "Chini ya miaka 18: simulizi hii haiwezi kuhifadhiwa",
   under18Text:
-    "Shirika mshirika bado halijathibitisha kanuni zake kuhusu walio chini ya miaka 18. Futa yaliyoandikwa, na usichague kundi lingine la umri ili kuihifadhi. Akihitaji msaada, bonyeza “Mtu anahitaji msaada sasa”.",
+    "Shirika mshirika bado halijathibitisha kanuni zake kuhusu walio chini ya miaka 18. Futa yaliyoandikwa, na usichague kundi lingine la umri ili kuihifadhi. Akihitaji msaada, bonyeza “Ripoti kwa usalama”.",
   under18Delete: "Futa simulizi hii",
   adultsOnly:
-    "Watu wazima pekee kwa sasa. Usirekodi simulizi inayosimuliwa na mtu yeyote aliye chini ya miaka 18: haiwezi kuhifadhiwa. Akihitaji msaada, bonyeza “Mtu anahitaji msaada sasa”.",
+    "Watu wazima pekee kwa sasa. Usirekodi simulizi inayosimuliwa na mtu yeyote aliye chini ya miaka 18: haiwezi kuhifadhiwa. Akihitaji msaada, bonyeza “Ripoti kwa usalama”.",
   draftTitle: "Una simulizi ambayo haijakamilika",
   draftFrom: "Ilibadilishwa mwisho {time}. Imesimbwa kwenye kifaa hiki.",
   draftResume: "Endelea na rasimu",
@@ -390,7 +389,7 @@ export const sw: Record<Key, string> = {
   stance_needs_review: "Siwezi kujua",
   stance_needs_review_hint: "Simulizi itawekwa kando ikaguliwe tena.",
   reviewDanger:
-    "Kuhifadhi ukaguzi hakumjulishi mtu yeyote. Mtu akiwa hatarini, tumia “Mtu anahitaji msaada sasa” hapo juu.",
+    "Kuhifadhi ukaguzi hakumjulishi mtu yeyote. Mtu akiwa hatarini, tumia “Ripoti kwa usalama” hapo juu.",
   reviewNotes: "Maelezo kwa wakaguzi wengine (si lazima)",
   reviewNotesHint: "Usiandike majina wala maneno ya msimulizi.",
   reviewSave: "Hifadhi jibu langu",
@@ -515,7 +514,7 @@ export const sw: Record<Key, string> = {
   more: "Zaidi",
   mainPages: "Kurasa kuu",
   uiLanguage: "Lugha ya programu",
-  helpShort: "Msaada sasa",
+  helpReport: "Ripoti kwa usalama",
   loggedInAs: "Umeingia kama {name}, {role}",
   reviewCard: "Soma simulizi na useme zinahusu nini",
   flow_ask: "Omba ridhaa",

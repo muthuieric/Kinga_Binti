@@ -2,7 +2,7 @@ import settings from "./safeguarding.json";
 import type { UiLang } from "./i18n";
 
 /**
- * What the "Someone needs help now" button shows in both apps. Everything comes from
+ * What the "Report safely" button shows in both apps. Everything comes from
  * safeguarding.json: national lines, until the partner organisation has confirmed its own contacts and
  * steps. Then add those and set "confirmed" to true. Before that, the apps say that they are missing.
  */
