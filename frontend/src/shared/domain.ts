@@ -36,6 +36,17 @@ export const kenyanDay = (iso: string) => {
 /** For a field worker who cannot tell. Such narratives are left out of the accuracy figures. */
 const LABEL_NOT_SURE = "Not sure";
 export const LABELS = [...Object.values(BACKEND_LABEL), LABEL_NOT_SURE];
+/** For public posts and news, see backend/app/routers/online.py. */
+export const ONLINE_LABELS = ["FGM", "Child marriage", "GBV", "Other", "None", LABEL_NOT_SURE];
+export const ONLINE_TOPICS = ["fgm", "child_marriage", "gbv"] as const;
+export const ONLINE_PLATFORMS = [
+  "Facebook",
+  "Instagram",
+  "TikTok",
+  "X",
+  "Radio or TV",
+  "Another website",
+] as const;
 
 /** Maps any backend label or breakdown key to a category; unknown values become "none". */
 export function toCategory(label: string | null | undefined): Category {

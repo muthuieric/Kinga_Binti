@@ -91,6 +91,10 @@ class Settings(BaseModel):
     # Ethical Consent Requirement
     ENFORCE_STRICT_CONSENT: bool = True
 
+    # Public online sources. Real ones are only asked if this is on; made-up examples always work.
+    ONLINE_LIVE: bool = _env_bool("ONLINE_LIVE", False)
+    YOUTUBE_API_KEY: str = _env_str("YOUTUBE_API_KEY", "")
+
     # What a story is about: "keywords", or "model" after scripts/topic_model.py has trained one.
     TOPIC_CLASSIFIER: str = _env_str("TOPIC_CLASSIFIER", "keywords")
 

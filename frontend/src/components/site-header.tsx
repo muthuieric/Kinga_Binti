@@ -2,6 +2,7 @@
 
 import {
   ClipboardCheck,
+  Globe,
   House,
   Languages,
   LayoutDashboard,
@@ -39,6 +40,7 @@ const PAGES: NavLink[] = [
   { href: "/dashboard", k: "dashboard", icon: LayoutDashboard },
   { href: "/map", k: "map", icon: MapPin },
   { href: "/validation", k: "validation", icon: Target },
+  { href: "/online", k: "online", icon: Globe },
   { href: "/admin/users", k: "users", icon: Users },
   { href: "/ethics", k: "ethics", icon: ScrollText },
   { href: "/translate", k: "translate", icon: Languages },

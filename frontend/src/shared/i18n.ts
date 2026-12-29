@@ -25,8 +25,11 @@ const OPTION: Record<string, Key> = {
   None: "opt_none",
   "Not sure": "opt_notSure",
   FGM: "cat_fgm",
+  GBV: "cat_gbv",
   "Child marriage": "opt_childMarriage",
   Swahili: "opt_swahili",
+  "Radio or TV": "opt_radioTv",
+  "Another website": "opt_otherSite",
 };
 
 /** What to show for a value that the server knows in English only. Names stay as they are. */

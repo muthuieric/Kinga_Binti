@@ -200,7 +200,7 @@ it("asks for a new password before anything else", async () => {
 });
 
 const PAGES = ["/", "/translate", "/capture", "/explorer", "/dashboard"];
-const REPORTS = [...PAGES, "/review", "/map", "/validation"];
+const REPORTS = [...PAGES, "/review", "/map", "/validation", "/online"];
 it.each<[Role, string[], string[]]>([
   ["field_worker", ["/capture", "/explorer"], PAGES],
   ["reviewer", ["/review", "/explorer", "/map", "/validation"], REPORTS],

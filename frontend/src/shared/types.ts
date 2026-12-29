@@ -220,6 +220,66 @@ export interface ConsentLedgerEntry {
 /** See backend/app/consent_log.py. */
 export type LedgerCheck = "intact" | "altered" | "other_key" | "unsigned";
 
+/** Public posts and news. See backend/app/routers/online.py. */
+export type OnlineSource = "sample" | "news" | "gdelt" | "youtube" | "bluesky" | "mastodon";
+export type OnlineOrigin = OnlineSource | "manual";
+export type OnlineTopic = "fgm" | "child_marriage" | "gbv";
+/** Automatic searches: every day, every week, or none. */
+export type OnlineEvery = 24 | 168 | null;
+
+export interface OnlineSummary {
+  keep_days: number;
+  /** Whether real sources may be asked at all. */
+  live: boolean;
+  sources: {
+    source: OnlineSource;
+    ready: boolean;
+    searched_at: string | null;
+    problems: string[];
+  }[];
+  total: number;
+  reviewed: number;
+  by_source: Partial<Record<OnlineOrigin, number>>;
+  by_county: Record<string, number>;
+  by_label: Record<string, number>;
+  by_stance: Partial<Record<Stance, number>>;
+  /** News of the last 12 months. Empty for reviewers, because the app guesses the topics. */
+  by_month: { month: string; topics: Partial<Record<OnlineTopic, number>> }[];
+  every_hours: OnlineEvery;
+  next_run_at: string | null;
+}
+
+export interface OnlineCollected {
+  found: number;
+  saved: number;
+  known: number;
+  off_topic: number;
+  too_short: number;
+  maybe_child: number;
+  too_old: number;
+  problems: string[];
+}
+
+export interface OnlineItem {
+  id: string;
+  source: OnlineOrigin;
+  kind: "article" | "comment" | "post";
+  found_in: string;
+  url: string | null;
+  text: string;
+  language: string;
+  /** Named in an article. Not proof that something happened there. */
+  counties: string[];
+  published_on: string | null;
+  collected_at: string;
+  expires_at: string;
+  /** Null for reviewers until they have answered. */
+  guess: string | null;
+  markers: string[] | null;
+  label: string | null;
+  stance: Stance | null;
+}
+
 export type Role = "field_worker" | "reviewer" | "coordinator" | "admin";
 
 export interface UserProfile {

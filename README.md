@@ -65,6 +65,8 @@ flowchart TD
 | Record and read narratives | own only | yes | yes | yes |
 | See the analysis | | after a review | yes | yes |
 | Review stories, signals and accuracy | | yes | yes | yes |
+| Review online items, add one by hand | | yes | yes | yes |
+| Search online sources | | | yes | yes |
 | Withdraw consent | own only | | yes | yes |
 | Export, consent ledger | | | yes | yes |
 | Manage users | | | | yes |
@@ -152,6 +154,7 @@ One bar stays at the top of every page, with **Report safely** and **Menu**. On 
 | Stories | `/explorer` | Every role | Search, filter and open stories. Withdrawing consent and downloading are here, for the roles that may |
 | Signals recorded | `/map` | Reviewer, coordinator, admin | Counts of what reviewers found, by sub-county |
 | Accuracy | `/validation` | Reviewer, coordinator, admin | How often the app's guess matches people's answers. Cohen's Kappa and Macro F1 are under "Technical details" |
+| Online sources | `/online` | Reviewer, coordinator, admin | Public news and posts about FGM, child marriage and GBV, kept apart from the stories. Off until it is [switched on](docs/online-sources.md) |
 | Consent records | `/ethics` | Coordinator, admin | When consent was given and withdrawn. Not proof of legal compliance |
 | Users | `/admin/users` | Admin | Add users, change roles, set temporary passwords, deactivate accounts. These three ask for a confirmation first |
 

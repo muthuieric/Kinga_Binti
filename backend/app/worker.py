@@ -19,6 +19,7 @@ from contextlib import contextmanager
 from typing import Any, Callable, Dict, Iterator, Optional
 
 from . import jobs
+from .online import schedule as online_schedule
 from .config import settings
 from .database import (
     NotReviewedYet, StorageError, User, close_pool, get_narrative_text, open_pool,
@@ -198,6 +199,10 @@ class Worker:
         self._stop = threading.Event()
         self._current: Optional[Dict[str, Any]] = None
 
+    @property
+    def stopped(self) -> threading.Event:
+        return self._stop
+
     def stop(self) -> None:
         if not self._stop.is_set():
             logger.info("Stopping%s.", " after the current job" if self._current else "")
@@ -271,6 +276,7 @@ def main() -> None:
     worker = Worker()
     worker.stop_on_signals()
     open_pool()
+    online_schedule.start(worker.stopped)
     logger.info("Waiting for jobs.")
     worker.run()
     close_pool()

@@ -3,7 +3,7 @@
 How the app works inside, how its parts are connected, and how to deploy it. For what the app does and how
 to use it, read the [README](../README.md) first.
 
-**State: 25 December 2026.** Prototype. The topic is suggested by keywords; no AI model for it has been trained yet.
+**State: 30 December 2026.** Prototype. The topic is suggested by keywords; no AI model for it has been trained yet.
 
 ## Contents
 
@@ -311,6 +311,8 @@ own organization, and field workers only the ones they recorded.
 | Record and read narratives | own only | yes | yes | yes |
 | See the analysis | | after a review | yes | yes |
 | Review stories, signals and accuracy | | yes | yes | yes |
+| Review online items, add one by hand | | yes | yes | yes |
+| Search online sources, delete what was found | | | yes | yes |
 | Withdraw consent | own only | | yes | yes |
 | Export, consent ledger | | | yes | yes |
 | Manage users | | | | yes |
@@ -429,11 +431,13 @@ erDiagram
 | `users`, `refresh_tokens` | Accounts and sessions, with hashes only | read, add, change some columns |
 | `jobs` | Waiting and running AI jobs, and results of the last hour | everything |
 | `lexicon_terms` | Terms that admins added | read, add |
+| `online_items` | Public news and posts, for 30 days. No link to `narratives` | everything |
+| `online_seen`, `online_status`, `online_schedule` | What was found before (without text), how the last searches went, automatic searches | everything |
 
 - **Two database users.** The owner creates and changes tables and is used only by `migrate`. The API and the worker use
   a limited role, so even a flaw in the API could not edit the consent log. Triggers refuse such changes too.
 - **`origin`** is `field`, `unverified` (older records), `generated_sample` or `automated_test`. Accuracy figures use `field` only.
-- **Migrations** are in `backend/app/migrations/versions/` (now 0001 to 0007). They only go forward. To go back, restore a backup.
+- **Migrations** are in `backend/app/migrations/versions/` (now 0001 to 0008). They only go forward. To go back, restore a backup.
 
 ---
 
@@ -459,6 +463,9 @@ In development, `http://localhost:8000/docs` lists every route with its fields. 
 | `POST` | `/api/ethics/withdraw-consent/{narrative_id}` | Withdraw consent and delete the associated narrative. Coordinators and admins for their organization, field workers for their own narratives (`404` if the ID is unknown, `503` if it could not be deleted) |
 | `GET` | `/api/lexicon` | Cultural and dialect lexicon used by the classifier |
 | `POST` | `/api/lexicon/term` | Add a term (admins). Stored in PostgreSQL and used for every later analysis, in all organizations |
+| `GET` | `/api/online`, `/api/online/summary` | Public news and posts, a page at a time, filtered with `reviewed`, `source` and `county`; counts and the state of each source. See [Online sources](online-sources.md) |
+| `POST` | `/api/online/collect`, `/schedule`, `/{id}/remove`, `/remove-all` | Search one source, set automatic searches (`every_hours`: 24, 168 or null), delete (coordinators and admins) |
+| `POST` | `/api/online/add`, `/api/online/{id}/review` | Add something by hand, or answer what an item is about |
 | `GET` | `/api/translate/status` | Whether English→Maasai translation is available (deps/weights) |
 | `POST` | `/api/jobs/translate`, `/translate/batch`, `/transcribe`, `/classify` | Start a background job; answers `202` with its `id` |
 | `GET` | `/api/jobs/{id}` | Status (`queued`, `running`, `completed`, `failed`) and result of one of your own jobs |
@@ -508,6 +515,7 @@ Every reply says `Cache-Control: no-store`, so that no browser or proxy keeps a 
 │   │   ├── schemas.py          Accepted values and limits
 │   │   ├── setup_database.py   Creates the role, runs the migrations
 │   │   ├── migrations/         Alembic, plain SQL
+│   │   ├── online/             Public news and posts: sources, cleaning, automatic searches
 │   │   ├── nlp/                Lexicon, classifier, topic model, translator
 │   │   └── routers/            One file per group of routes
 │   ├── scripts/                First admin, log check, model training and preparation
@@ -548,6 +556,7 @@ All settings are in `.env` in the main folder. Copy `.env.example`, which explai
 | `DOMAIN` | on a server | Public address, such as `kingabinti.example.org` |
 | `CORS_ORIGINS`, `AUTH_COOKIE_SECURE` | no | Leave empty. The defaults are right on a server and with `run-dev.sh` |
 | `TOPIC_CLASSIFIER` | no | `keywords` (default) or `model` |
+| `ONLINE_LIVE`, `YOUTUBE_API_KEY` | no | Let coordinators search public news and posts. Read [Online sources](online-sources.md) first |
 | `TRANSLATOR_ENABLED`, `TRANSLATION_ENGINE` | no | Switch translation off, or use the faster engine |
 | `STT_MODEL` | no | Model for speech |
 | `MODEL_IDLE_MINUTES` | no | When the worker gives back the memory of its models. Default 15 |
@@ -636,6 +645,7 @@ The software being online does not mean that it may be used. These are still ope
 
 - ethics approval, data-sharing agreements and the rules for under-18s; see the [ethical model](ethical-model.md)
 - the partner's own help contact in `frontend/src/shared/safeguarding.json`
+- if public news and posts are to be collected: the list in [Online sources](online-sources.md#before-real-use)
 - a Kiswahili speaker's check of the consent texts, and consent texts in Maa
 - `CONSENT_SIGNING_KEY` and the backup passphrase stored safely in a second place
 
