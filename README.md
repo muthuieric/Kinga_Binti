@@ -152,7 +152,7 @@ One bar stays at the top of every page, with **Report safely** and **Menu**. On 
 | Translate | `/translate` | Every role | Drafts of outreach messages (English to Maa or Kiswahili, Kiswahili to English). Every Maa draft says that a Maa speaker must check it. A failed translation shows an error, never a word-by-word text |
 | Review stories | `/review` | Reviewer, coordinator, admin | Read one story at a time and answer before seeing the app's guess. Reviewers start here |
 | Stories | `/explorer` | Every role | Search, filter and open stories. Withdrawing consent and downloading are here, for the roles that may |
-| Signals recorded | `/map` | Reviewer, coordinator, admin | Counts of what reviewers found, by sub-county |
+| Signals recorded | `/map` | Reviewer, coordinator, admin | A map of Narok and Kajiado, darker where more stories were reviewed. Choosing a sub-county shows what reviewers found there. Updates every minute |
 | Accuracy | `/validation` | Reviewer, coordinator, admin | How often the app's guess matches people's answers. Cohen's Kappa and Macro F1 are under "Technical details" |
 | Online sources | `/online` | Reviewer, coordinator, admin | Public news and posts about FGM, child marriage and GBV, kept apart from the stories. Off until it is [switched on](docs/online-sources.md) |
 | Consent records | `/ethics` | Coordinator, admin | When consent was given and withdrawn. Not proof of legal compliance |

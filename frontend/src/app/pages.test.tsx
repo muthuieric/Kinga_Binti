@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { SiteHeader } from "@/components/site-header";
+import { STATS_EVERY_MS } from "@/hooks/use-queries";
 import { drafts } from "@/lib/outbox";
 import { rememberedKey } from "@/shared/capture";
 import type { Role } from "@/shared/types";
@@ -650,14 +651,46 @@ it("the signals page shows plain numbers and never a risk level", async () => {
   expect(east).toHaveTextContent(/Too few stories to tell. At least 5 must/);
   expect(screen.getAllByText("No stories recorded")).toHaveLength(9);
   // The shades follow how much was reviewed, not how much harm was found.
-  const tile = (n: number) => screen.getAllByText(`${n} reviewed`).map((p) => p.parentElement!);
-  expect(tile(8)).toHaveLength(1);
-  expect(tile(8)[0]).toHaveTextContent("Narok West8 reviewed");
-  expect(tile(8)[0]).toHaveClass("bg-ink/20");
-  expect(tile(1)[0]).toHaveClass("bg-ink/10");
-  expect(tile(0)).toHaveLength(9);
+  const place = (name: string) => screen.getByRole("button", { name });
+  expect(place("Narok West: 8 reviewed")).toHaveClass("fill-primary/35");
+  expect(place("Kajiado East: 1 reviewed")).toHaveClass("fill-primary/15");
+  expect(screen.getAllByRole("button", { name: /: 0 reviewed$/ })).toHaveLength(9);
   expect(screen.getByText(/Darker means that more stories were reviewed/)).toBeInTheDocument();
   expect(container).not.toHaveTextContent(/risk|critical|moderate|%/i);
+});
+
+it("the map shows the numbers of a chosen place, one county, and new stories", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    let signals = SIGNALS;
+    stubFetch(() =>
+      jsonResponse({
+        ...EMPTY_STATS,
+        total_narratives: 12,
+        signals_by_sub_county: { "Narok West": signals },
+      }),
+    );
+    renderWithQuery(<SignalsClient />);
+    const west = await screen.findByRole("button", { name: "Narok West: 8 reviewed" });
+    const panel = screen.getByRole("status");
+    expect(panel).toHaveTextContent("Choose a place");
+    fireEvent.keyDown(west, { key: "Enter" });
+    expect(panel).toHaveTextContent(/^Narok West.*Harm or concern reported4/);
+    fireEvent.click(screen.getByRole("button", { name: "Trans Mara East: 0 reviewed" }));
+    expect(panel).toHaveTextContent("Trans Mara EastNo stories recorded");
+
+    signals = { ...SIGNALS, reviewed: 25 };
+    await vi.advanceTimersByTimeAsync(STATS_EVERY_MS);
+    expect(await screen.findByRole("button", { name: "Narok West: 25 reviewed" })).toHaveClass(
+      "fill-primary/60",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Kajiado" }));
+    expect(screen.queryByRole("button", { name: /Narok West/ })).toBeNull();
+    expect(panel).toHaveTextContent("Choose a place");
+    expect(screen.getAllByRole("button", { name: /reviewed$/ })).toHaveLength(5);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("the overview counts reviews, and warns about a small comparison", async () => {

@@ -201,6 +201,12 @@ flowchart TD
 - A settled story is `verified` if the reviewer chose the same topic as the app, or else `corrected`. This is used for the accuracy page.
 - The accuracy page shows Macro F1, Kappa and the results of each language, and warns below 30 stories.
 
+### The map
+
+`/map` in the web app draws the sub-counties from `frontend/src/lib/sub-county-shapes.ts`, so no outside map service is asked. The
+borders are the IEBC constituencies published by OCHA (CC BY 3.0 IGO; keep the credit under the map). The shade shows how many
+stories were reviewed, not what was found, because a map of findings would look like a map of risk. The page asks for new numbers every minute.
+
 ---
 
 ## 6. Translation and speech

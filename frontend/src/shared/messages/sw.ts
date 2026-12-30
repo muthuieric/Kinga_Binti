@@ -432,6 +432,11 @@ export const sw: Record<Key, string> = {
   heatTitle: "Simulizi zilizokaguliwa kwa kaunti ndogo",
   heatDesc:
     "Rangi nzito inamaanisha simulizi nyingi zaidi zilikaguliwa huko. Haisemi chochote kuhusu yanayotokea huko.",
+  mapShow: "Onyesha kwenye ramani",
+  mapBoth: "Kaunti zote mbili",
+  mapChoose: "Chagua mahali kwenye ramani uone takwimu zake.",
+  mapRefresh: "Husasishwa kila dakika ukurasa huu ukiwa wazi.",
+  mapSource: "Mipaka: IEBC na OCHA, CC BY 3.0 IGO, imerahisishwa. Si rasmi.",
   heatReviewed: "Zilizokaguliwa: {n}",
   countedAt: "Zimehesabiwa saa {time}, bila sampuli zilizotengenezwa na majaribio.",
 

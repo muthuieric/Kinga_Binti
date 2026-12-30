@@ -435,6 +435,11 @@ export const en = {
   heatTitle: "Reviewed stories by sub-county",
   heatDesc:
     "Darker means that more stories were reviewed there. It says nothing about what happens there.",
+  mapShow: "Show on the map",
+  mapBoth: "Both counties",
+  mapChoose: "Choose a place on the map to see its numbers.",
+  mapRefresh: "Updates every minute while this page is open.",
+  mapSource: "Borders: IEBC and OCHA, CC BY 3.0 IGO, simplified. Not official.",
   heatReviewed: "{n} reviewed",
   countedAt: "Counted at {time}, without generated samples and tests.",
 

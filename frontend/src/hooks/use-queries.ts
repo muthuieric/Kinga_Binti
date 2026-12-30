@@ -12,6 +12,8 @@ export const queryKeys = {
   users: ["users"] as const,
 };
 
+export const STATS_EVERY_MS = 60_000;
+
 /** Changes entries in all pages of a list that is already loaded. */
 export const inPages =
   <T>(change: (entry: T) => T) =>
@@ -53,7 +55,13 @@ export const useReviewQueue = (state: "waiting" | "flagged", skip: number, round
     gcTime: 0,
   });
 
-export const useStats = () => useQuery({ queryKey: queryKeys.stats, queryFn: api.stats });
+/** `live` asks again every minute, but not while the page is in the background. */
+export const useStats = ({ live = false } = {}) =>
+  useQuery({
+    queryKey: queryKeys.stats,
+    queryFn: api.stats,
+    refetchInterval: live && STATS_EVERY_MS,
+  });
 
 export const useValidationReport = (enabled = true) =>
   useQuery({ queryKey: queryKeys.validationReport, queryFn: api.validationReport, enabled });
